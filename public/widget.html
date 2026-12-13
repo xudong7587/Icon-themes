@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>图标主题</title>
+<link rel="stylesheet" href="/appearance/liquid-glass.css">
+<link rel="stylesheet" href="/market.css">
+<style>
+:root{color-scheme:normal;--surface:#102135;--text:white;--sunny-glass-user-opacity:11%;font:15px system-ui;color:var(--text);
+  overflow-y:scroll;scrollbar-gutter:stable;overflow-anchor:none;scrollbar-width:thin}
+body{margin:0;min-height:100dvh;background:transparent}
+#picker{padding:8px 10px 12px}
+#themes{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));max-width:1560px;margin:auto}
+#themes article,#themes section{box-sizing:border-box;min-width:0;padding:12px;align-self:start}
+#themes section{max-width:400px;width:100%;margin:auto;text-align:center;overflow-wrap:anywhere}
+#themes section a{display:inline-block;color:inherit;margin:10px 0;padding:10px;background:#2456c2;border-radius:10px}
+#themes section strong{display:block;letter-spacing:.16em;font-size:22px}
+#themes header,.overview header,#marketWindow>header{display:flex;align-items:center;gap:4px;margin-bottom:8px}
+#themes h2,.overview h2,#marketWindow>header h2{flex:1;min-width:0;overflow-wrap:anywhere;font:600 15px system-ui;margin:0}
+#themes header h2{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#themes small{font-size:12px;opacity:.86;font-variant-numeric:tabular-nums}
+#themes button,.overview button,#marketWindow>header button{font:inherit;color:inherit;cursor:pointer;display:grid;
+  place-items:center;width:32px;height:32px;border:0;background:transparent;padding:4px;border-radius:9px}
+#themes button:hover,#themes button:focus-visible,.overview button:hover,#marketWindow>header button:hover{background:#ffffff24}
+#themes button:disabled{opacity:.55}
+#themes [hidden],#notice:empty,#themes output:empty,#gaps:empty,html:not(.names) :is(#themes,.overview) figcaption{display:none}
+#notice,#gaps{max-width:1560px;margin:0 auto 9px;font:13px/1.6 system-ui}
+#gaps a{display:inline-block;color:inherit;text-underline-offset:2px;max-width:100%;overflow-wrap:anywhere}
+#gaps a+a{margin-left:10px}
+#themes output{display:block;margin-top:8px;font-size:13px;overflow-wrap:anywhere}
+.icons{display:grid;grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));gap:5px}
+.icons figure,.overview figure{margin:0;min-width:0;text-align:center}
+.icons img,.overview img{display:block;width:100%;aspect-ratio:1;object-fit:contain;margin:auto}
+.icons figcaption,.overview figcaption{font:550 11px/14px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sort{cursor:grab!important;touch-action:none;user-select:none}
+.sorting{outline:1px solid #ffffff88}.sorting .sort{cursor:grabbing!important}
+.overview,#marketWindow{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;
+  box-sizing:border-box;border:0;padding:12px;color:var(--text);background:#192738f8}
+.overview[open],#marketWindow[open]{display:flex;flex-direction:column}
+.overview header button,#marketWindow>header button{font-size:22px}
+.overview-grid{min-height:0;flex:1;overflow:auto;display:grid;align-content:start;justify-content:center;gap:4px}
+#marketWindow{color-scheme:light;--surface:#fff;--text:#182131;--text-2:#455570;--accent:#3465d9;--rule:#dce2ec;
+  padding:clamp(10px,2vw,24px);background:#eef1f6}
+#marketWindow>header h2{font-size:20px}
+#marketWindow>header button:hover{background:var(--rule)}
+#marketWindow[open]{display:block;overscroll-behavior:contain}
+#marketWindow>header{position:sticky;top:0;z-index:1;background:inherit}
+#marketRoot{min-height:0}
+@media(prefers-color-scheme:dark){
+  #marketWindow{color-scheme:dark;--surface:#1e2736;--text:#f1f4fa;--text-2:#b7c5d9;--accent:#84adff;--accent-ink:#101827;--rule:#32415a;background:#111926}
+}
+@media(pointer:coarse){#themes header button{width:36px;height:36px}}
+.compact,.compact body{min-height:0;height:100%;overflow:hidden;scrollbar-gutter:auto}
+.compact #picker,.compact #themes{height:100%;padding:0}
+.compact #themes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.compact #themes article{flex:0 0 100%;height:100%;padding:6px;overflow:hidden;scroll-snap-align:start;cursor:pointer}
+.compact #themes h2{font-size:12px}
+.compact .icons img{max-height:32px}
+</style>
+<main id="picker">
+  <p role="status" id="notice"></p>
+  <div id="gaps"></div>
+  <div id="themes"></div>
+</main>
+<dialog id="marketWindow" aria-labelledby="marketTitle">
+  <header><h2 id="marketTitle">主题市场</h2><button aria-label="关闭主题市场">×</button></header>
+  <div id="marketRoot"></div>
+</dialog>
+<script defer src="/market.js"></script>
+<script type="module" src="/picker.js"></script>
+</html>

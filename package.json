@@ -1,0 +1,17 @@
+{
+  "name": "sunny-icon-studio",
+  "version": "1.1.6",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "engines": { "node": ">=22.16" },
+  "scripts": {
+    "logos": "node scripts/fetch-logos.mjs",
+    "start": "node app.mjs",
+    "build:ui": "esbuild appearance-ui.tsx --bundle --minify --jsx=automatic --outfile=public/appearance-ui.js",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check.mjs",
+    "test:ui": "node tests/ui.mjs"
+  },
+  "dependencies": {"pngjs":"7.0.0","undici":"6.29.2"},
+  "devDependencies": {"@phosphor-icons/react":"2.1.10","esbuild":"0.28.1","react":"19.2.7","react-dom":"19.2.7","playwright":"1.58.0"}
+}

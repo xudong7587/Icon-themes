@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>连接主题工作室</title>
+<link rel="stylesheet" href="/appearance/liquid-glass.css">
+<style>
+:root{font:16px/1.6 system-ui;--surface:white;--text:#182131;--sunny-glass-user-opacity:11%}
+body{min-height:100dvh;display:grid;place-items:center;margin:0;background:linear-gradient(130deg,#daebf5,#e9e4ed)}
+main{max-width:410px;margin:14px}section{padding:24px}h2{margin:0}strong{font-size:22px;letter-spacing:.15em}
+button{cursor:pointer;background:#2858ca;color:white;border:0;font:inherit;padding:9px 18px;border-radius:12px}
+output{display:block}
+</style>
+<main>
+  <section>
+    <h2>连接 SunPanel</h2>
+    <p>确认你刚刚在 SunPanel 发起连接，并且显示的配对码一致。</p>
+    <strong id="shortCode"></strong>
+    <p>允许此浏览器查看主题和缺少的图标名称、从市场安装主题并应用到已连接的 SunPanel。不会授予生成图标或修改系统设置的权限。</p>
+    <button id="approve">允许连接</button>
+    <output role="status"></output>
+  </section>
+</main>
+<script type="module" src="/picker.js"></script>
+</html>

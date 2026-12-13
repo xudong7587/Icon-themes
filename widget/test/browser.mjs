@@ -1,0 +1,207 @@
+// Test both built ZIPs against a disposable Studio and a local SunPanel host fixture.
+import {chromium} from 'playwright';
+import {DatabaseSync} from 'node:sqlite';
+import assert from 'node:assert/strict';
+import {realpathSync,mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {tmpdir} from 'node:os';
+import {randomBytes} from 'node:crypto';
+import {createServer} from 'node:http';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {createHost} from './host.mjs';
+
+const tmp=mkdtempSync(join(realpathSync(tmpdir()),'studio-widget-'));
+const token=randomBytes(12).toString('hex'), password=randomBytes(14).toString('hex');
+const errors=[], artifacts=process.env.WIDGET_ARTIFACTS;
+if (artifacts) mkdirSync(artifacts,{recursive:true});
+const listen=async server=>{
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  return 'http://127.0.0.1:'+server.address().port;
+};
+const {mock}=createHost();
+let studio,browser;
+try {
+  const host=await listen(mock), reservation=createServer(), origin=await listen(reservation);
+  await new Promise(r=>reservation.close(r));
+  const conf=join(tmp,'sun');
+  mkdirSync(join(conf,'database'),{recursive:true});
+  const db=new DatabaseSync(join(conf,'database/database.db'));
+  db.exec(`CREATE TABLE open_api_token(user_id INTEGER, token TEXT, deleted_at TEXT);
+    CREATE TABLE item_card(id INTEGER PRIMARY KEY,user_id INTEGER,title TEXT, only_name TEXT, card_data TEXT, micro_app_id TEXT,deleted_at TEXT,updated_at TEXT);`);
+  db.prepare('INSERT INTO open_api_token VALUES(1,?,NULL)').run(token);
+  for(const title of ['Emby','Mock Gateway']){
+    db.prepare("INSERT INTO item_card(user_id,title,only_name,card_data,micro_app_id) VALUES(1,?,?,?,'0')")
+      .run(title,title,JSON.stringify({url:'https://example.com/'+title}));
+  }
+  db.close();
+  studio=spawn(process.execPath,['app.mjs'],{cwd:resolve('..'),stdio:'inherit',env:{
+    ...process.env,LISTEN_HOST:'127.0.0.1',PORT:new URL(origin).port,PUBLIC_ORIGIN:origin,
+    DATA_DIR:join(tmp,'studio'),SUN_CONF:conf,NAS_ROOT:join(tmp,'nas'),
+    SUNPANEL_WIDGET_ORIGIN:host,STUDIO_ADMIN_PASSWORD:password
+  }});
+  for(let i=0;i<150;i++){
+    if(studio.exitCode!==null)throw Error('Studio failed to start');
+    if(await fetch(origin+'/health').then(r=>r.ok).catch(()=>false))break;
+    await new Promise(r=>setTimeout(r,100));
+  }
+  const auth=await fetch(origin+'/login',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({password})});
+  const post=async(path,data)=>{
+    const response=await fetch(origin+path,{method:'POST',headers:{origin,'content-type':'application/json',cookie:auth.headers.get('set-cookie').split(';')[0]},body:JSON.stringify(data)});
+    const result=await response.json();
+    assert.ok(response.ok,result.error||path);return result;
+  };
+  await post('/sun/settings',{url:host,token});
+  const initial=(await post('/sun/list',{})).themes;
+  assert.ok(initial.length>2);
+  const old=await post('/sun/openTheme',{theme:initial[0].id});
+  await post('/sun/deleteTheme',{theme:initial[0].id,version:old.version});
+
+  browser=await chromium.launch({headless:true});
+  for(const dock of [true,false]){
+    const mode=dock?'dock':'standard';
+    const context=await browser.newContext({viewport:{width:1440,height:940},reducedMotion:'reduce',colorScheme:dock?'light':'dark'});
+    const page=await context.newPage();
+    context.on('weberror',e=>{errors.push(e.error().message);console.error(e.error())});
+    page.setDefaultTimeout(8500);
+    page.on('console',m=>{if(m.type()==='error' && !m.text().includes('status of 401'))console.warn(m.text())});
+    await page.goto(host+'/'+mode);
+    const button=name=>page.getByRole('button',{name,exact:true});
+    const shot=async name=>{if(artifacts)await page.screenshot({path:join(artifacts,mode+'-'+name+'.png')});};
+    const launcher=button('选择图标主题').locator('img');
+    assert.equal(await launcher.evaluate(async i=>{await i.decode();return i.naturalWidth;}),256);
+    await button('选择图标主题').click();
+    const local=page.locator('.library');
+    await local.locator('article').nth(5).waitFor();
+    assert.equal(await page.locator('iframe').count(),0);
+    await local.locator('.pieces img').first().evaluate(i=>i.decode());
+    await button('应用 磨砂玻璃').click();
+    const skin=page.locator(dock?'[data-sunny-dock-icon]':'[data-sunny-icon]');
+    await skin.nth(1).waitFor({state:'attached'});
+    assert.equal(await skin.count(),2);
+    assert.match(await page.locator('#valid .item-icon').evaluate(i=>getComputedStyle(i).backgroundImage),/webp/);
+    assert.equal(await page.locator('#unmatched .item-icon').evaluate(i=>getComputedStyle(i).backgroundImage),'none');
+    assert.equal(await page.locator('#valid span').evaluate(i=>getComputedStyle(i).visibility),'hidden');
+    await page.reload();
+    await skin.nth(1).waitFor({state:'attached'});
+    await button('选择图标主题').click();
+    await button('恢复原图').click();
+    await skin.first().waitFor({state:'detached'});
+    assert.equal(await page.locator('#valid span').evaluate(i=>getComputedStyle(i).visibility),'visible');
+    await button('主题市场').click();
+    const query=local.getByRole('searchbox');
+    await query.fill('emby server');
+    assert.equal(await local.locator('article').count(),6);
+    await button('玻璃').click();
+    assert.equal(await local.locator('article').count(),2);
+    await button('预览 磨砂玻璃').click();
+    assert.equal(await local.locator('a[download]').count(),1);
+    await query.fill('');
+    assert.equal(await local.locator('a[download]').count(),67);
+    const [file]=await Promise.all([page.waitForEvent('download'),local.locator('a[download]').first().click()]);
+    assert.ok(file.suggestedFilename().endsWith('.webp'));
+    await button('主题市场').click();
+    for(const n of [1440,961,960,835,390,320]){
+      await page.setViewportSize({width:n,height:940});
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+      assert.ok(await local.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(n===1440||n===390||n===320)await shot('local-'+n);
+    }
+    await page.setViewportSize({width:1440,height:940});
+    await button('连接设置').click();
+    const url=page.locator('input[name=studio]');
+    await url.fill('https://user@example.com/private');
+    await button('连接').click();assert.match(await page.locator('form output').innerText(),/根地址/);
+    await url.fill(origin);
+    await button('连接').click();
+    const picker=page.frameLocator('iframe');
+    const code=await picker.locator('#themes strong').innerText();
+    const [approve]=await Promise.all([context.waitForEvent('page'),picker.getByText('连接主题工作室',{exact:true}).click()]);
+    await approve.fill('#password',password);await approve.click('button');
+    assert.equal(await approve.locator('#shortCode').innerText(),code);
+    await approve.click('#approve');
+    const card=picker.locator('#themes article').first();
+    const shown=card.locator('figure:visible');
+    await shown.nth(11).waitFor();
+    await picker.getByText('补齐 Mock Gateway').waitFor();
+    const rail=page.getByRole('separator');
+    const panel=page.locator('section[aria-label="图标主题"]');
+    const width=async()=>Math.round((await panel.boundingBox()).width);
+    if(dock){
+      assert.equal(await width(),340);
+      const anchor=await button('选择图标主题').boundingBox();
+      const bounds=await panel.boundingBox();
+      assert.ok(anchor.x>1350 && anchor.y>850);
+      assert.ok(bounds.y+bounds.height < anchor.y);
+      await shot('initial');
+      const r=await rail.boundingBox();
+      await page.mouse.move(r.x+4,r.y+50);await page.mouse.down();
+      await page.mouse.move(r.x-162,r.y+50,{steps:8});await page.mouse.up();
+      assert.ok(await width()>490);
+      await shown.nth(17).waitFor();
+      await shot('wide');
+      await rail.press('ArrowLeft');
+      const resized=await width();
+      await button('关闭主题面板').click();await button('选择图标主题').click();
+      await shown.nth(17).waitFor();
+      assert.equal(await width(),resized);
+      await button('全屏').click();
+      await card.locator('button[title="查看更多图标"]').click();
+      await picker.locator('dialog.overview[open]').waitFor();
+      await picker.getByRole('button',{name:'返回主题列表'}).click();
+      await button('还原').click();assert.equal(await width(),resized);
+    } else {
+      await rail.press('Home');assert.equal(await width(),280);
+      await rail.press('End');assert.ok(await width()>880);
+    }
+    await page.getByRole('switch').click();
+    await card.locator('figcaption').first().waitFor();
+    await button('主题市场').click();
+    await picker.locator('.market-item').first().waitFor();
+    const previews=picker.locator('.market-preview img');
+    await previews.evaluateAll(all=>Promise.all(all.slice(0,8).map(img=>img.decode())));
+    await shot('market');
+    const search=picker.getByRole('searchbox');
+    await search.fill('Emby');
+    await picker.locator('.market-preview').first().click();
+    await picker.locator('.market-icons').waitFor();
+    await picker.getByText('‹ 返回市场').click();
+    if(dock)await picker.locator('button.market-cta:not([data-added])').first().click();
+    await picker.locator('button.market-cta[data-added]').first().click();
+    await picker.locator('#marketWindow').waitFor({state:'hidden'});
+    await picker.locator('#themes article').nth(initial.length-1).waitFor();
+    for(const n of [1200,1199,961,960,835,390,320]){
+      await page.setViewportSize({width:n,height:800});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const box=await panel.boundingBox();
+      assert.ok(box.x>=0 && box.x+box.width<=n+1,JSON.stringify({n,box}));
+      assert.equal(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+      assert.equal(await picker.locator('html').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+      if(n===320||n===390)await shot('width-'+n);
+    }
+    if(dock){
+      await button('关闭主题面板').click();
+      await page.evaluate(()=>document.querySelector('test-studio').updateContext({
+        api:{localCache:{user:{get:async()=>null,set:async()=>{}}}}
+      }));
+      await button('选择图标主题').click();
+      await button('连接设置').click();await url.fill(origin);await button('连接').click();
+      await picker.locator('#themes strong').waitFor();
+    } else {
+      const [response]=await Promise.all([page.waitForResponse(r=>r.url()===origin+'/picker/apply'),card.locator('.apply').click()]);
+      assert.ok(response.ok(),await response.text());
+      await card.locator('output').filter({hasText:'已应用 1 个图标'}).waitFor();
+      await button('连接设置').click();await button('取消配对').click();
+      await picker.locator('#themes strong').waitFor();
+    }
+    await context.close();
+    console.log(mode+' ZIP passed');
+  }
+  assert.deepEqual(errors,[]);
+} finally {
+  await browser?.close();
+  if(studio && studio.exitCode===null) {studio.kill();await once(studio,'exit');}
+  mock.close();
+  rmSync(tmp,{recursive:true,force:true});
+}

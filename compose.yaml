@@ -1,0 +1,23 @@
+name: sunny-icon-studio
+services:
+  studio:
+    image: sunny-icon-studio:1.1.6
+    build:
+      context: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:18780}
+      STUDIO_ADMIN_PASSWORD: ${STUDIO_ADMIN_PASSWORD:-}
+      SUNPANEL_WIDGET_ORIGIN: ${SUNPANEL_WIDGET_ORIGIN:-}
+      SUNPANEL_WIDGET_PUBLIC_ORIGIN: ${SUNPANEL_WIDGET_PUBLIC_ORIGIN:-}
+      MARKET_REPO: ${MARKET_REPO-xudong7587/Icon-themes}
+    ports:
+      - "${STUDIO_BIND:-127.0.0.1}:18780:18780"
+    volumes:
+      - studio-data:/data
+volumes:
+  studio-data:

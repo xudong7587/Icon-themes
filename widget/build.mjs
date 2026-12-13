@@ -1,0 +1,63 @@
+import {build} from 'vite';
+import AdmZip from 'adm-zip';
+import {readFileSync, mkdirSync, chmodSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {appConfig} from './config/app.config.js';
+import {components} from './config/components.config.js';
+import sharp from 'sharp';
+import {assetBytes, loadCatalog, keywords} from '../scripts/catalog.mjs';
+import {indexURL} from '../scripts/catalog-market.mjs';
+
+const apiVersion = JSON.parse(readFileSync('node_modules/@sun-panel/micro-app/package.json')).version;
+const repo=process.env.MARKET_REPO || '';
+if(repo)indexURL(repo);
+const destination=process.env.WIDGET_OUTPUT || (repo?'packages/online':'packages');
+mkdirSync(destination, {recursive: true});
+// Package only SunPanel artwork. Never include the prompts, private Studio
+// configuration, admin session, or any copy of the NAS asset catalog.
+const assets = new Map();
+const bundled = loadCatalog().filter(t=>t.platform==='sun' && t.builtin).map(t=>({
+  id:t.id, name:t.name, author:t.author, category:t.category,
+  items:t.icons.map(({key,title,aliases,small}) => {
+    const file='icons/'+small+'.webp';
+    assets.set(file, small);
+    return {key,name:title,aliases,file};
+  })
+}));
+const queue=[...assets];
+await Promise.all(Array.from({length:4}, async()=>{
+  while(queue.length){
+    const [name,id]=queue.pop(),bytes=assetBytes(id,256);
+    assets.set(name, await sharp(bytes).webp({quality:81,alphaQuality:96,effort:4}).toBuffer());
+  }
+}));
+for (const dock of [false, true]) {
+  const manifest = {...appConfig(dock,repo), apiVersion, components};
+  const {output} = await build({
+    configFile: false, publicDir: false,
+    resolve: {alias: {'@launcher': resolve(dock ? 'src/dock.js' : 'src/card.js')}},
+    define: {__DOCK__: String(dock),__LOCAL_THEMES__:JSON.stringify(bundled),
+      __MARKET_REPO__:JSON.stringify(repo),__MARKET_KEYS__:JSON.stringify(repo?[...keywords()]:[])},
+    build: {
+      write: false, target: 'es2020',
+      lib: {entry: 'src/main.js', formats: ['es'], fileName: () => 'main.js'}
+    }
+  }).then(([result]) => result);
+  if (output.length !== 1 || output[0].type !== 'chunk' || output[0].imports.length) throw Error('插件必须为独立入口');
+  const zip = new AdmZip();
+  const add = (name, data) => {
+    const entry = zip.addFile(name, Buffer.from(data));
+    entry.header.time = new Date(2026, 0, 1);
+  };
+  add('app.json', JSON.stringify(manifest, null, 2));
+  add('main.js', output[0].code);
+  add('icon.png', readFileSync('icon.png'));
+  for (const [name,data] of assets) add(name,data);
+  add('LICENSE.txt', readFileSync('../LICENSE'));
+  add('sun-panel-LICENSE.txt', readFileSync('node_modules/@sun-panel/micro-app/TYPES_LICENSE.md'));
+  add('lit-LICENSE.txt', readFileSync('node_modules/lit/LICENSE'));
+  const file = destination+'/' + manifest.microAppId + '-' + manifest.version + '.zip';
+  zip.writeZip(file);
+  chmodSync(file, 0o644);
+  console.log(file);
+}

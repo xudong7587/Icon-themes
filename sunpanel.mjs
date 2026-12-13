@@ -1,0 +1,416 @@
+import {DatabaseSync} from 'node:sqlite';
+import {createHash,randomBytes} from 'node:crypto';
+import {createMatch} from './match.mjs';
+import {library} from './library.mjs';
+import {matchSuggestions,normalizeKeyword} from './scripts/catalog.mjs';
+import {copyFileSync,linkSync,mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync,existsSync,statSync} from 'node:fs';
+const defaultStyle='生成三个独立的应用图标，背景完全透明。';
+export function sunPanel(dir,generate,local,bridge,credentials,sheets){
+ const nas=local?.scope==='nas';
+ const prefix=nas?'/nas':'/sun';
+ const db=new DatabaseSync(dir+(nas?'/nas-icons.db':'/sunpanel.db'));
+ db.exec(`CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);
+ CREATE TABLE IF NOT EXISTS images(id TEXT PRIMARY KEY,mime TEXT,bytes BLOB);
+ CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY,title TEXT,ref TEXT UNIQUE,image TEXT);
+ CREATE TABLE IF NOT EXISTS themes(id INTEGER PRIMARY KEY,name TEXT,icons TEXT);`);
+ if(!db.prepare('PRAGMA table_info(themes)').all().some(c=>c.name==='editor'))db.exec("ALTER TABLE themes ADD COLUMN editor TEXT");
+ const get=k=>k==='token'&&credentials?credentials.read():db.prepare('SELECT v FROM settings WHERE k=?').get(k)?.v||'';
+ const set=(k,v)=>k==='token'&&credentials?credentials.save(v):db.prepare('INSERT OR REPLACE INTO settings VALUES(?,?)').run(k,v);
+ const busy=new Set();
+ const root=dir+'/images/'+(nas?'nas-icons':'sunpanel');
+ for(const folder of ['library','drafts','themes','archive'])mkdirSync(root+'/'+folder,{recursive:true,mode:0o700});
+ db.exec('CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,mime TEXT,ext TEXT); CREATE TABLE IF NOT EXISTS drafts(item INTEGER PRIMARY KEY,file TEXT,description TEXT)');
+ function storeFile(bytes,mime){
+  const id=createHash('sha256').update(bytes).digest('hex'),ext=({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/svg+xml':'svg','image/x-icon':'ico'})[mime]||'img';
+  const path=root+'/library/'+id+'.'+ext;
+  if(!existsSync(path)){writeFileSync(path+'.tmp',bytes,{mode:0o600});renameSync(path+'.tmp',path)}
+  db.prepare('INSERT OR IGNORE INTO files VALUES(?,?,?)').run(id,mime,ext);return id;
+ }
+ for(const row of db.prepare('SELECT id FROM images WHERE id NOT IN (SELECT id FROM files)').all()){
+  const img=db.prepare('SELECT bytes,mime FROM images WHERE id=?').get(row.id);storeFile(img.bytes,img.mime);
+ }
+ db.exec('CREATE TABLE IF NOT EXISTS descriptions(item INTEGER PRIMARY KEY, value TEXT NOT NULL); INSERT OR IGNORE INTO descriptions SELECT item,description FROM drafts WHERE description IS NOT NULL');
+ if(!get('descriptionMigration')){
+  const insert=db.prepare('INSERT OR IGNORE INTO descriptions VALUES(?,?)');
+  for(const {editor} of db.prepare('SELECT editor FROM themes WHERE editor IS NOT NULL ORDER BY id DESC').all())
+   for(const [id,row] of Object.entries(JSON.parse(editor).details||{}))if(row.description)insert.run(id,row.description);
+  set('descriptionMigration','1');
+ }
+ const pending=new Map(),inFlight=new Map();
+ let generation=new AbortController(),generationId=get('generationId')||randomBytes(16).toString('hex');set('generationId',generationId);
+ db.exec('CREATE TABLE IF NOT EXISTS prompt_presets(name TEXT PRIMARY KEY,style TEXT NOT NULL)');
+ const styles=nas&&sheets?new DatabaseSync(dir+'/sunpanel.db'):db;
+ if(styles!==db&&!get('sharedStylesMigrated')){
+  const old=db.prepare('SELECT name,style FROM prompt_presets').all();
+  if(get('style'))old.push({name:'绿联 NAS 原风格',style:get('style')});
+  for(const preset of old){
+   let name=preset.name,number=1;
+   for(;;){
+    const existing=styles.prepare('SELECT style FROM prompt_presets WHERE name=?').get(name);
+    if(!existing||existing.style===preset.style)break;
+    name=preset.name+' · NAS '+number++;
+   }
+   styles.prepare('INSERT OR IGNORE INTO prompt_presets VALUES(?,?)').run(name,preset.style);
+  }
+  set('sharedStylesMigrated','1');
+ }
+ db.exec('CREATE TABLE IF NOT EXISTS icon_apply_log(at INTEGER,ref TEXT,title TEXT,image TEXT,result TEXT)');
+ db.exec('CREATE TABLE IF NOT EXISTS sun_applied(origin TEXT,ref TEXT,image TEXT,remote_url TEXT,PRIMARY KEY(origin,ref))');
+ db.exec('CREATE TABLE IF NOT EXISTS icon_masters(small TEXT PRIMARY KEY,master TEXT NOT NULL)');
+ db.exec('CREATE TABLE IF NOT EXISTS draft_styles(file TEXT PRIMARY KEY,style TEXT)');
+ function discardUnused(file){
+  if(db.prepare('SELECT 1 FROM drafts WHERE file=?').get(file))return;
+  if(existsSync(draftPath(file)))unlinkSync(draftPath(file));
+  db.prepare('DELETE FROM draft_styles WHERE file=?').run(file);
+ }
+ const draftSize=file=>sheets?sheets.size(file):statSync(draftPath(file)).size;
+ const draftPath=file=>root+'/drafts/'+file+'.png';
+ function archive(file){const dest=root+'/archive/'+file+'.png';if(!existsSync(dest))linkSync(draftPath(file),dest)}
+ for(const {file} of db.prepare('SELECT DISTINCT file FROM drafts').all())if(!sheets&&existsSync(draftPath(file)))archive(file);
+ function clearDraft(id){
+  pending.delete(id);const row=db.prepare('SELECT file FROM drafts WHERE item=?').get(id);
+  db.prepare('DELETE FROM drafts WHERE item=?').run(id);
+  if(row)discardUnused(row.file);
+ }
+ function draftImage(file){if(!/^[a-f0-9]{32}$/.test(file))return;if(sheets)return sheets.read(file);const path=root+'/archive/'+file+'.png';if(existsSync(path))return readFileSync(path)}
+ const factoryBase='在横向 3:1 画布上等分三个正方形，每格一个独立完整的图标。主体居中，保持自然比例，每格四周至少留出边长的 1/15 作为安全边距。配件、阴影和辉光全部收在本格内，三格视觉大小一致，分界线处留白，无文字编号或分隔线。'+'背景完全透明。';
+ const base=()=>get('basePrompt')||factoryBase;
+ const compose=style=>[base(),style].join('\n\n');
+ const currentStyle=()=>styles.prepare("SELECT v FROM settings WHERE k='style'").get()?.v||defaultStyle;
+ if(!get('styleVersion')){db.prepare('DELETE FROM settings WHERE k=? AND v IN (?,?)').run('style','简洁的立体应用图标，保留品牌辨识度，浅色哑光背景，柔和阴影，主体居中。','简洁立体，柔和浅色背景');set('styleVersion','2')}
+ const items=()=>db.prepare('SELECT * FROM items ORDER BY id').all();
+ function syncLocal(){
+  const devices=local.devices();
+  const upsert=db.prepare('INSERT INTO items(ref,title,image) VALUES(?,?,?) ON CONFLICT(ref) DO UPDATE SET title=excluded.title,image=excluded.image WHERE title<>excluded.title OR image<>excluded.image');
+  for(const device of devices)upsert.run(device.mac,device.name,device.applied||storeFile(device.bytes,'image/png'));
+  return devices.map(device=>device.mac);
+ }
+ const safeName=name=>String(name).replace(/[\x00-\x1f/\\:*?"<>|]/g,'_').slice(0,70);
+ function themeFiles(t){
+  const folder=root+'/themes/'+t.id+'-'+safeName(t.name);
+  mkdirSync(folder,{recursive:true,mode:0o700});
+  const manifest=folder+'/index.json';
+  const previous=existsSync(manifest)?JSON.parse(readFileSync(manifest,'utf8')):[];
+  const icons=Object.entries(JSON.parse(t.icons));
+  if(previous.length===icons.length&&icons.every(([key,id],index)=>previous[index]?.id===id&&previous[index].filename.startsWith(key+'-')))return previous;
+  const entries=[];
+  for(const [key,id] of icons){
+   const file=db.prepare('SELECT ext FROM files WHERE id=?').get(id);if(!file)throw Error('主题图片缺失：'+id);
+   const name=db.prepare('SELECT title FROM items WHERE id=?').get(key)?.title||key;
+   const filename=key+'-'+safeName(name)+'.'+file.ext;
+   const dest=folder+'/'+filename;
+   const source=root+'/library/'+id+'.'+file.ext;
+   if(!existsSync(dest)||statSync(dest).ino!==statSync(source).ino){
+    if(existsSync(dest+'.tmp'))unlinkSync(dest+'.tmp');
+    try{linkSync(source,dest+'.tmp')}catch(e){
+     if(!['EXDEV','EPERM','ENOTSUP','EOPNOTSUPP'].includes(e.code))throw e;
+     copyFileSync(source,dest+'.tmp');
+    }
+    renameSync(dest+'.tmp',dest);
+   }
+   entries.push({name,id,filename,src:prefix+'-asset/'+id});
+  }
+  writeFileSync(manifest+'.tmp',JSON.stringify(entries,null,2),{mode:0o600});renameSync(manifest+'.tmp',manifest);return entries;
+ }
+ const themes=()=>db.prepare('SELECT * FROM themes ORDER BY id DESC').all();
+ for(const theme of themes())themeFiles(theme);
+ function picture(id){const f=db.prepare('SELECT * FROM files WHERE id=?').get(id);return f&&{mime:f.mime,bytes:readFileSync(root+'/library/'+f.id+'.'+f.ext)}}
+ function references(){return JSON.parse(get('references')||'{"all":false,"rows":{}}')}
+ function reference(item){
+  if(!sheets||!item)return '';
+  const refs=references();return (refs.rows[item.id]??refs.all)?item.image:'';
+ }
+ let application=null;
+ const suggestedDescriptions=new Map();
+ if(!nas)for(const app of matchSuggestions()){
+  for(const word of [app.key,app.title,...app.aliases])suggestedDescriptions.set(normalizeKeyword(word),app.description);
+ }
+ function descriptions(){
+  const values=Object.fromEntries(db.prepare('SELECT item,value FROM descriptions').all().map(r=>[r.item,r.value]));
+  if(!nas)for(const item of items()){
+   const suggestion=suggestedDescriptions.get(normalizeKeyword(item.title));
+   if(suggestion&&!Object.hasOwn(values,item.id))values[item.id]=suggestion;
+  }
+  return values;
+ }
+ async function action(op,d){
+  if(op==='market'||op==='install')return market(op,d);
+  if(op==='coverage'){
+   const connected=nas?local.settings().enabled:!!get('token');
+   if(!connected)return {connected:false,missing:[]};
+   const active=new Set(nas?syncLocal():refresh().refs);
+   const all=themes().filter(t=>JSON.parse(t.editor||'{}').style?.trim()).map(t=>({id:t.id,icons:JSON.parse(t.icons)}));
+   return {connected:true,missing:items().filter(i=>active.has(i.ref)).map(i=>({
+    id:i.id,name:i.title,themes:all.filter(t=>!t.icons[i.id]).map(t=>t.id)
+   })).filter(i=>i.themes.length)};
+  }
+  if(op.startsWith('match')){
+   if(nas&&op==='matchList')syncLocal();
+   return match(op,d);
+  }
+  if(op==='applyProgress')return application?.key===d.key?application:{};
+  if(local&&['list','save','folders'].includes(op))syncLocal();
+  if(local&&op==='settings')throw Error('此页面使用面板图片服务');
+  if(op==='folders')return themes().map(t=>({id:t.id,name:t.name,entries:themeFiles(t)}));
+  if(op==='applyLog')return {entries:db.prepare('SELECT * FROM icon_apply_log ORDER BY rowid DESC LIMIT 100').all()};
+  if(op==='files'){
+   const library=db.prepare('SELECT id,mime,ext FROM files ORDER BY rowid DESC').all().map(f=>({name:f.id+'.'+f.ext,url:prefix+'-asset/'+f.id,bytes:statSync(root+'/library/'+f.id+'.'+f.ext).size}));
+   const drafts=db.prepare('SELECT d.file,i.title FROM drafts d JOIN items i ON i.id=d.item').all().map(f=>({name:f.title+' · 候选.png',url:prefix+'-draft/'+f.file,bytes:draftSize(f.file)}));
+   return {library,drafts};
+  }
+  if(op==='clear'){if(d.all===true){for(const row of items())clearDraft(row.id)}else clearDraft(d.id);return {}}
+  if(op==='description'){
+   if(typeof d.value!=='string'||d.value.length>300||!db.prepare('SELECT 1 FROM items WHERE id=?').get(d.id))throw Error('补充描述无效');
+   db.prepare('INSERT OR REPLACE INTO descriptions VALUES(?,?)').run(d.id,d.value);return {};
+  }
+  if(op==='stop'){
+   generation.abort();generation=new AbortController();generationId=randomBytes(16).toString('hex');set('generationId',generationId);pending.clear();
+   return {generationId};
+  }
+  if(op==='generationState')return {generationId};
+  if(op==='savePreset'){
+   const name=String(d.name||'').trim(),style=String(d.style||'').trim();if(!name||name.length>80||!style||style.length>2000)throw Error('请输入存档名称和提示词');
+   styles.prepare('INSERT OR REPLACE INTO prompt_presets VALUES(?,?)').run(name,style);return {};
+  }
+  if(op==='saveDescriptions'){
+   const entries=Object.entries(d.values||{}),exists=db.prepare('SELECT 1 FROM items WHERE id=?');
+   if(entries.some(([id,v])=>!exists.get(id)||typeof v!=='string'||v.length>300))throw Error('补充说明无效');
+   const save=db.prepare('INSERT OR REPLACE INTO descriptions VALUES(?,?)');db.exec('BEGIN');try{for(const [id,v] of entries)save.run(id,v);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}return {};
+  }
+  if(op==='basePrompt'){const value=d.reset?factoryBase:String(d.value||'').trim();if(!value||value.length>2000)throw Error('默认提示词需为 1–2000 字');set('basePrompt',value);return {base:value}}
+  if(op==='reference'&&sheets){
+   if(typeof d.enabled!=='boolean')throw Error('请选择参考图状态');
+   const refs=references();
+   if(d.all){refs.all=d.enabled;refs.rows={}}
+   else{if(!db.prepare('SELECT id FROM items WHERE id=?').get(d.id))throw Error('找不到图标');refs.rows[d.id]=d.enabled}
+   set('references',JSON.stringify(refs));return refs;
+  }
+  if(op==='pickerThemes'){
+   return db.prepare('SELECT id,name,icons FROM themes ORDER BY id DESC').all().map(({id,name,icons})=>({id,name,revision:createHash('sha256').update(icons).digest('hex')}));
+  }
+  if(op==='list')return {references:sheets?references():undefined,base:base(),generationId,presets:styles.prepare('SELECT name,style FROM prompt_presets ORDER BY name').all(),descriptions:descriptions(),drafts:db.prepare('SELECT d.*,s.style FROM drafts d LEFT JOIN draft_styles s ON d.file=s.file').all(),items:items().map(i=>({...i,master:masterFor(i.image)})),themes:db.prepare('SELECT id,name FROM themes ORDER BY id DESC').all(),url:get('url'),configured:!!get('token'),style:currentStyle()};
+  if(op==='refreshCatalog'&&!local)return refresh();
+  if(op==='settings'){
+   const u=new URL(d.url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash||u.pathname!=='/')throw Error('请输入实例根地址');
+   if(u.origin!==get('url')&&!d.token)throw Error('地址变更后请重新填写该实例的 Token');
+   const token=d.token||get('token');if(!token||typeof token!=='string'||token.length>4096)throw Error('请输入 API Token');
+   bridge({operation:'validate',token});
+   set('url',u.origin);set('token',token);return {};
+  }
+  if(op==='style'){if(!d.style?.trim()||d.style.length>2000)throw Error('提示词需为 1–2000 字');styles.prepare("INSERT OR REPLACE INTO settings(k,v) VALUES('style',?)").run(d.style.trim());return {}}
+  if(['openTheme','editTheme','copyTheme','deleteTheme','themeGenerate'].includes(op)){
+   const t=db.prepare('SELECT * FROM themes WHERE id=?').get(d.theme);
+   if(!t)throw Error('主题已删除');
+   const version=createHash('sha256').update(JSON.stringify(t)).digest('hex');
+   const icons=JSON.parse(t.icons),meta=JSON.parse(t.editor||'{}');
+   if(op==='openTheme')return {name:t.name,icons,version,legacy:!t.editor,setLayout:meta.setLayout||0,style:meta.style??currentStyle(),details:meta.details||{}};
+   if(version!==d.version)throw Error('主题已更新，请重新打开');
+   if(op==='deleteTheme'){remove(t.id);db.prepare('DELETE FROM themes WHERE id=?').run(t.id);return {}}
+   if(typeof d.style!=='string'||!d.style.trim()||d.style.length>2000)throw Error('请填写统一提示词（最多 2000 字）');
+   if(op==='themeGenerate'){
+    if(!Object.hasOwn(icons,d.id))throw Error('主题中没有此项');
+    const title=db.prepare('SELECT title FROM items WHERE id=?').get(d.id)?.title||String(d.id),description=String(d.description||'').slice(0,300);
+    const result=await generate(description||title,description,compose(d.style),undefined,reference(db.prepare('SELECT * FROM items WHERE id=?').get(d.id))?picture(reference(db.prepare('SELECT * FROM items WHERE id=?').get(d.id))):null);
+    const file=randomBytes(16).toString('hex'),bytes=Buffer.from(result.sheet.split(',')[1],'base64');
+    if(bytes.readUInt32BE(0)!==0x89504e47)throw Error('服务未返回 PNG');
+    if(sheets)sheets.save(file,bytes);else writeFileSync(root+'/archive/'+file+'.png',bytes,{mode:0o600});return {file};
+   }
+   const name=String(d.name||'').trim();if(!name||name.length>80)throw Error('主题名称为 1–80 字');
+   if(op==='copyTheme'&&db.prepare('SELECT id FROM themes WHERE name=?').get(name))throw Error('该主题名已被使用，请填写新名称');
+   if(name!==t.name&&db.prepare('SELECT id FROM themes WHERE name=? AND id<>?').get(name,t.id))throw Error('该主题名已被使用');
+   const selected={},details={};
+   for(const [id,row] of Object.entries(d.rows)){
+    if(!Object.hasOwn(icons,id)||!db.prepare('SELECT 1 FROM files WHERE id=?').get(row.image))throw Error('主题图标无效');
+    selected[id]=d.setLayout===1?row.image:normalized(row.image)||row.image;details[id]={description:String(row.description||'').slice(0,300),file:/^[a-f0-9]{32}$/.test(row.file||'')?row.file:null};
+   }
+   const value=JSON.stringify(selected),editor=JSON.stringify({style:d.style,setLayout:d.setLayout===1?1:0,details});
+   let id=t.id;
+   if(op==='copyTheme'){
+    id=Number(db.prepare('INSERT INTO themes(name,icons,editor) VALUES(?,?,?)').run(name,value,editor).lastInsertRowid);
+   }else{
+    db.prepare('UPDATE themes SET name=?,icons=?,editor=? WHERE id=?').run(name,value,editor,id);
+   }
+   themeFiles({id,name,icons:value});return {id};
+  }
+  if(op==='themeSources'){
+   const sources=d.images||items().map(i=>masterFor(i.image));
+   if(!Array.isArray(sources))throw Error('图标列表无效');
+   return {missing:[...new Set(sources)].filter(id=>!normalized(id)||!fullSmall(id))};
+  }
+  if(op==='stageIcon'){
+   const m=/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(d.png||'');if(!m)throw Error('无效图片');
+   const bytes=Buffer.from(m[1],'base64');if(bytes.length<24||bytes.readUInt32BE(0)!==0x89504e47)throw Error('无效图片');const image=storeFile(bytes,'image/png');
+   if(d.masterId&&picture(d.masterId)&&bytes.readUInt32BE(16)===256&&bytes.readUInt32BE(20)===256){
+    db.prepare('INSERT OR REPLACE INTO theme_small_cache VALUES(?,?)').run(d.masterId,image);
+    if(d.layoutVersion===3)db.prepare('INSERT OR REPLACE INTO shape_smalls VALUES(?,?)').run(d.masterId,image);
+   }
+   if(d.layoutSource&&picture(d.layoutSource)&&bytes.readUInt32BE(16)===640&&bytes.readUInt32BE(20)===640){
+    const put=db.prepare(d.layoutVersion===3?'INSERT OR REPLACE INTO shape_icons VALUES(?,?)':'INSERT OR REPLACE INTO normalized_icons VALUES(?,?)');
+    put.run(d.layoutSource,image);put.run(image,image);
+   }
+   return {image};
+  }
+  if(op==='save'){const name=String(d.name||'').trim();if(!name||name.length>80)throw Error('请填写主题名（最多 80 字）');const rows=items();if(!rows.length)throw Error('图标列表为空');const selected=d.selected||{};
+   if(d.complete){
+    if(rows.some(i=>!Object.hasOwn(selected,i.id)))throw Error('图标列表已变化，请重新保存');
+    const existing=db.prepare('SELECT * FROM themes WHERE name=?').get(name);
+    const version=existing?createHash('sha256').update(JSON.stringify(existing)).digest('hex'):null;
+    if(version!==d.version)throw Error('主题已变化，请重新打开后保存');
+   }
+   for(const [id,image] of Object.entries(selected)){if(!rows.some(i=>String(i.id)===id)||typeof image!=='string'||!db.prepare('SELECT 1 FROM files WHERE id=?').get(image))throw Error('所选图标无效')}const icons=JSON.stringify(Object.fromEntries(rows.map(i=>{const source=selected[i.id]||masterFor(i.image);return [i.id,d.setLayout===1?source:normalized(source)||source]})));
+   const previous=db.prepare('SELECT id FROM themes WHERE name=? ORDER BY id DESC LIMIT 1').get(name);
+   if(previous&&(!d.complete||d.confirmOverwrite!==true))throw Error('同名主题已存在，请确认覆盖或换个名称');
+   const details={};for(const row of db.prepare('SELECT item,file,description FROM drafts').all())details[row.item]={file:row.file,description:row.description};
+   for(const [key,text] of Object.entries(d.descriptions||{}))if(Object.hasOwn(JSON.parse(icons),key))details[key]={...details[key],description:String(text).slice(0,300)};
+   const editor=JSON.stringify({style:String(d.style||currentStyle()).slice(0,2000),setLayout:d.setLayout===1?1:0,details});
+   const id=previous?.id??Number(db.prepare('INSERT INTO themes(name,icons,editor) VALUES(?,?,?)').run(name,icons,editor).lastInsertRowid);
+   if(previous)db.prepare('UPDATE themes SET editor=?,icons=? WHERE id=?').run(editor,icons,id);
+   themeFiles({id,name,icons});return {id,updated:!!previous}}
+  if(op==='applyTheme'){
+   const theme=db.prepare('SELECT * FROM themes WHERE id=?').get(d.theme);
+   if(!theme)throw Error('主题不存在');
+   const icons=JSON.parse(theme.icons);
+   const active=new Set(nas?syncLocal():activeRefs());
+   const targets=items().filter(i=>icons[i.id]&&active.has(i.ref));
+   const exact=JSON.parse(theme.editor||'{}').setLayout===1;
+   const changes=targets.map(i=>({id:i.id,ref:i.ref,title:i.title,image:exact?db.prepare('SELECT small FROM shape_smalls WHERE master=?').get(icons[i.id])?.small:fullSmall(icons[i.id])}));
+   const missing=[...new Set(changes.filter(i=>!i.image).map(i=>icons[i.id]))];
+   if(missing.length)return {missing};
+   if(!changes.length)throw Error('没有匹配的应用，请检查连接并同步应用列表');
+   if(changes.some(i=>busy.has(i.id)))throw Error('正在应用其他图标，请稍后重试');
+   changes.forEach(i=>busy.add(i.id));
+   const progress={key:d.key,prepared:0,total:changes.length};application=progress;
+   try{
+    const changed=nas?await local.applyMany(changes.map(i=>({ref:i.ref,id:i.image,smallBytes:picture(i.image).bytes,bytes:picture(exact?icons[i.id]:normalized(icons[i.id])||icons[i.id]).bytes})),count=>{progress.prepared=count}):applyCards(changes);
+    if(!Array.isArray(changed)||changed.some(ref=>typeof ref!=='string'))throw Error('NAS 同步服务需要更新');
+    const update=db.prepare('UPDATE items SET image=? WHERE id=?'),audit=db.prepare('INSERT INTO icon_apply_log VALUES(?,?,?,?,?)');
+    db.exec('BEGIN');try{for(const i of changes){update.run(i.image,i.id);audit.run(Date.now(),i.ref,i.title,i.image,changed.includes(i.ref)?'主题切换 · 复用文件':'已是当前图标')}db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+    return {applied:Object.fromEntries(changes.map(i=>[i.id,i.image])),changed:changed.length};
+   }finally{changes.forEach(i=>busy.delete(i.id))}
+  }
+
+  if(op==='theme'){const row=db.prepare('SELECT icons FROM themes WHERE id=?').get(d.theme);if(!row)throw Error('找不到主题');return JSON.parse(row.icons)}
+  const item=db.prepare('SELECT * FROM items WHERE id=?').get(d.id);if(!item)throw Error('找不到图标');
+  if(op==='generate'){
+   const description=String(d.description||'').trim().slice(0,300),style=compose(currentStyle());
+   if(d.generationId!==undefined&&d.generationId!==generationId)throw Error('生成已停止，请刷新任务状态');
+   const signal=generation.signal;
+   const ref=reference(item),cacheStyle=ref?JSON.stringify([style,ref]):style;
+   const key=JSON.stringify([generationId,cacheStyle,description||item.title,description?'shared':item.id]);
+   const ids=description&&Array.isArray(d.ids)?[...new Set([item.id,...d.ids])]:[item.id];
+   if(ids.some(id=>!db.prepare('SELECT 1 FROM items WHERE id=?').get(id)))throw Error('找不到同组图标');
+   if(ids.some(id=>reference(db.prepare('SELECT * FROM items WHERE id=?').get(id))!==ref))throw Error('同组图标的参考图已变更，请刷新页面');
+   const ticket=Symbol();for(const id of ids)pending.set(id,ticket);
+   try{
+    let file=description&&!d.refresh&&db.prepare('SELECT d.file FROM drafts d JOIN draft_styles s ON s.file=d.file WHERE description=? AND style=? ORDER BY d.rowid DESC LIMIT 1').get(description,cacheStyle)?.file;
+    if(!file){
+     let job=inFlight.get(key);
+     if(!job){
+      job=(async()=>{
+       const result=await generate(description||item.title,description,style,signal,ref?picture(ref):null);
+       if(signal.aborted)throw Error('生成已停止');
+       const bytes=Buffer.from(result.sheet.split(',')[1],'base64');if(bytes.readUInt32BE(0)!==0x89504e47)throw Error('服务未返回 PNG');
+       const name=randomBytes(16).toString('hex');if(sheets)sheets.save(name,bytes);else{writeFileSync(draftPath(name),bytes,{mode:0o600});archive(name)}
+       db.prepare('INSERT INTO draft_styles VALUES(?,?)').run(name,cacheStyle);return name;
+      })().finally(()=>inFlight.delete(key));inFlight.set(key,job);
+     }
+     file=await job;
+    }
+    const active=ids.filter(id=>pending.get(id)===ticket);
+    if(!active.length){setImmediate(()=>discardUnused(file));throw Error('请求已被替换或清空')}
+    const old=new Set();
+    db.exec('BEGIN');try{for(const id of active){
+     const prev=db.prepare('SELECT file FROM drafts WHERE item=?').get(id);if(prev)old.add(prev.file);
+     db.prepare('INSERT OR REPLACE INTO drafts VALUES(?,?,?)').run(id,file,description);
+    }db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+    for(const name of old)discardUnused(name);return {file,ids:active};
+   }finally{for(const id of ids)if(pending.get(id)===ticket)pending.delete(id)}
+
+  }
+  if(op!=='apply'||busy.has(item.id))throw Error('操作不可用或正在执行');
+  busy.add(item.id);try{
+   let id=d.image;
+   if(d.png||d.jpeg){
+    const m=/^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/.exec(d.png||d.jpeg);if(!m)throw Error('图像格式无效');
+    const bytes=Buffer.from(m[2],'base64');if(m[1]==='image/png'?bytes.readUInt32BE(0)!==0x89504e47:bytes.readUInt16BE(0)!==0xffd8)throw Error('图像无效');id=storeFile(bytes,m[1]);
+   }
+   if(d.master){
+    const match=/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(d.master);
+    if(!match)throw Error('高清图标格式无效');
+    const bytes=Buffer.from(match[1],'base64');
+    if(bytes.length<24||bytes.readUInt32BE(0)!==0x89504e47)throw Error('高清图标格式无效');
+    const master=storeFile(bytes,'image/png');
+    db.prepare('INSERT OR REPLACE INTO icon_masters VALUES(?,?)').run(id,master);
+    if(d.layoutVersion===3){
+     db.prepare('INSERT OR REPLACE INTO shape_icons VALUES(?,?)').run(master,master);
+     db.prepare('INSERT OR REPLACE INTO shape_smalls VALUES(?,?)').run(master,id);
+    }
+   }
+   if(d.masterId&&picture(d.masterId))db.prepare('INSERT OR REPLACE INTO icon_masters VALUES(?,?)').run(id,d.masterId);
+   if(!picture(id))throw Error('请先选择图标');
+   if(nas)await local.applyMany([{ref:item.ref,id,smallBytes:picture(id).bytes,bytes:picture(masterFor(id)).bytes}]);
+   else applyCards([{ref:item.ref,image:id}]);
+   db.prepare('UPDATE items SET image=? WHERE id=?').run(id,item.id);return {image:id};
+  }finally{busy.delete(item.id)}
+ }
+ db.exec('CREATE TABLE IF NOT EXISTS theme_small_cache(master TEXT PRIMARY KEY,small TEXT NOT NULL)');
+ db.exec('CREATE TABLE IF NOT EXISTS normalized_icons(source TEXT PRIMARY KEY,image TEXT NOT NULL)');
+ db.exec('CREATE TABLE IF NOT EXISTS shape_icons(source TEXT PRIMARY KEY,image TEXT NOT NULL); CREATE TABLE IF NOT EXISTS shape_smalls(master TEXT PRIMARY KEY,small TEXT NOT NULL)');
+ const fullSmall=id=>db.prepare('SELECT small FROM shape_smalls WHERE master=?').get(normalized(id)||id)?.small;
+ const normalized=id=>db.prepare('SELECT image FROM shape_icons WHERE source=?').get(id)?.image;
+ const masterFor=id=>db.prepare('SELECT master FROM theme_small_cache WHERE small=? ORDER BY rowid DESC LIMIT 1').get(id)?.master||db.prepare('SELECT master FROM icon_masters WHERE small=?').get(id)?.master||id;
+ const smallFor=master=>fullSmall(master)||db.prepare('SELECT small FROM theme_small_cache WHERE master=?').get(master)?.small||db.prepare('SELECT small FROM icon_masters WHERE master=? ORDER BY rowid DESC LIMIT 1').get(master)?.small;
+ const {market,remove,resolveItem}=library({db,nas,items,storeFile});
+ const match=createMatch({db,generate,sheets,storeFile,themeFiles,compose,smallFor,nas,resolveItem});
+
+ // Keep library IDs stable. Built-ins and unbound additions never supply a
+ // remote card ID. Prefer an existing binding, then a unique keyword match.
+ function bindings(cards){
+  const byRef=new Map(items().map(i=>[i.ref,i]));
+  const mapped=new Map();
+  for(const target of cards){
+   const prior=target.previous.map(ref=>byRef.get(ref)).filter(Boolean);
+   const item=byRef.get(target.ref)||(prior.length===1&&prior[0])||resolveItem(target.title);
+   if(!item)continue;
+   const group=mapped.get(item.ref)||[];
+   group.push(target);mapped.set(item.ref,group);
+  }
+  return mapped;
+ }
+ function refresh(){
+  const refs=new Set();
+  const added=bridge({token:get('token'),operation:'read',select:cards=>{
+   const mapped=bindings(cards),bound=new Set([...mapped.values()].flat());
+   for(const ref of mapped.keys())refs.add(ref);
+   const put=db.prepare('INSERT INTO items(ref,title,image) VALUES(?,?,?)');
+   const placeholder=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#dae3ec"/><text x="32" y="43" text-anchor="middle" font-size="32" fill="#526478">?</text></svg>');
+   let count=0;
+   db.exec('BEGIN IMMEDIATE');
+   try{
+    for(const card of cards){
+     if(bound.has(card))continue;
+     const image=card.read(),same=resolveItem(card.title);
+     if(same){refs.add(same.ref);continue}
+     put.run(card.ref,card.title,image?storeFile(image,'image/png'):storeFile(placeholder,'image/svg+xml'));
+     refs.add(card.ref);count++;
+    }
+    db.exec('COMMIT');return count;
+   }catch(e){db.exec('ROLLBACK');throw e}
+  }});
+  return {items:items(),added,refs:[...refs],count:refs.size};
+ }
+ function activeRefs(){
+  return bridge({token:get('token'),operation:'read',select:cards=>[...bindings(cards).keys()]});
+ }
+ function applyCards(changes){
+  return bridge({token:get('token'),operation:'apply',select:cards=>{
+   const mapped=bindings(cards);
+   return changes.flatMap(change=>{
+    const targets=mapped.get(change.ref);
+    if(!targets?.length)throw Error('没有匹配的 SunPanel 卡片，请先同步应用列表');
+    return targets.map(target=>({target,image:change.image,ref:change.ref}));
+   });
+  }});
+ }
+ return {action,picture,draftImage,smallFor,close:()=>{if(styles!==db)styles.close();db.close()}};
+}

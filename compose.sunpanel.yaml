@@ -1,0 +1,17 @@
+# Optional. Back up the V2 instance and create uploads/sunny-icons first.
+services:
+  studio:
+    volumes:
+      - type: bind
+        source: ${SUN_CONF_DIR:?Set SUN_CONF_DIR}/database
+        target: /sunpanel/database
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SUN_CONF_DIR:?Set SUN_CONF_DIR}/uploads
+        target: /sunpanel/uploads
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SUN_CONF_DIR:?Set SUN_CONF_DIR}/uploads/sunny-icons
+        target: /sunpanel/uploads/sunny-icons
+        bind: {create_host_path: false}

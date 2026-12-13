@@ -1,0 +1,989 @@
+{
+  "immich": {
+    "url": "https://raw.githubusercontent.com/immich-app/immich/4ffb74c5d41d7fa1929941229b255db7dee31960/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+    "page": "https://github.com/immich-app/immich/blob/4ffb74c5d41d7fa1929941229b255db7dee31960/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+    "official": true,
+    "source": "immich-app",
+    "sha256": "2ab2a28b1ddeb12748f234ee87425eb90ec88ad984b5872cd1fc5dfec1d574b1",
+    "license": "仓库 AGPL-3.0，图标授权另核",
+    "licenseUrl": "https://github.com/immich-app/immich/blob/4ffb74c5d41d7fa1929941229b255db7dee31960/LICENSE"
+  },
+  "home-assistant": {
+    "url": "https://raw.githubusercontent.com/home-assistant/frontend/64d93ef238ceebaa7e02241f876a28cc45d5e040/public/static/icons/favicon-512x512.png",
+    "page": "https://github.com/home-assistant/frontend/blob/64d93ef238ceebaa7e02241f876a28cc45d5e040/public/static/icons/favicon-512x512.png",
+    "source": "home-assistant",
+    "official": true,
+    "license": "仓库 Apache-2.0，图标授权另核",
+    "sha256": "39b460aae376b8357921c13e9845fecfc074f37da2101e51709593f6db7d0e00",
+    "licenseUrl": "https://github.com/home-assistant/frontend/blob/64d93ef238ceebaa7e02241f876a28cc45d5e040/LICENSE.md",
+    "terms": "https://github.com/home-assistant/assets/blob/8d4090f492d60841a0db4b3b26585184b29333ba/LICENSE.md"
+  },
+  "qbittorrent": {
+    "url": "https://raw.githubusercontent.com/qbittorrent/qBittorrent/8446f3fd499c3289fd20c7483577886d96890159/dist/unix/menuicons/192x192/apps/qbittorrent.png",
+    "page": "https://github.com/qbittorrent/qBittorrent/blob/8446f3fd499c3289fd20c7483577886d96890159/dist/unix/menuicons/192x192/apps/qbittorrent.png",
+    "source": "qbittorrent",
+    "official": true,
+    "license": "仓库 GPL-2.0-or-later（图像等资产另见 GPL-3.0-or-later），图标授权另核",
+    "sha256": "19f74839525b7848912ccfa653f9ede3f0d83ff9bff6dfc9685137e31912c5e8",
+    "licenseUrl": "https://github.com/qbittorrent/qBittorrent/blob/8446f3fd499c3289fd20c7483577886d96890159/COPYING"
+  },
+  "plex": {
+    "url": "https://www.plex.tv/wp-content/themes/plex/assets/img/favicons/plex-192.png",
+    "page": "https://www.plex.tv/press/brand/",
+    "source": "www.plex.tv",
+    "official": true,
+    "license": "Plex 品牌指南，图标授权另核",
+    "sha256": "91e07243c740eb17eb3abffd9b5e43df66b08a1115660e875938dbd9e030c009",
+    "terms": "https://www.plex.tv/press/brand/"
+  },
+  "nextcloud": {
+    "url": "https://raw.githubusercontent.com/nextcloud/server/7416b0cd7dbc7132e3343aab4a0e9e1d3e8fa9de/core/img/favicon-touch.png",
+    "page": "https://github.com/nextcloud/server/blob/7416b0cd7dbc7132e3343aab4a0e9e1d3e8fa9de/core/img/favicon-touch.png",
+    "source": "nextcloud",
+    "official": true,
+    "license": "仓库 AGPL-3.0，图标授权另核",
+    "sha256": "88ee0ec5e6b1ca971772e0904297258e31dbfaa5dd3d540aeefc2009ab37b7fd",
+    "licenseUrl": "https://github.com/nextcloud/server/blob/7416b0cd7dbc7132e3343aab4a0e9e1d3e8fa9de/COPYING",
+    "terms": "https://nextcloud.com/trademarks/"
+  },
+  "vaultwarden": {
+    "url": "https://raw.githubusercontent.com/dani-garcia/bw_web_builds/2017abcd7475cb8041340b504dd5406e3cc8abda/resources/src/images/icons/android-chrome-512x512.png",
+    "page": "https://github.com/dani-garcia/bw_web_builds/blob/2017abcd7475cb8041340b504dd5406e3cc8abda/resources/src/images/icons/android-chrome-512x512.png",
+    "official": true,
+    "source": "dani-garcia",
+    "sha256": "17711099b06fabee3e33a53e0af755a44d66232b4cc54ffc366612432fdd109d",
+    "license": "仓库 GPL-3.0，图标授权另核",
+    "licenseUrl": "https://github.com/dani-garcia/bw_web_builds/blob/2017abcd7475cb8041340b504dd5406e3cc8abda/LICENSE.txt"
+  },
+  "syncthing": {
+    "url": "https://raw.githubusercontent.com/syncthing/syncthing/933423ea4394036d7011ece57955bd7a24c2b830/assets/logo-512.png",
+    "page": "https://github.com/syncthing/syncthing/blob/933423ea4394036d7011ece57955bd7a24c2b830/assets/logo-512.png",
+    "source": "syncthing",
+    "official": true,
+    "license": "仓库 MPL-2.0，图标授权另核",
+    "sha256": "d0275a171c811209fa5d39b5ccdf7504fc356e40144cb98cb1d85e2acd4793e7",
+    "licenseUrl": "https://github.com/syncthing/syncthing/blob/933423ea4394036d7011ece57955bd7a24c2b830/LICENSE"
+  },
+  "audiobookshelf": {
+    "url": "https://raw.githubusercontent.com/advplyr/audiobookshelf/59fedc7ebd3f1b623a335ec14736de6f6d8c0331/client/static/icon192.png",
+    "page": "https://github.com/advplyr/audiobookshelf/blob/59fedc7ebd3f1b623a335ec14736de6f6d8c0331/client/static/icon192.png",
+    "source": "advplyr",
+    "official": true,
+    "license": "仓库 GPL-3.0，图标授权另核",
+    "sha256": "f84f31434f4e0c4b4527229574f0c947a443431d94403cd74ce417b566b6a6f3",
+    "licenseUrl": "https://github.com/advplyr/audiobookshelf/blob/59fedc7ebd3f1b623a335ec14736de6f6d8c0331/LICENSE"
+  },
+  "paperless-ngx": {
+    "url": "https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/8afd3d5a56d6e254d46444c28c9fb8ed3e0def40/src-ui/src/icon-512.png",
+    "page": "https://github.com/paperless-ngx/paperless-ngx/blob/8afd3d5a56d6e254d46444c28c9fb8ed3e0def40/src-ui/src/icon-512.png",
+    "source": "paperless-ngx",
+    "official": true,
+    "license": "仓库 GPL-3.0，图标授权另核",
+    "sha256": "607f08b407b26b0907b475883c3391e88cb71ff59a36512b82d81a37b283eebb",
+    "licenseUrl": "https://github.com/paperless-ngx/paperless-ngx/blob/8afd3d5a56d6e254d46444c28c9fb8ed3e0def40/LICENSE"
+  },
+  "transmission": {
+    "url": "https://raw.githubusercontent.com/transmission/transmission/4c99ee734cd91797f003b66efc371c7e5915ece2/macosx/Images/Images.xcassets/AppIcon.appiconset/icon_512x512.png",
+    "page": "https://github.com/transmission/transmission/blob/4c99ee734cd91797f003b66efc371c7e5915ece2/macosx/Images/Images.xcassets/AppIcon.appiconset/icon_512x512.png",
+    "source": "transmission",
+    "official": true,
+    "license": "仓库 GPL-2.0 或 GPL-3.0，图标授权另核",
+    "sha256": "cd97fd28d3f75972478a2ef6914606b50e59a3c9d6ff945024ba5ba029ff9ab5",
+    "licenseUrl": "https://github.com/transmission/transmission/blob/4c99ee734cd91797f003b66efc371c7e5915ece2/COPYING"
+  },
+  "sonarr": {
+    "url": "https://raw.githubusercontent.com/Sonarr/Sonarr/5c6c271fdabaf3f6dda17511672f1f2ad7596ec5/Logo/512.png",
+    "page": "https://github.com/Sonarr/Sonarr/blob/5c6c271fdabaf3f6dda17511672f1f2ad7596ec5/Logo/512.png",
+    "source": "Sonarr",
+    "official": true,
+    "license": "仓库 GPL-3.0，图标授权另核",
+    "sha256": "2203f15da4e4d4877dd29175af1242f790d38080ac69f9339a5c5a4a02627992",
+    "licenseUrl": "https://github.com/Sonarr/Sonarr/blob/5c6c271fdabaf3f6dda17511672f1f2ad7596ec5/LICENSE.md"
+  },
+  "radarr": {
+    "url": "https://raw.githubusercontent.com/Radarr/Radarr/29ac74d49b54eade79e16171ff59b3caaeaf68fc/Logo/512.png",
+    "page": "https://github.com/Radarr/Radarr/blob/29ac74d49b54eade79e16171ff59b3caaeaf68fc/Logo/512.png",
+    "source": "Radarr",
+    "official": true,
+    "license": "仓库 GPL-3.0，图标授权另核",
+    "sha256": "3d564fbcfb2523d9c90671ec1743250902fe3c28277cc07b6dc72a1728864e4c",
+    "licenseUrl": "https://github.com/Radarr/Radarr/blob/29ac74d49b54eade79e16171ff59b3caaeaf68fc/LICENSE"
+  },
+  "prowlarr": {
+    "url": "https://raw.githubusercontent.com/Prowlarr/Prowlarr/c7e320583bcf035dc2ab5ea4456dd14e7d6deea9/Logo/512.png",
+    "page": "https://github.com/Prowlarr/Prowlarr/blob/c7e320583bcf035dc2ab5ea4456dd14e7d6deea9/Logo/512.png",
+    "source": "Prowlarr",
+    "official": true,
+    "license": "仓库 GPL-3.0，图标授权另核",
+    "sha256": "82bc6905e57a95aec9866274c6f8f0894dfb3e6f2b5a0c1abbe9f6a1a82a8cc6",
+    "licenseUrl": "https://github.com/Prowlarr/Prowlarr/blob/c7e320583bcf035dc2ab5ea4456dd14e7d6deea9/LICENSE"
+  },
+  "seerr": {
+    "url": "https://raw.githubusercontent.com/seerr-team/seerr/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/public/android-chrome-512x512.png",
+    "page": "https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/public/android-chrome-512x512.png",
+    "source": "seerr-team",
+    "official": true,
+    "license": "仓库 MIT，图标授权另核",
+    "sha256": "ececf1ed2929003907b9a09fc88bedd8422a4bfaee5c212e0e25786bee204f25",
+    "licenseUrl": "https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/LICENSE"
+  },
+  "docker": {
+    "url": "https://raw.githubusercontent.com/docker/docs/79433868d4795f4a5a72c5d036f22ef3f191e856/static/assets/images/favicon-192x192.png",
+    "page": "https://github.com/docker/docs/blob/79433868d4795f4a5a72c5d036f22ef3f191e856/static/assets/images/favicon-192x192.png",
+    "source": "docker",
+    "official": true,
+    "license": "仓库 Apache-2.0，图标授权另核",
+    "sha256": "ac9aa1907de7caa1bd1cd4b334a308c58e5a3d1990bb87856dd71b69389e4e30",
+    "licenseUrl": "https://github.com/docker/docs/blob/79433868d4795f4a5a72c5d036f22ef3f191e856/LICENSE",
+    "terms": "https://www.docker.com/legal/trademark-guidelines/"
+  },
+  "sun-panel": {
+    "url": "https://raw.githubusercontent.com/hslr-s/sun-panel/f3513c6992ebeadca666df240750d555f51b3763/public/logo.png",
+    "page": "https://github.com/hslr-s/sun-panel/blob/f3513c6992ebeadca666df240750d555f51b3763/public/logo.png",
+    "source": "hslr-s",
+    "official": true,
+    "license": "仓库 MIT，图标授权另核",
+    "sha256": "50c49d11e03776d3d9155b553ebc314ebb96d5cae76fa128f6e049d2ac05fbf3",
+    "licenseUrl": "https://github.com/hslr-s/sun-panel/blob/f3513c6992ebeadca666df240750d555f51b3763/LICENSE"
+  },
+  "portainer": {
+    "url": "https://raw.githubusercontent.com/portainer/portainer/361b78af81b645a3e06b17d1596996dd4547b332/app/assets/ico/apple-touch-icon.png",
+    "page": "https://github.com/portainer/portainer/blob/361b78af81b645a3e06b17d1596996dd4547b332/app/assets/ico/apple-touch-icon.png",
+    "source": "portainer",
+    "official": true,
+    "license": "仓库 Zlib，图标授权另核",
+    "sha256": "3ca87565aab08359da716e477162dffc959099f8a30b33ca2b031e5186522a44",
+    "licenseUrl": "https://github.com/portainer/portainer/blob/361b78af81b645a3e06b17d1596996dd4547b332/LICENSE"
+  },
+  "ddns-go": {
+    "url": "https://raw.githubusercontent.com/1Panel-dev/appstore/4cdb58e43a2c082ff1ee4f96e80912152ca17fdf/apps/ddns-go/logo.png",
+    "source": "1Panel 应用商店",
+    "page": "https://github.com/1Panel-dev/appstore/blob/4cdb58e43a2c082ff1ee4f96e80912152ca17fdf/apps/ddns-go/logo.png",
+    "official": false,
+    "license": "GPL-3.0-only",
+    "sha256": "e8007930e5fe894bafe1d727bbd4f0d3b7a1abd3fd606ea93dee8fd41a92fb6f"
+  },
+  "nginx-proxy-manager": {
+    "url": "https://raw.githubusercontent.com/NginxProxyManager/nginx-proxy-manager/ed29cccd26422e5cc7118251f87d707737ba856f/frontend/public/images/favicon/android-chrome-512x512.png",
+    "page": "https://github.com/NginxProxyManager/nginx-proxy-manager/blob/ed29cccd26422e5cc7118251f87d707737ba856f/frontend/public/images/favicon/android-chrome-512x512.png",
+    "source": "NginxProxyManager",
+    "official": true,
+    "license": "仓库 MIT，图标授权另核",
+    "sha256": "23f565037285ee37533609d73f07be794142e29fc51d274b9604f8793600c88f",
+    "licenseUrl": "https://github.com/NginxProxyManager/nginx-proxy-manager/blob/ed29cccd26422e5cc7118251f87d707737ba856f/LICENSE"
+  },
+  "adguard-home": {
+    "url": "https://raw.githubusercontent.com/AdguardTeam/AdGuardHome/98c132bd0ba1a3ae49f193a3067229d95a2375c8/client/public/assets/apple-touch-icon-180x180.png",
+    "page": "https://github.com/AdguardTeam/AdGuardHome/blob/98c132bd0ba1a3ae49f193a3067229d95a2375c8/client/public/assets/apple-touch-icon-180x180.png",
+    "source": "AdguardTeam",
+    "official": true,
+    "license": "仓库 GPL-3.0，图标授权另核",
+    "sha256": "141932ff7054ccdf5e14a61db9e1be76b179414a227e6b2b24a66fc2b7a0852b",
+    "licenseUrl": "https://github.com/AdguardTeam/AdGuardHome/blob/98c132bd0ba1a3ae49f193a3067229d95a2375c8/LICENSE.txt"
+  },
+  "uptime-kuma": {
+    "url": "https://raw.githubusercontent.com/louislam/uptime-kuma/428b5080dc39d20b55eb9655aad92dbc93969740/public/icon-512x512.png",
+    "page": "https://github.com/louislam/uptime-kuma/blob/428b5080dc39d20b55eb9655aad92dbc93969740/public/icon-512x512.png",
+    "source": "louislam",
+    "official": true,
+    "license": "仓库 MIT，图标授权另核",
+    "sha256": "a23e783a284a139134bdc5b4aa81eb09991d5b3c0419623b2c9310df2a62a444",
+    "licenseUrl": "https://github.com/louislam/uptime-kuma/blob/428b5080dc39d20b55eb9655aad92dbc93969740/LICENSE"
+  },
+  "115-drive": {
+    "url": "https://115.com/favicon.ico",
+    "source": "115.com",
+    "page": "https://115.com/product",
+    "official": true,
+    "license": "官网ICO 内嵌原始 PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "4a7f93b513c0ba1308b4152b73b7043c6b9d29f8081818a1dcce3443c5c8b462",
+    "sourceSha256": "27217fc80a3ac0949acc55b43f9662a08bfab1026b6fee51e2a7f3151721b64a"
+  },
+  "aliyun-drive": {
+    "url": "https://img.alicdn.com/imgextra/i2/O1CN01DOYcs71v3B6bOemVM_!!6000000006116-2-tps-512-512.png",
+    "source": "www.alipan.com",
+    "page": "https://www.alipan.com/",
+    "official": true,
+    "license": "官网PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "9a1b07dc9e86466013d862fe1c1eb5c593681d0ac6b0d7d851320f99cd3a5b4e"
+  },
+  "synology-dsm": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/synology-dsm.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/synology-dsm.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "44154034b8fc2a5e06d6c7a4f0886b932d97370528d782fca360c9da41d1ef10"
+  },
+  "ugos-pro": {
+    "url": "https://www.ugnas.com/file/upload/2024-10/18/202410181636007801.png",
+    "source": "绿联 NAS 官网",
+    "page": "https://www.ugnas.com/",
+    "official": true,
+    "license": "官网PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "d843ab7a2dab9394820ae55801eac7e2c8575a10fa60684f2d007709499a5324"
+  },
+  "proxmox-ve": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/proxmox.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/proxmox.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "0fc53d37b6685c1af5018fa37d15ef02a16883661cefd68f6c62264ddf2bdf8b"
+  },
+  "truenas": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/truenas.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/truenas.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "c385f8c5d7877b10af3328e1462f722033a9a7258e47b67c5725d75817363909"
+  },
+  "alist": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/alist.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/alist.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "ded58703593224db0e05f47e4defd9bdc5086f458e55b00a8c76bf25a0358a4c"
+  },
+  "fnos-video": {
+    "url": "https://raw.githubusercontent.com/selfhst/icons/797625b8ebb238ac5e3945835c53d22eca8205ed/png/fnos-media.png",
+    "source": "selfh.st icons",
+    "page": "https://github.com/selfhst/icons/blob/797625b8ebb238ac5e3945835c53d22eca8205ed/png/fnos-media.png",
+    "official": false,
+    "license": "CC-BY-4.0",
+    "sha256": "418d7e889d412f413df574c90a63fa135562a6a090beb6cce46594c707f62d50"
+  },
+  "dockhand": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/dockhand.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/dockhand.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "fba81f1028062c653e08dd95c81c6bbe1e17b44f6a23985c59e86fba017a296f"
+  },
+  "pi-hole": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/pi-hole.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/pi-hole.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "643b9218b42875c5eaa37dcfeb5cfe51e81b6ce67e8d931c1567f8218dc1a340"
+  },
+  "grafana": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/grafana.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/grafana.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "e352637972078c6b2ed7395992a08b002f20b2fba522f3c34bc52946b27475d8"
+  },
+  "n8n": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/n8n.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/n8n.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "0c9cc73033e12ab253d85ad58d067d0546f82c0b82621528a47e32ece40d8361"
+  },
+  "tailscale": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/tailscale.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/tailscale.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "0d4ecf4a308786856ee161c914d248a8a22909c1d28999eeb3deac4d7de66e51"
+  },
+  "forgejo": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/forgejo.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/forgejo.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "78cb8ed6d2997637e230b636b50adc70fc70968c76b25c9070ed14c6c837e3e9"
+  },
+  "gitea": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/gitea.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/gitea.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "25eeae6e20f78b4c25231c1d76f03ea818cb5a5a88261f1e4c7ea95b1af699da"
+  },
+  "open-webui": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/open-webui.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/open-webui.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "282b1a74b1464d82ff43af0f6155c1ad64f4041d7de0d6317cabab3624bffaff"
+  },
+  "photoprism": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/photoprism.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/photoprism.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "ef7eeae95692fbc531448fa113ace67532dee03fc9d7dc27571bdf37d4734bf0"
+  },
+  "qinglong": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/qinglong.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/qinglong.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "066dc4e60dc81061212105e1d7947a62f9319d09ebfcdaf12b42242163183f3e"
+  },
+  "dockge": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/dockge.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/dockge.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "f763961f6acb2bbb8824c502c1fc8bf332c0f7cb701f70856d6047213cbfd1b9"
+  },
+  "homepage": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/homepage.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/homepage.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "8973bb95a4062acf4d8144fa7447f15a97c163f0514b53a69c83d47f29e63027"
+  },
+  "fnos-photos": {
+    "url": "https://raw.githubusercontent.com/selfhst/icons/797625b8ebb238ac5e3945835c53d22eca8205ed/png/fnos-photos.png",
+    "source": "selfh.st icons",
+    "page": "https://github.com/selfhst/icons/blob/797625b8ebb238ac5e3945835c53d22eca8205ed/png/fnos-photos.png",
+    "official": false,
+    "license": "CC-BY-4.0",
+    "sha256": "56e305e52383f36b0155b8f7994429bb16606d3a71c1295a1d68f5aa066fb97b"
+  },
+  "ariang": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/ariang.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/ariang.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "ccffc6a5674bc72f76291cbb064f7d6f4d7ffefad311109e75d420e1eeed1e23"
+  },
+  "cloudreve": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/cloudreve.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/cloudreve.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "de7714ce4371993a0d7edc62ceccba4725b33824a1b6f7785e4d8e5e826155dd"
+  },
+  "siyuan": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/siyuan.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/siyuan.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "f3bc5ca9e5745a93c70703284a2070d57ac2ba02e1273316501dc2fb20869fa3"
+  },
+  "123-drive": {
+    "url": "https://statics.123957.com/static-by-custom/favicon.ico",
+    "source": "www.123pan.com",
+    "page": "https://www.123pan.com/",
+    "official": true,
+    "license": "官网ICO 内像素无损转 PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "82c03426a2c8e6cca36500694007d997daf21c3abd9cffe0a5ff2822a8d43068",
+    "sourceSha256": "b5264730424bc6185524c59db3a885a986df13e40cbc52ac5fe2a155cd93f8e1"
+  },
+  "freshrss": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/freshrss.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/freshrss.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "d51407333a7bdc8db626d6d0e60186477bfd4ca722fdea815c2e18099a43acce"
+  },
+  "bazarr": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/bazarr.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/bazarr.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "527cc305b55657ea1db17de9d962be6611a09b3f1972b125b68a3eb3b1529e45"
+  },
+  "tautulli": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/tautulli.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/tautulli.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "df274012843ef45553b68c0685ba919455ad5545ab121063ce7a170f3b302e56"
+  },
+  "calibre-web": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/calibre-web.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/calibre-web.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "b16c4cfe72b2aac2fde310c8c0c6f2b37b019db49d724f7d55d22179480f2eae"
+  },
+  "kavita": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/kavita.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/kavita.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "c066f9f373a55f68610ad785e092370f2af6054ca8ca573bd67737dadd531607"
+  },
+  "frigate": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/frigate.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/frigate.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "87642cfb03d902abd90c2f979e3654e406b4a9725e4f6b8f71ce33391ce5c3db"
+  },
+  "unraid": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/unraid.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/unraid.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "e6fd59b94bb69384d95f3eca7294dc6757569ae14c9e0531b62da0afc2879fd8"
+  },
+  "qnap-qts": {
+    "url": "https://www.qnap.com/i/images/favicon/favicon.png",
+    "source": "QTS 官网品牌图",
+    "page": "https://www.qnap.com/en/operating-system/qts",
+    "official": true,
+    "license": "官网PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "2e8298e3afc5ae8d849f4ecdf8d6d93671927586a26dec94692b148279549e3d"
+  },
+  "beszel": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/beszel.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/beszel.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "9d575c3d4cbd9361570feffb79fae62865fd91b3d500d054387e8b37774f62e6"
+  },
+  "traefik": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/traefik.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/traefik.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "cff78b36afd96bea5892c79b8f480c9fb2524ac343007a0bcf3f561e88146b5b"
+  },
+  "cloudflare": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/cloudflare.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/cloudflare.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "8f2b4022d67811025fec71b40f363e2b3b8287df3714d8e9eeca00a5aa5e0490"
+  },
+  "jellystat": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/jellystat.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/jellystat.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "ff0cceeef6fc8898a653213b518725732d503769b448983c5209dd9a432dac08"
+  },
+  "synology-photos": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/synology-photos.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/synology-photos.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "224e1488727bab1556088504f18cf8b7af06049790708787fa6bde8c67829a90"
+  },
+  "memos": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/memos.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/memos.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "2e0dea545af1e99e2c9b4de87eca922ff249342fddcbc05aacb9355db4b6e5f1"
+  },
+  "tianyi-drive": {
+    "url": "https://cloud.dlife.cn/web/main/logo.ico",
+    "source": "cloud.189.cn",
+    "page": "https://cloud.189.cn/",
+    "official": true,
+    "license": "官网PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "1aafed0eed261c134bcbe45af1a0c7c3885cf79a6865bdf42d02222db6191af2"
+  },
+  "cmcc-drive": {
+    "url": "https://yun.139.com/w/static/img/LOGO.png",
+    "source": "yun.139.com",
+    "page": "https://yun.139.com/w/#/",
+    "official": true,
+    "license": "官网PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "9bfce7ccdaaaa0fed5843db2590cb029286220066fc802892f12661aef192a56"
+  },
+  "weiyun": {
+    "url": "https://img.weiyun.com/vipstyle/nr/box/img/favicon.ico?max_age=31536000",
+    "source": "www.weiyun.com",
+    "page": "https://www.weiyun.com/",
+    "official": true,
+    "license": "官网PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "c8e714aa730e8cd3532bd58410084f86ccaa631cf0aa67afb16824c1e7fa0fc5"
+  },
+  "xunlei": {
+    "url": "https://www.xunlei.com/apple-touch-icon.png",
+    "source": "www.xunlei.com",
+    "page": "https://www.xunlei.com/",
+    "official": true,
+    "license": "官网PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "b15319170e0968739321f756878bfd30944c705cad020c64732c9d76222ced34"
+  },
+  "bilibili": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/bilibili.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/bilibili.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "99d108e25dca79ad4aa459d994984070bc3903b7e93f200e804d5d284cd46a98"
+  },
+  "netease-music": {
+    "url": "https://s1.music.126.net/style/favicon.ico?v20180823",
+    "source": "music.163.com",
+    "page": "https://music.163.com/",
+    "official": true,
+    "license": "官网ICO 内像素无损转 PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "ee1f75b5d05dfbef9769b371e0d80e6aa725af4ff2c20d93f2e6bdfa9642bdde",
+    "sourceSha256": "90d4c1e2dcc6f2728a2627a6a625879e8305821bf1bb297a1041e6ccca0d13b1"
+  },
+  "claude": {
+    "url": "https://raw.githubusercontent.com/selfhst/icons/797625b8ebb238ac5e3945835c53d22eca8205ed/png/claude.png",
+    "source": "selfh.st icons",
+    "page": "https://github.com/selfhst/icons/blob/797625b8ebb238ac5e3945835c53d22eca8205ed/png/claude.png",
+    "official": false,
+    "license": "CC-BY-4.0",
+    "sha256": "9ad0db2010a8ef85741c92ae0dd8945126f5cd738bfb84d077a614f1967bbce7"
+  },
+  "doubao": {
+    "url": "https://raw.githubusercontent.com/lobehub/lobe-icons/c71762f85b4eb965f369de91a1063cd5cebbd623/packages/static-png/light/doubao-color.png",
+    "source": "Lobe Icons",
+    "page": "https://github.com/lobehub/lobe-icons/blob/c71762f85b4eb965f369de91a1063cd5cebbd623/packages/static-png/light/doubao-color.png",
+    "official": false,
+    "license": "MIT",
+    "sha256": "e2a9ade3d125e2965ed06bb1910223b8723a2a9402ad608eb49f540272209847"
+  },
+  "qwen": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/qwen.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/qwen.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "183750e6f7b107473b28158d15c62b5fabb1edd2347e603fcb1579aa2fae3a23"
+  },
+  "dify": {
+    "url": "https://raw.githubusercontent.com/selfhst/icons/797625b8ebb238ac5e3945835c53d22eca8205ed/png/dify.png",
+    "source": "selfh.st icons",
+    "page": "https://github.com/selfhst/icons/blob/797625b8ebb238ac5e3945835c53d22eca8205ed/png/dify.png",
+    "official": false,
+    "license": "CC-BY-4.0",
+    "sha256": "0d8ced767e0f6a0439437767c0a6860f43c8182e06d1d2c1663bfbd6af74c993"
+  },
+  "coze": {
+    "url": "https://raw.githubusercontent.com/lobehub/lobe-icons/c71762f85b4eb965f369de91a1063cd5cebbd623/packages/static-png/light/coze.png",
+    "source": "Lobe Icons",
+    "page": "https://github.com/lobehub/lobe-icons/blob/c71762f85b4eb965f369de91a1063cd5cebbd623/packages/static-png/light/coze.png",
+    "official": false,
+    "license": "MIT",
+    "sha256": "7ed50da5157a9af0f8112465083be6e3f4b5b8d1b18eaf4db5ecc8dd4e52d012"
+  },
+  "node-red": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/node-red.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/node-red.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "aa68ed26c141872d04671a0df14e4697bdd5ee42223c5ba083bd4621f21eaa81"
+  },
+  "code-server": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/code-server.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/code-server.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "9ef8a51c271346d64da715b49f5f6850354bc8507622a3563c2c8b6c59141d3e"
+  },
+  "gitlab": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/gitlab.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/gitlab.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "e9e46ff013d9a8c647ffdddf268cc48255581270a45c70095419452e3e45b42c"
+  },
+  "phpmyadmin": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/phpmyadmin.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/phpmyadmin.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "a34a6d248199ae0049033c6e47377ca16e909abfec686ee8029f9ba6160b3543"
+  },
+  "pgadmin": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/pgadmin.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/pgadmin.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "a4ecc7b8efc39011971f5ad032e49b84684145c4c536521401dd64827d1e0c24"
+  },
+  "jenkins": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/jenkins.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/jenkins.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "d0fe60f0e8faa576ead140f7ba97e4d11dc9680b0b4c5a62e24caad06e3bb69d"
+  },
+  "seafile": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/seafile.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/seafile.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "763eaa5b7c806e71a01a816df7ec751a533a02a15ba4824aa9a29ed7b9806dbc"
+  },
+  "duplicati": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/duplicati.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/duplicati.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "dfbee76a1a41ac1eea3c556e334d2c51d361e3c6d81f89c9f02540fabdc28beb"
+  },
+  "zerotier": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/zerotier.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/zerotier.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "ee489470092ff961a0325f511c8f1313032650f6f61e3a2b4f378d9d32294701"
+  },
+  "wg-easy": {
+    "url": "https://raw.githubusercontent.com/1Panel-dev/appstore/4cdb58e43a2c082ff1ee4f96e80912152ca17fdf/apps/wg-easy/logo.png",
+    "source": "1Panel 应用商店",
+    "page": "https://github.com/1Panel-dev/appstore/blob/4cdb58e43a2c082ff1ee4f96e80912152ca17fdf/apps/wg-easy/logo.png",
+    "official": false,
+    "license": "GPL-3.0-only",
+    "sha256": "2deab8fb83142835ea3912e4a5987d87183f460e7c9e347be8de09f2734b4226"
+  },
+  "homarr": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/homarr.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/homarr.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "8b6b10432faef2a32d776835b8f003ff1478ab1190644dbd5ad401fc21d3c2f7"
+  },
+  "dashy": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/dashy.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/dashy.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "2323a91c3b3a4c84af799ad2c081eabbb84eae300fe099eb62b248000aa4c550"
+  },
+  "lidarr": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/lidarr.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/lidarr.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "6705cd00457fe295d19ca0b08654cf827f5e207074fc7e4c8182a6d5cae65b7c"
+  },
+  "sabnzbd": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/sabnzbd.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/sabnzbd.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "451033ee206f6ee040375e59d6e54dbf996e6c483721f631dc09f9d6b384fa8b"
+  },
+  "jackett": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/jackett.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/jackett.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "01bd8a9eb701862e3be6e3b7d48df5e0708b7dfc5b61d02dfa11a4b8865f3232"
+  },
+  "music-assistant": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/music-assistant.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/music-assistant.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "89e3711a7106b426e4842a5908b8ef9633fe581ea820a6477cece26d7d3643bf"
+  },
+  "homebridge": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/homebridge.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/homebridge.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "c405456e55444641ea454d9ef189912672b3ca4715ca46aa8ad2fbd2ff623c0c"
+  },
+  "zigbee2mqtt": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/zigbee2mqtt.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/zigbee2mqtt.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "7ade630bdf24d6a85cc663dcb0b47cc2014a986d0db112b5511af72c5b7f31d8"
+  },
+  "esphome": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/esphome.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/esphome.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "8f0399b10a5d184baecb59a1019173a9f9004aadc8d0c94cafac198e5768671d"
+  },
+  "prometheus": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/prometheus.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/prometheus.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "45777475b7ba27cb1b712b47ada270761d03c9bf81ba3847a8c3ab34c6bbd9ca"
+  },
+  "ntfy": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/ntfy.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/ntfy.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "787a811e63d73f3eed2467ec306e16944478cecae62f6bc8a2f3f65774bdbc98"
+  },
+  "emby": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/emby.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/emby.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "12c420023fd1f4e4738c4f43cb96b8bad0abb95f4b652261f5c8ec45006e71c2"
+  },
+  "openwrt": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/openwrt.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/openwrt.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "5b1e1a3ab4232c8b566c2a1fe184cdb4065494086df5aceaaa37ca824a9564e5"
+  },
+  "lucky": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/lucky.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/lucky.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "bcbaccad79240da30850e6199c502ebc89953ccdafe143ed10d2190dc22d339c"
+  },
+  "navidrome": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/navidrome.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/navidrome.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "db74f277facdac14c0161ad4bcd80c38e5d09785a8b6c93c20ba7806879a7ca9"
+  },
+  "jellyfin": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/jellyfin.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/jellyfin.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "2e45c7bb04b1fdbc70737be1676c73bcfbe98dcd9f72dcd063196c7075c65b37"
+  },
+  "webdav": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/webdav.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/webdav.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "efbd4a108d1c68a10cc00bf18100d1545e2ad701be30fa6c743e94f87320d6a7"
+  },
+  "filebrowser": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/filebrowser.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/filebrowser.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "f5f62aec54286a16f33c8505ae9f2025ee369eeb786ee5512a639d01d40f0044"
+  },
+  "openlist": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/openlist.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/openlist.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "b5912a92a8e933ac4d01c31a7231c530c046773be3fc0abe38ebe67cbb4fd169"
+  },
+  "moviepilot": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/movie-pilot.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/movie-pilot.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "02fcc9f7ae8e797d19e455adbcea28ee0c710064977387fc6e0d5ee73ec02601"
+  },
+  "komga": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/komga.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/komga.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "1b9df9697107c27cd89d75bfa73f800b3129ab522d686544f8b568d6ad2b4f45"
+  },
+  "fnos": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/fnos.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/fnos.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "e5f7b1f83a7393c3e0051946dace0c25c51588f36758617bac1ceca8bc088e8e"
+  },
+  "deepseek": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/deepseek.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/deepseek.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "576bc6c1a2d1af09a163a352e70a327a2212d42e9c361db02a7f2833b2096bb2"
+  },
+  "kimi": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/kimi-ai.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/kimi-ai.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "df1083c0d0709920140232744f4b6ff80c38ebb85f4c16fa069a135a252c6256"
+  },
+  "zhihu": {
+    "url": "https://static.zhihu.com/heifetz/assets/apple-touch-icon-152.81060cab.png",
+    "source": "www.zhihu.com",
+    "page": "https://www.zhihu.com/",
+    "official": true,
+    "license": "官网PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "71383b441c36573dc7ad955ab67b95bf4a36e60de69e0d118ee6bef2a0fe85a7"
+  },
+  "1panel": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/1panel.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/1panel.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "24b74a170b534a9dc79e44c49d1a15a8f55ccd66d87fdb50916a15512319e0cc"
+  },
+  "halo": {
+    "url": "https://raw.githubusercontent.com/1Panel-dev/appstore/4cdb58e43a2c082ff1ee4f96e80912152ca17fdf/apps/halo/logo.png",
+    "source": "1Panel 应用商店",
+    "page": "https://github.com/1Panel-dev/appstore/blob/4cdb58e43a2c082ff1ee4f96e80912152ca17fdf/apps/halo/logo.png",
+    "official": false,
+    "license": "GPL-3.0-only",
+    "sha256": "0e70fb1a15be219d31aa60fbb65e9ea6c6ce334e75e3f3722b2f530c5ca4f709"
+  },
+  "quark": {
+    "url": "https://image.quark.cn/s/uae/g/3o/broccoli/resource/202602/f6439020-13b4-11f1-9342-3944993de2f6.png",
+    "source": "pan.quark.cn",
+    "page": "https://pan.quark.cn/",
+    "official": true,
+    "license": "官网PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "f3e63167bc5a16d56641d1ae4c94dee6adab0fd1eded046f7cf754c46be5e9e2"
+  },
+  "baidu": {
+    "url": "https://nd-static.bdstatic.com/m-static/wp-brand/favicon.ico",
+    "source": "pan.baidu.com",
+    "page": "https://pan.baidu.com/",
+    "official": true,
+    "license": "官网ICO 内像素无损转 PNG，图标权利归原权利人，再分发授权另核",
+    "sha256": "8c0eeee48f84a3778861caafcb9e6d5d47dadcf1dbe6d3435ad51a2824bbd391",
+    "sourceSha256": "7e352d358af25cacc5bf410c4a9de04056967b83e3fb8defec30d694129cefb3"
+  },
+  "bitwarden": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/bitwarden.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/bitwarden.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "d264c13c550f2e226ec05ff8d19870f092d6c7e8ad68b536454d88f323d5a415"
+  },
+  "photoview": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/photoview.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/photoview.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "7ff629e50300f0c373fd915117d8af278df976b5cd2ebacfbcfbcebcbe8febb7"
+  },
+  "brave": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/brave.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/brave.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "6cea4a0b7c3a75f9a5d3e1b4795dcb6a9598c5f3f78dd13f34bbfa47a4ef6f71"
+  },
+  "gemini": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/google-gemini.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/google-gemini.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "e6c57fbb96f0bea6542cc8862e36f25d9f03ef2ecae9f274b0f80901817057ef"
+  },
+  "chatgpt": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/chatgpt.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/chatgpt.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "4e881a7f017181681438748d2409240a104e1764860847b49e894afac032f5ad"
+  },
+  "github": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/github.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/github.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "1ad6348921b99235d360b2153b33e68e077322ba28a34590fde9f793d4071a25"
+  },
+  "siliconflow": {
+    "url": "https://raw.githubusercontent.com/lobehub/lobe-icons/c71762f85b4eb965f369de91a1063cd5cebbd623/packages/static-png/light/siliconcloud-color.png",
+    "source": "Lobe Icons",
+    "page": "https://github.com/lobehub/lobe-icons/blob/c71762f85b4eb965f369de91a1063cd5cebbd623/packages/static-png/light/siliconcloud-color.png",
+    "official": false,
+    "license": "MIT",
+    "sha256": "9685f75edf9bf83f7f7b6cba20dd97b8f6a108945957d38d6fddfdad2b07f2cf"
+  },
+  "notebooklm": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/notebook-lm.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/notebook-lm.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "2e2b232277c3a350d60d71712d2ae97c5fd7161b747b7e1751cf5ba068729ec4"
+  },
+  "booklore": {
+    "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/booklore.png",
+    "source": "Dashboard Icons",
+    "page": "https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/booklore.png",
+    "official": false,
+    "license": "Apache-2.0",
+    "sha256": "6b22ca9782d1ec9471fd477334d1581b0f901b187fcd4327ed832b5df19f5ca6"
+  },
+  "codex-cloud": {
+    "url": "https://raw.githubusercontent.com/lobehub/lobe-icons/c71762f85b4eb965f369de91a1063cd5cebbd623/packages/static-png/light/codex-color.png",
+    "source": "Lobe Icons",
+    "page": "https://github.com/lobehub/lobe-icons/blob/c71762f85b4eb965f369de91a1063cd5cebbd623/packages/static-png/light/codex-color.png",
+    "official": false,
+    "license": "MIT",
+    "sha256": "fcea9ddbaafdca236a8380cef2ecd3342ecd9914a7b080873873cf45f415686d"
+  }
+}

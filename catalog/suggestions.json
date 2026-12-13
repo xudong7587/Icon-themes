@@ -1,0 +1,962 @@
+[
+  {
+    "key": "immich",
+    "category": "相册与文件",
+    "description": "自动备份手机照片和视频，按人物与地点检索。用五片旋转的花瓣围出相机光圈。",
+    "batch": 1
+  },
+  {
+    "key": "home-assistant",
+    "category": "智能家居",
+    "description": "集中控制家中的灯具、开关和传感器。用屋顶轮廓包住一棵分叉的电路树。",
+    "batch": 1
+  },
+  {
+    "key": "qbittorrent",
+    "category": "影音与下载",
+    "description": "管理种子与磁力链接的下载和做种任务。让小写字母 q 与 b 在圆形中并排相扣。",
+    "batch": 1
+  },
+  {
+    "key": "plex",
+    "category": "影音与下载",
+    "description": "整理私人媒体库，在电视和手机上播放影片。用醒目的向右折角构成播放符号。",
+    "batch": 1
+  },
+  {
+    "key": "nextcloud",
+    "category": "相册与文件",
+    "description": "在自己的服务器同步文件并共享协作文档。让一个大圆环向两侧各连接一个小圆环。",
+    "batch": 1
+  },
+  {
+    "key": "vaultwarden",
+    "category": "网络与安全",
+    "description": "自建兼容比特沃登客户端的密码库。用带垛口的城堡塔楼守护一枚钥匙孔。",
+    "batch": 1
+  },
+  {
+    "key": "syncthing",
+    "category": "相册与文件",
+    "description": "让多台设备直接同步指定文件夹。用折线串联三个圆形节点，外侧包一圈圆环。",
+    "batch": 1
+  },
+  {
+    "key": "audiobookshelf",
+    "category": "影音与下载",
+    "description": "管理有声书和播客，跨设备继续收听。让一副耳机环抱书架上竖放的几本书。",
+    "batch": 1
+  },
+  {
+    "key": "paperless-ngx",
+    "category": "知识与办公",
+    "description": "识别扫描件文字，给票据和合同分类归档。用叶片和折角纸张组合成文件夹。",
+    "batch": 1
+  },
+  {
+    "key": "transmission",
+    "category": "影音与下载",
+    "description": "通过网页管理种子下载和上传队列。用带刻度的仪表盘托住底部向下的粗箭头。",
+    "batch": 1
+  },
+  {
+    "key": "sonarr",
+    "category": "影音与下载",
+    "description": "追踪电视剧更新，按季和集整理剧集文件。用分段圆环围住一束雷达扫描扇面。",
+    "batch": 1
+  },
+  {
+    "key": "radarr",
+    "category": "影音与下载",
+    "description": "管理电影收藏，跟进片源并整理影片文件。将电影胶片的齿孔排在雷达圆盘外沿。",
+    "batch": 1
+  },
+  {
+    "key": "prowlarr",
+    "category": "影音与下载",
+    "description": "集中管理影视资源索引器，同步到多个媒体工具。用放大镜框住三层叠放的索引页。",
+    "batch": 1
+  },
+  {
+    "key": "seerr",
+    "category": "影音与下载",
+    "description": "为家庭影音库搜索影片、提交和审批点播请求。让两枚圆眼从电影场记板上方探出。",
+    "batch": 1
+  },
+  {
+    "key": "docker",
+    "category": "容器与运维",
+    "description": "打包和运行容器应用，管理镜像与数据卷。用一条鲸鱼托着几排整齐的小集装箱。",
+    "batch": 1
+  },
+  {
+    "key": "sun-panel",
+    "category": "系统与导航",
+    "description": "将常用网站和自托管服务排在个人导航首页。用升起的太阳照亮四个小方格。",
+    "batch": 1
+  },
+  {
+    "key": "portainer",
+    "category": "容器与运维",
+    "description": "从网页管理容器、镜像和应用栈。用一台带吊臂的港口起重机提起单个集装箱。",
+    "batch": 1
+  },
+  {
+    "key": "ddns-go",
+    "category": "网络与安全",
+    "description": "当家庭公网地址变化时自动更新域名解析。让两支环形箭头围住带经纬线的地球。",
+    "batch": 1
+  },
+  {
+    "key": "nginx-proxy-manager",
+    "category": "网络与安全",
+    "description": "在网页上设置反向代理规则和站点证书。用一个六边形包住向三处引导的路标。",
+    "batch": 1
+  },
+  {
+    "key": "adguard-home",
+    "category": "网络与安全",
+    "description": "为家庭网络过滤广告和跟踪域名。画一面中央带有清晰对勾的圆肩盾牌。",
+    "batch": 1
+  },
+  {
+    "key": "uptime-kuma",
+    "category": "容器与运维",
+    "description": "检查网站和服务是否在线，异常时发送提醒。用圆耳小熊的轮廓围住心跳折线。",
+    "batch": 1
+  },
+  {
+    "key": "115-drive",
+    "category": "相册与文件",
+    "description": "在云端存储、整理和分享文件。以数字 115 为主体，让末位数字延伸成云朵。",
+    "batch": 1
+  },
+  {
+    "key": "aliyun-drive",
+    "category": "相册与文件",
+    "description": "在线备份照片，管理云端文件和共享链接。参考阿里云盘的蓝紫色系和圆环标志，保留圆环右侧内外轮廓错位的转折。",
+    "batch": 1
+  },
+  {
+    "key": "synology-dsm",
+    "category": "系统与导航",
+    "description": "通过浏览器管理群晖设备、共享文件夹和套件。用双盘位主机搭配四格桌面菜单。",
+    "batch": 1
+  },
+  {
+    "key": "ugos-pro",
+    "category": "系统与导航",
+    "description": "管理绿联网络存储的磁盘、用户和应用。以四盘位机箱为主体，正面留出醒目的 U 形凹槽。",
+    "batch": 2
+  },
+  {
+    "key": "proxmox-ve",
+    "category": "系统与导航",
+    "description": "通过网页管理虚拟机、容器和集群节点。用两组相对的折角交错成字母 X。",
+    "batch": 2
+  },
+  {
+    "key": "truenas",
+    "category": "系统与导航",
+    "description": "创建存储池，管理数据集、文件共享与快照。用三块相连的立方体构成立体存储阵列。",
+    "batch": 2
+  },
+  {
+    "key": "alist",
+    "category": "相册与文件",
+    "description": "将多种存储服务汇集成可浏览的文件目录。把字母 A 的横杠设计成三层列表。",
+    "batch": 2
+  },
+  {
+    "key": "fnos-video",
+    "category": "影音与下载",
+    "description": "在飞牛系统管理媒体库，浏览海报并播放电影和剧集。让一对小牛角托住播放三角。",
+    "batch": 2
+  },
+  {
+    "key": "dockhand",
+    "category": "容器与运维",
+    "description": "在网页中管理多台主机的容器和编排项目。用一只向上托举的手承接小集装箱。",
+    "batch": 2
+  },
+  {
+    "key": "pi-hole",
+    "category": "网络与安全",
+    "description": "在家庭网络的域名解析环节阻止广告请求。画一颗带两片叶子和圆形缺口的树莓。",
+    "batch": 2
+  },
+  {
+    "key": "grafana",
+    "category": "容器与运维",
+    "description": "把监控指标和日志绘制成可交互的仪表盘。用向中心旋转的曲线画出带短棘的螺旋。",
+    "batch": 2
+  },
+  {
+    "key": "n8n",
+    "category": "AI 与自动化",
+    "description": "用可视化工作流串联应用、数据和定时任务。用五个圆形节点连成分支再汇合的路径。",
+    "batch": 2
+  },
+  {
+    "key": "tailscale",
+    "category": "网络与安全",
+    "description": "让不同网络中的个人设备互联，管理设备访问权限。以九宫格排列圆点，突出中间横排。",
+    "batch": 3
+  },
+  {
+    "key": "forgejo",
+    "category": "开发与工具",
+    "description": "托管代码和管理合并请求，供团队协作开发。画两条弯折分叉并以圆点收尾的代码分支。",
+    "batch": 3
+  },
+  {
+    "key": "gitea",
+    "category": "开发与工具",
+    "description": "在自己的服务器托管代码仓库并跟踪问题。将代码分支画在垂挂于茶杯外的茶包标签上。",
+    "batch": 3
+  },
+  {
+    "key": "open-webui",
+    "category": "AI 与自动化",
+    "description": "在网页中与多种语言模型对话并检索知识库。将对话气泡和一对相向的圆括号组合。",
+    "batch": 3
+  },
+  {
+    "key": "photoprism",
+    "category": "相册与文件",
+    "description": "为个人照片建立搜索索引，按地点与标签整理图片。让一道光穿过三角棱镜后分成三束。",
+    "batch": 3
+  },
+  {
+    "key": "qinglong",
+    "category": "AI 与自动化",
+    "description": "按时间计划运行脚本并查看任务日志。用弯曲的龙身盘绕带指针的时钟。",
+    "batch": 3
+  },
+  {
+    "key": "dpanel",
+    "category": "容器与运维",
+    "description": "用中文面板部署容器并查看日志和资源占用。把字母 D 的内部划分成多个小容器。",
+    "batch": 3
+  },
+  {
+    "key": "dockge",
+    "category": "容器与运维",
+    "description": "通过网页编辑和启动多个容器编排项目。让三层叠放的方片嵌入半圈齿轮。",
+    "batch": 3
+  },
+  {
+    "key": "homepage",
+    "category": "系统与导航",
+    "description": "在一个主页查看常用服务入口和运行状态。用房屋轮廓容纳大小不同的仪表卡片。",
+    "batch": 3
+  },
+  {
+    "key": "fnos-photos",
+    "category": "相册与文件",
+    "description": "将手机照片备份到飞牛设备，按人物或场景浏览。让一对小牛角从山景照片上方伸出。",
+    "batch": 3
+  },
+  {
+    "key": "ariang",
+    "category": "影音与下载",
+    "description": "用网页连接下载引擎，添加链接并查看下载进度。用折线构成字母 A 和向下的箭头。",
+    "batch": 3
+  },
+  {
+    "key": "cloudreve",
+    "category": "相册与文件",
+    "description": "在自建网盘上传和分享文件，管理多种存储后端。让折角文件从开口的云朵中露出。",
+    "batch": 3
+  },
+  {
+    "key": "siyuan",
+    "category": "知识与办公",
+    "description": "通过内容块、双向链接和大纲整理个人知识。用层叠的书页围出中央的一颗水滴。",
+    "batch": 3
+  },
+  {
+    "key": "123-drive",
+    "category": "相册与文件",
+    "description": "将大文件保存到云端并通过链接分享。用三枚由低到高的数字 123 托起一朵云。",
+    "batch": 3
+  },
+  {
+    "key": "freshrss",
+    "category": "知识与办公",
+    "description": "订阅不同站点的更新，集中阅读未读文章。让两道订阅波纹从一片新叶的根部散开。",
+    "batch": 3
+  },
+  {
+    "key": "bazarr",
+    "category": "影音与下载",
+    "description": "为电影和电视剧寻找与管理多语言字幕。将两条长短不同的字幕线放在对话框底部。",
+    "batch": 3
+  },
+  {
+    "key": "tautulli",
+    "category": "影音与下载",
+    "description": "查看媒体服务器的播放历史和观看统计。让向右的播放箭头穿过三根高低不同的统计柱。",
+    "batch": 3
+  },
+  {
+    "key": "calibre-web",
+    "category": "知识与办公",
+    "description": "在网页中浏览、阅读和下载电子书库中的书籍。用并排书脊和向外翻开的书页组成书架。",
+    "batch": 3
+  },
+  {
+    "key": "kavita",
+    "category": "知识与办公",
+    "description": "管理漫画、小说和电子书，保存阅读进度。将几块漫画分镜组合成字母 K。",
+    "batch": 3
+  },
+  {
+    "key": "frigate",
+    "category": "智能家居",
+    "description": "管理家庭摄像头录像，按识别出的目标回看事件。用四个取景框角围住摄像机镜头。",
+    "batch": 3
+  },
+  {
+    "key": "unraid",
+    "category": "系统与导航",
+    "description": "在家用服务器上管理磁盘阵列、容器和虚拟机。用上下错落的竖条组合出磁盘阵列轮廓。",
+    "batch": 3
+  },
+  {
+    "key": "qnap-qts",
+    "category": "系统与导航",
+    "description": "管理威联通设备中的存储空间、应用与共享目录。用字母 Q 的圆环包住四格应用菜单。",
+    "batch": 3
+  },
+  {
+    "key": "beszel",
+    "category": "容器与运维",
+    "description": "查看多台服务器与容器的资源负载和历史趋势。让一条折线穿过两台上下叠放的服务器。",
+    "batch": 3
+  },
+  {
+    "key": "traefik",
+    "category": "网络与安全",
+    "description": "按域名和路径把网站请求转发到对应服务。用一条主干分出三个指向不同方向的箭头。",
+    "batch": 3
+  },
+  {
+    "key": "cloudflare",
+    "category": "网络与安全",
+    "description": "管理网站的域名解析、内容分发与访问策略。用一道水平线穿过两朵大小相接的云。",
+    "batch": 3
+  },
+  {
+    "key": "jellystat",
+    "category": "影音与下载",
+    "description": "查看媒体库观看记录、播放时长和用户活跃度。用内嵌折线图的三角形作为播放标记。",
+    "batch": 3
+  },
+  {
+    "key": "synology-photos",
+    "category": "相册与文件",
+    "description": "将家庭照片备份到群晖设备，按时间轴回看和共享。用四张圆角照片围成风车形花朵。",
+    "batch": 3
+  },
+  {
+    "key": "memos",
+    "category": "知识与办公",
+    "description": "随手记录短笔记，用标签串联日常灵感。用一枚书签压住两张错开的方形便笺。",
+    "batch": 3
+  },
+  {
+    "key": "tianyi-drive",
+    "category": "相册与文件",
+    "description": "用电信云盘备份个人资料并在家庭空间共享。让两片向上翘起的羽翼围成云形。",
+    "batch": 4
+  },
+  {
+    "key": "cmcc-drive",
+    "category": "相册与文件",
+    "description": "备份手机内容，跨设备浏览并共享云端文件。将两道回环的飘带穿过云朵。",
+    "batch": 4
+  },
+  {
+    "key": "weiyun",
+    "category": "相册与文件",
+    "description": "保存聊天文件与相册备份，整理个人云端资料。用相互交叠的圆弧画出对称云团。",
+    "batch": 4
+  },
+  {
+    "key": "xunlei",
+    "category": "影音与下载",
+    "description": "创建和管理远程下载任务，查看文件下载进度。以尖喙向前、双翼后掠的蜂鸟为主体。",
+    "batch": 4
+  },
+  {
+    "key": "bilibili",
+    "category": "影音与下载",
+    "description": "观看视频、发送弹幕和浏览关注动态。把短天线和一对斜眼组合成小电视机。",
+    "batch": 4
+  },
+  {
+    "key": "netease-music",
+    "category": "影音与下载",
+    "description": "在线听歌，管理歌单并探索音乐推荐。用向内回旋的单枚音符勾出唱片轮廓。",
+    "batch": 4
+  },
+  {
+    "key": "claude",
+    "category": "AI 与自动化",
+    "description": "通过对话分析长文档、辅助写作和编程。用长短略有差异的放射状笔画组成星芒。",
+    "batch": 4
+  },
+  {
+    "key": "doubao",
+    "category": "AI 与自动化",
+    "description": "通过文字、语音和图片问答，辅助创作内容。以短发人物的侧面轮廓搭配小对话气泡。",
+    "batch": 4
+  },
+  {
+    "key": "qwen",
+    "category": "AI 与自动化",
+    "description": "用多模态对话完成问答、阅读和内容创作。让几道交织的折带围成中空的四角星。",
+    "batch": 4
+  },
+  {
+    "key": "dify",
+    "category": "AI 与自动化",
+    "description": "把模型、知识库和流程节点搭成智能应用。用层叠的方块在中央围出字母 D。",
+    "batch": 4
+  },
+  {
+    "key": "coze",
+    "category": "AI 与自动化",
+    "description": "搭建智能体，为对话助手连接插件和工作流。以一只圆眼小机器人配上两枚插接扣。",
+    "batch": 4
+  },
+  {
+    "key": "node-red",
+    "category": "AI 与自动化",
+    "description": "通过连线把设备消息和服务编排成自动化流程。让三个横向矩形节点由两段曲线相连。",
+    "batch": 4
+  },
+  {
+    "key": "code-server",
+    "category": "开发与工具",
+    "description": "在浏览器里编辑服务器上的代码并使用终端。让窗口轮廓包住一对角括号与光标。",
+    "batch": 4
+  },
+  {
+    "key": "gitlab",
+    "category": "开发与工具",
+    "description": "托管代码，评审合并请求并管理构建流水线。画一个由对称三角切面组成的狐狸头。",
+    "batch": 4
+  },
+  {
+    "key": "phpmyadmin",
+    "category": "开发与工具",
+    "description": "从网页管理数据库表、运行查询和导入导出数据。用迎风展开的双帆托起小船。",
+    "batch": 4
+  },
+  {
+    "key": "pgadmin",
+    "category": "开发与工具",
+    "description": "管理数据库连接，浏览数据表并编辑查询。以卷起长鼻的小象头搭配圆柱数据库。",
+    "batch": 4
+  },
+  {
+    "key": "jenkins",
+    "category": "开发与工具",
+    "description": "编排项目的自动构建和测试流程，查看运行记录。用系着领结的管家头像搭配小齿轮。",
+    "batch": 4
+  },
+  {
+    "key": "seafile",
+    "category": "相册与文件",
+    "description": "在多个终端同步文件库，管理团队共享与版本历史。用三道并行波浪托住一张折角文件。",
+    "batch": 4
+  },
+  {
+    "key": "duplicati",
+    "category": "相册与文件",
+    "description": "定期将指定文件夹备份到本地或云端，按版本恢复。用向后旋转的箭头环绕两份文档。",
+    "batch": 4
+  },
+  {
+    "key": "zerotier",
+    "category": "网络与安全",
+    "description": "管理虚拟网络成员，让异地设备像在同一局域网内互联。用交叉斜线连接四个角落的节点。",
+    "batch": 4
+  },
+  {
+    "key": "wg-easy",
+    "category": "网络与安全",
+    "description": "在网页创建和管理远程连接配置，查看设备在线状态。用弯曲的隧道包围一枚小钥匙。",
+    "batch": 4
+  },
+  {
+    "key": "homarr",
+    "category": "系统与导航",
+    "description": "通过拖放小组件来布置个人服务仪表盘。把字母 H 组合成带屋檐的多格面板。",
+    "batch": 4
+  },
+  {
+    "key": "dashy",
+    "category": "系统与导航",
+    "description": "将网址、服务状态和常用工具集中到可配置的首页。用闪电形分隔线切开四个快捷图块。",
+    "batch": 4
+  },
+  {
+    "key": "lidarr",
+    "category": "影音与下载",
+    "description": "按音乐人和专辑追踪新发行，整理个人音乐收藏。将唱片的同心圆与一枚音符相接。",
+    "batch": 4
+  },
+  {
+    "key": "sabnzbd",
+    "category": "影音与下载",
+    "description": "管理新闻组文件下载队列和自动解压任务。用一支向下的箭头落入敞开的纸箱。",
+    "batch": 4
+  },
+  {
+    "key": "jackett",
+    "category": "影音与下载",
+    "description": "在一个页面配置多个资源索引站并统一搜索。用带翻领的短外套包住一枚放大镜。",
+    "batch": 4
+  },
+  {
+    "key": "music-assistant",
+    "category": "影音与下载",
+    "description": "汇集多个音乐来源并控制家中不同房间的播放器。用居中的音符向两侧音箱发出声波。",
+    "batch": 4
+  },
+  {
+    "key": "homebridge",
+    "category": "智能家居",
+    "description": "将不同品牌的智能设备接入苹果家庭，集中管理插件。用一座拱桥连接两幢小房子。",
+    "batch": 4
+  },
+  {
+    "key": "zigbee2mqtt",
+    "category": "智能家居",
+    "description": "将无线传感器和智能开关接入家庭消息系统。让天线与两侧设备通过折成 Z 形的路径连接。",
+    "batch": 4
+  },
+  {
+    "key": "esphome",
+    "category": "智能家居",
+    "description": "为自制智能家居设备配置功能和更新固件。用带针脚的芯片外框包围一座小屋。",
+    "batch": 4
+  },
+  {
+    "key": "prometheus",
+    "category": "容器与运维",
+    "description": "定期采集服务指标，按时间查询变化和告警。用几束向上弯曲的火焰立在圆形火炬座上。",
+    "batch": 4
+  },
+  {
+    "key": "ntfy",
+    "category": "容器与运维",
+    "description": "按主题订阅来自服务器和自动化任务的推送消息。用一只响铃配合向外传播的信号弧。",
+    "batch": 4
+  },
+  {
+    "key": "emby",
+    "category": "影音与下载",
+    "description": "整理家庭影视库，在不同设备上继续播放。用电影场记板托住带播放三角的菱形标记。",
+    "batch": 0
+  },
+  {
+    "key": "openwrt",
+    "category": "网络与安全",
+    "description": "管理路由器的网络接口、无线连接和系统设置。画一台双天线路由器，正面露出一排网口。",
+    "batch": 0
+  },
+  {
+    "key": "lucky",
+    "category": "网络与安全",
+    "description": "为家庭服务配置反向代理和域名转发。用环绕地球的弧线连接两端的网络节点。",
+    "batch": 0
+  },
+  {
+    "key": "navidrome",
+    "category": "影音与下载",
+    "description": "从自己的音乐库按专辑点播歌曲。让唱针搭在唱片外缘，中央用一枚音符点明用途。",
+    "batch": 0
+  },
+  {
+    "key": "jellyfin",
+    "category": "影音与下载",
+    "description": "管理电影、剧集和音乐，向家庭设备串流播放。让双层圆角三角标记从装着胶片的文件夹上凸显出来。",
+    "batch": 0
+  },
+  {
+    "key": "webdav",
+    "category": "相册与文件",
+    "description": "通过网络读写远程目录中的文件。将一对方向相反的传输箭头放在文件夹与小地球之间。",
+    "batch": 0
+  },
+  {
+    "key": "filebrowser",
+    "category": "相册与文件",
+    "description": "在浏览器中浏览目录、上传和整理文件。让带页签的文件夹从网页窗口中探出。",
+    "batch": 0
+  },
+  {
+    "key": "openlist",
+    "category": "相册与文件",
+    "description": "把多个网盘和本地目录集中到一个文件列表中。用敞开的抽屉收纳三枚错落排列的文件夹。",
+    "batch": 0
+  },
+  {
+    "key": "moviepilot",
+    "category": "影音与下载",
+    "description": "按订阅追踪影视更新，自动整理媒体库。用一架小纸飞机沿着电影胶片盘的外沿飞出。",
+    "batch": 0
+  },
+  {
+    "key": "komga",
+    "category": "影音与下载",
+    "description": "管理漫画系列和卷册，在网页上逐页阅读。让并排的漫画书脊拼成一组连贯的分镜。",
+    "batch": 0
+  },
+  {
+    "key": "fnos",
+    "category": "系统与导航",
+    "description": "管理飞牛设备的磁盘、共享目录和应用。用层叠的主机轮廓搭配正面的小屋形状态灯。",
+    "batch": 0
+  },
+  {
+    "key": "deepseek",
+    "category": "AI 与自动化",
+    "description": "通过对话推理、分析问题并辅助写代码。以跃起的鲸鱼为主体，尾鳍上翘，背部留出一道弧线。",
+    "batch": 0
+  },
+  {
+    "key": "kimi",
+    "category": "AI 与自动化",
+    "description": "阅读长文档并回答资料中的问题。用一叠夹好的文稿托住带三个圆点的对话气泡。",
+    "batch": 0
+  },
+  {
+    "key": "zhihu",
+    "category": "知识与办公",
+    "description": "浏览问答、撰写回答并分享专业见解。让一大一小两个对话框相扣，前方留出问号轮廓。",
+    "batch": 0
+  },
+  {
+    "key": "1panel",
+    "category": "容器与运维",
+    "description": "从网页管理服务器、网站和应用容器。用带侧边栏的仪表面板展示一条折线与三枚状态指示器。",
+    "batch": 0
+  },
+  {
+    "key": "halo",
+    "category": "知识与办公",
+    "description": "编写和发布博客文章，管理网站内容。用右下角翻起的网页托住一枚带短光芒的椭圆光环。",
+    "batch": 0
+  },
+  {
+    "key": "quark",
+    "category": "相册与文件",
+    "description": "在夸克网盘保存、查找和分享文件。让云朵与放大镜组成字母 Q，置于文件夹正面。",
+    "batch": 0
+  },
+  {
+    "key": "baidu",
+    "category": "相册与文件",
+    "description": "将文件备份至百度网盘，在多台设备上访问和分享。用两段首尾相扣的圆弧勾出云朵轮廓。",
+    "batch": 0
+  },
+  {
+    "key": "bitwarden",
+    "category": "网络与安全",
+    "description": "集中保存登录凭据并为网站自动填充密码。用一面中线分明的盾牌围住一枚钥匙孔。",
+    "batch": 0
+  },
+  {
+    "key": "photoview",
+    "category": "相册与文件",
+    "description": "按已有的照片目录生成相册，浏览和分享照片。让几张错开的山景相片从收纳盒上方露出。",
+    "batch": 0
+  },
+  {
+    "key": "brave",
+    "category": "开发与工具",
+    "description": "打开网页并控制广告与跟踪防护。用棱角分明的狮子正脸和外扩的鬃毛构成盾形轮廓。",
+    "batch": 0
+  },
+  {
+    "key": "gemini",
+    "category": "AI 与自动化",
+    "description": "通过对话理解文字与图像，辅助创作。让四段向内弯曲的圆弧围出一枚尖角清晰的四芒星。",
+    "batch": 0
+  },
+  {
+    "key": "chatgpt",
+    "category": "AI 与自动化",
+    "description": "通过多轮对话回答问题、起草文稿与辅助编程。用六条相互穿插的弧带围成中空绳结。",
+    "batch": 0
+  },
+  {
+    "key": "github",
+    "category": "开发与工具",
+    "description": "托管代码仓库，协作评审变更和跟踪问题。用尖耳、圆脸和弯曲尾巴组成简洁的章鱼猫剪影。",
+    "batch": 0
+  },
+  {
+    "key": "nas",
+    "category": "系统与导航",
+    "description": "集中保存家庭文件，供多台设备共享访问。用正面四个独立硬盘托架和一排指示灯表现存储主机。",
+    "batch": 0
+  },
+  {
+    "key": "zte",
+    "category": "网络与安全",
+    "description": "查看中兴路由器的联网状态，管理家庭无线网络。用两根直立天线托起三道无线信号弧。",
+    "batch": 0
+  },
+  {
+    "key": "mihome",
+    "category": "智能家居",
+    "description": "连接并控制米家设备，设置家居联动。让智能灯、插座与摄像头并排置于同一屋檐下。",
+    "batch": 0
+  },
+  {
+    "key": "access-point",
+    "category": "网络与安全",
+    "description": "为移动设备提供无线网络接入，扩展局域网覆盖。以吸顶式圆盘为主体，向两侧发出无线信号。",
+    "batch": 0
+  },
+  {
+    "key": "pansou",
+    "category": "相册与文件",
+    "description": "按关键词搜索多个来源的网盘分享内容。让放大镜圈住一朵云下方并列的两个文件夹。",
+    "batch": 0
+  },
+  {
+    "key": "reader",
+    "category": "知识与办公",
+    "description": "从个人书架打开电子书，按章节继续阅读。用一本摊开的书搭配垂落在书页中央的长书签。",
+    "batch": 0
+  },
+  {
+    "key": "speedtest",
+    "category": "网络与安全",
+    "description": "测量局域网内设备之间的传输速度。让两台小电脑由网线连接，线缆中央嵌入一枚秒表。",
+    "batch": 0
+  },
+  {
+    "key": "dockercopilot",
+    "category": "容器与运维",
+    "description": "查看容器运行状态，管理容器更新。用戴着耳麦的小终端展示鲸鱼和叠放的集装箱。",
+    "batch": 0
+  },
+  {
+    "key": "audiobook",
+    "category": "影音与下载",
+    "description": "浏览有声书和章节，选择音频播放。用摊开的书本托住播放三角，两侧各伸出一小段声波。",
+    "batch": 0
+  },
+  {
+    "key": "tunescout",
+    "category": "影音与下载",
+    "description": "通过歌名或歌手查找音乐。将放大镜搭在唱片边缘，镜片中突出唱片中央的音符。",
+    "batch": 0
+  },
+  {
+    "key": "siliconflow",
+    "category": "AI 与自动化",
+    "description": "在模型服务平台选择模型并通过接口调用。让一束起伏的数据波纹穿过带端口的芯片。",
+    "batch": 0
+  },
+  {
+    "key": "metaso",
+    "category": "AI 与自动化",
+    "description": "用自然语言搜索资料，汇总答案并查看出处。用一枚放大镜聚焦两本叠放书籍上的书签。",
+    "batch": 0
+  },
+  {
+    "key": "mdc-ng",
+    "category": "影音与下载",
+    "description": "为影视文件整理媒体信息和封面。用打开的收纳箱装入一排影片资料卡，前方露出半枚齿轮。",
+    "batch": 0
+  },
+  {
+    "key": "ports",
+    "category": "容器与运维",
+    "description": "查看服务占用的网络端口，管理端口分配。用放大镜检查网线插座内并排的触点。",
+    "batch": 0
+  },
+  {
+    "key": "txt2epub",
+    "category": "知识与办公",
+    "description": "把纯文本文件转换成带章节的电子书。用弯箭头将一张带文字行的纸页引向一本合起的书。",
+    "batch": 0
+  },
+  {
+    "key": "bilisync",
+    "category": "影音与下载",
+    "description": "将哔哩哔哩视频同步到本地媒体库。用长着短天线的小电视搭配两支首尾相接的同步箭头。",
+    "batch": 0
+  },
+  {
+    "key": "morphos",
+    "category": "开发与工具",
+    "description": "在网页中转换文件格式。用一台小型转换机接收折角文档，在出口送出另一种文件卡片。",
+    "batch": 0
+  },
+  {
+    "key": "smartstrm",
+    "category": "影音与下载",
+    "description": "为媒体资源生成可供播放器打开的串流链接文件。让一条带播放三角的胶片从折角文档中延伸出来。",
+    "batch": 0
+  },
+  {
+    "key": "cloudsaver",
+    "category": "相册与文件",
+    "description": "查找网盘分享内容并转存到个人网盘。让一枚向上的箭头从文件抽屉伸向上方的云朵。",
+    "batch": 0
+  },
+  {
+    "key": "music-download",
+    "category": "影音与下载",
+    "description": "选择歌曲并将音频文件下载到本地。让一枚音符沿着向下的箭头落入打开的收纳托盘。",
+    "batch": 0
+  },
+  {
+    "key": "fastnet",
+    "category": "网络与安全",
+    "description": "测试网络连接速度，查看测速结果。用半圆形仪表盘搭配稀疏刻度和一根向右上方倾斜的指针。",
+    "batch": 0
+  },
+  {
+    "key": "emby-pulse",
+    "category": "影音与下载",
+    "description": "查看影音服务器的播放动态和统计信息。用电影场记板托住一条起伏的脉搏折线。",
+    "batch": 0
+  },
+  {
+    "key": "brave-download",
+    "category": "开发与工具",
+    "description": "查看和管理来自 Brave 浏览器的下载文件。用狮子头像下方的粗箭头指向文件托盘。",
+    "batch": 0
+  },
+  {
+    "key": "notebooklm",
+    "category": "AI 与自动化",
+    "description": "汇集文档等参考资料，围绕原文提问和整理笔记。让放大镜聚焦叠放资料中的一行重点内容。",
+    "batch": 0
+  },
+  {
+    "key": "2048",
+    "category": "开发与工具",
+    "description": "滑动数字方块，合并相同数字挑战更高分。用两枚小方块向一枚标有 2048 的大方块靠拢。",
+    "batch": 0
+  },
+  {
+    "key": "hermes",
+    "category": "AI 与自动化",
+    "description": "通过对话向智能助手分派任务并接收结果。用一只有双翼的信使挎包托住露出半截的信封。",
+    "batch": 0
+  },
+  {
+    "key": "songloft",
+    "category": "影音与下载",
+    "description": "集中浏览和整理个人收藏的音乐。让一张唱片从带分类页签的唱片套中露出上半部。",
+    "batch": 0
+  },
+  {
+    "key": "mediaindex",
+    "category": "开发与工具",
+    "description": "为影视、音乐和图片建立索引，方便按名称查找。用放大镜圈住索引盒内的胶片和音符卡片。",
+    "batch": 0
+  },
+  {
+    "key": "nas-storage",
+    "category": "系统与导航",
+    "description": "集中存放家庭照片、影片等媒体资料。让胶片盘和一张山景照片从多盘位存储主机两侧露出。",
+    "batch": 0
+  },
+  {
+    "key": "easy-notify",
+    "category": "开发与工具",
+    "description": "接收应用或服务发来的消息提醒。将带响铃标记的通知卡片叠放在手机屏幕上。",
+    "batch": 0
+  },
+  {
+    "key": "vivohub",
+    "category": "开发与工具",
+    "description": "连接智能手表和消息服务，查看手腕上的通知。让短弧线连接对话气泡与显示铃铛的手表。",
+    "batch": 0
+  },
+  {
+    "key": "cd2",
+    "category": "相册与文件",
+    "description": "将云端网盘挂载为本地磁盘，直接浏览和管理文件。用伸出半截的硬盘托架承接一朵云。",
+    "batch": 0
+  },
+  {
+    "key": "ds-api",
+    "category": "开发与工具",
+    "description": "通过程序接口连接智能问答服务。将一条小鲸鱼置于云朵中，下方分出三条带圆点的接口线。",
+    "batch": 0
+  },
+  {
+    "key": "booklore",
+    "category": "知识与办公",
+    "description": "管理电子书收藏和书籍信息，按书架分类阅读。以带护角的厚书为主体，在封面嵌入摊开的书形。",
+    "batch": 0
+  },
+  {
+    "key": "codex-cloud",
+    "category": "开发与工具",
+    "description": "在云端分派编程任务并查看代码变更。让带有一对代码尖括号的编辑窗口从云朵后方升起。",
+    "batch": 0
+  },
+  {
+    "key": "tinypanel",
+    "category": "容器与运维",
+    "description": "从简洁的运维面板查看设备和服务状态。用一块显示心跳曲线的小屏幕搭在主机前方。",
+    "batch": 0
+  },
+  {
+    "key": "ktv",
+    "category": "影音与下载",
+    "description": "选择歌曲、播放伴奏并跟随歌词演唱。用倾斜的话筒搭配屏幕上的音符和两行歌词线。",
+    "batch": 0
+  },
+  {
+    "key": "sunnytv",
+    "category": "影音与下载",
+    "description": "在电视上浏览和播放影音内容。让一轮初升的太阳与播放三角同处一台带短天线的电视机中。",
+    "batch": 0
+  },
+  {
+    "key": "nashub",
+    "category": "系统与导航",
+    "description": "集中查看网络存储设备及运行概况。用多盘位主机托住一块显示容量刻度和趋势线的仪表屏。",
+    "batch": 0
+  },
+  {
+    "key": "tingshu",
+    "category": "影音与下载",
+    "description": "选择书目和章节，用智能音箱收听朗读。用带扬声孔的小音箱搭配前后切换章节的按键。",
+    "batch": 0
+  },
+  {
+    "key": "studio",
+    "category": "开发与工具",
+    "description": "进入开发工作区，编写代码和管理项目文件。用打开的笔记本电脑显示目录树和缩进的代码行。",
+    "batch": 0
+  },
+  {
+    "key": "learning",
+    "category": "开发与工具",
+    "description": "通过学习游戏探索知识点，逐步掌握新内容。让一棵结着学科符号的小树从摊开的课本中生长出来。",
+    "batch": 0
+  },
+  {
+    "key": "webctrl",
+    "category": "容器与运维",
+    "description": "通过网页集中查看和管理家庭网络。将路由器、网线接头和一枚小齿轮放进打开的工具箱。",
+    "batch": 0
+  }
+]

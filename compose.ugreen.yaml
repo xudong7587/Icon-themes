@@ -1,0 +1,8 @@
+# Optional. Enable the directory in system settings after mounting it.
+services:
+  studio:
+    volumes:
+      - type: bind
+        source: ${UGREEN_ICONS_DIR:?Set UGREEN_ICONS_DIR}
+        target: /ugreen/static/icons
+        bind: {create_host_path: false}

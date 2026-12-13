@@ -1,0 +1,1411 @@
+[
+  {
+    "key": "emby",
+    "title": "Emby",
+    "aliases": [
+      "Emby 影视",
+      "Emby Server",
+      "Emby 服务器"
+    ],
+    "required": true
+  },
+  {
+    "key": "openwrt",
+    "title": "OpenWrt",
+    "aliases": [
+      "软路由",
+      "OpenWrt 路由器"
+    ],
+    "required": true
+  },
+  {
+    "key": "lucky",
+    "title": "Lucky",
+    "aliases": [
+      "Lucky 反向代理"
+    ],
+    "required": true
+  },
+  {
+    "key": "navidrome",
+    "title": "Navidrome",
+    "aliases": [
+      "Navidrome 音乐",
+      "Navidrome Music"
+    ],
+    "required": true
+  },
+  {
+    "key": "jellyfin",
+    "title": "Jellyfin",
+    "aliases": [
+      "Jellyfin 影视",
+      "Jellyfin Server"
+    ],
+    "required": true
+  },
+  {
+    "key": "webdav",
+    "title": "WebDAV",
+    "aliases": [
+      "WebDAV 文件服务"
+    ],
+    "required": true
+  },
+  {
+    "key": "filebrowser",
+    "title": "File Browser",
+    "aliases": [
+      "File Browser 文件管理"
+    ],
+    "required": true
+  },
+  {
+    "key": "openlist",
+    "title": "OpenList",
+    "aliases": [
+      "OpenList 网盘"
+    ],
+    "required": true
+  },
+  {
+    "key": "moviepilot",
+    "title": "MoviePilot",
+    "aliases": [
+      "MoviePilot 媒体管理",
+      "MoviePilot v2"
+    ],
+    "required": true
+  },
+  {
+    "key": "komga",
+    "title": "Komga",
+    "aliases": [
+      "Komga 漫画"
+    ],
+    "required": true
+  },
+  {
+    "key": "fnos",
+    "title": "fnOS",
+    "aliases": [
+      "飞牛",
+      "飞牛 OS",
+      "飞牛 NAS"
+    ],
+    "required": true
+  },
+  {
+    "key": "deepseek",
+    "title": "DeepSeek",
+    "aliases": [
+      "深度求索"
+    ],
+    "required": true
+  },
+  {
+    "key": "kimi",
+    "title": "Kimi",
+    "aliases": [
+      "Kimi AI",
+      "Kimi 智能助手"
+    ],
+    "required": true
+  },
+  {
+    "key": "zhihu",
+    "title": "知乎",
+    "aliases": [
+      "Zhihu"
+    ],
+    "required": true
+  },
+  {
+    "key": "1panel",
+    "title": "1Panel",
+    "aliases": [
+      "1Panel 面板"
+    ],
+    "required": true
+  },
+  {
+    "key": "halo",
+    "title": "Halo",
+    "aliases": [
+      "Halo 博客"
+    ],
+    "required": true
+  },
+  {
+    "key": "quark",
+    "title": "夸克网盘",
+    "aliases": [
+      "Quark save",
+      "夸克",
+      "Quark Drive"
+    ],
+    "required": true
+  },
+  {
+    "key": "baidu",
+    "title": "百度网盘",
+    "aliases": [
+      "Baidu save",
+      "百度云",
+      "Baidu Netdisk"
+    ],
+    "required": true
+  },
+  {
+    "key": "bitwarden",
+    "title": "Bitwarden",
+    "aliases": [
+      "Bitwarden 密码管理"
+    ],
+    "required": true
+  },
+  {
+    "key": "photoview",
+    "title": "Photoview",
+    "aliases": [
+      "Photoview 相册"
+    ],
+    "required": true
+  },
+  {
+    "key": "brave",
+    "title": "Brave",
+    "aliases": [
+      "Brave Browser",
+      "Brave 浏览器"
+    ],
+    "required": true
+  },
+  {
+    "key": "gemini",
+    "title": "Gemini",
+    "aliases": [
+      "Google Gemini"
+    ],
+    "required": true
+  },
+  {
+    "key": "chatgpt",
+    "title": "ChatGPT",
+    "aliases": [
+      "ChatGPT 网页版"
+    ],
+    "required": true
+  },
+  {
+    "key": "github",
+    "title": "GitHub",
+    "aliases": [
+      "GitHub 代码仓库"
+    ],
+    "required": true
+  },
+  {
+    "key": "nas",
+    "title": "NAS",
+    "aliases": [
+      "网络存储",
+      "四盘位 NAS"
+    ],
+    "required": false
+  },
+  {
+    "key": "zte",
+    "title": "中兴路由器",
+    "aliases": [
+      "ZTE",
+      "ZTE Router"
+    ],
+    "required": false
+  },
+  {
+    "key": "mihome",
+    "title": "米家智能中枢",
+    "aliases": [
+      "Mi 极客版",
+      "米家"
+    ],
+    "required": false
+  },
+  {
+    "key": "access-point",
+    "title": "无线 AP",
+    "aliases": [
+      "无线接入点",
+      "Access Point"
+    ],
+    "required": false
+  },
+  {
+    "key": "pansou",
+    "title": "PanSou",
+    "aliases": [
+      "盘搜"
+    ],
+    "required": false
+  },
+  {
+    "key": "reader",
+    "title": "Reader",
+    "aliases": [
+      "阅读",
+      "阅读服务器"
+    ],
+    "required": false
+  },
+  {
+    "key": "speedtest",
+    "title": "内网测速",
+    "aliases": [
+      "Speedtest"
+    ],
+    "required": false
+  },
+  {
+    "key": "dockercopilot",
+    "title": "Docker Copilot",
+    "aliases": [
+      "容器管理"
+    ],
+    "required": false
+  },
+  {
+    "key": "audiobook",
+    "title": "AudioBook",
+    "aliases": [
+      "有声书"
+    ],
+    "required": false
+  },
+  {
+    "key": "tunescout",
+    "title": "TuneScout",
+    "aliases": [
+      "音乐搜索"
+    ],
+    "required": false
+  },
+  {
+    "key": "siliconflow",
+    "title": "硅基流动",
+    "aliases": [
+      "SiliconFlow"
+    ],
+    "required": false
+  },
+  {
+    "key": "metaso",
+    "title": "秘塔搜索",
+    "aliases": [
+      "秘塔 AI 搜索"
+    ],
+    "required": false
+  },
+  {
+    "key": "mdc-ng",
+    "title": "MDC-NG",
+    "aliases": [],
+    "required": false
+  },
+  {
+    "key": "ports",
+    "title": "端口管理",
+    "aliases": [
+      "Ports used"
+    ],
+    "required": false
+  },
+  {
+    "key": "txt2epub",
+    "title": "TXT 2 EPUB",
+    "aliases": [
+      "TXT 转 EPUB"
+    ],
+    "required": false
+  },
+  {
+    "key": "bilisync",
+    "title": "BiliSync",
+    "aliases": [
+      "哔哩哔哩同步"
+    ],
+    "required": false
+  },
+  {
+    "key": "morphos",
+    "title": "Morphos",
+    "aliases": [
+      "格式转换"
+    ],
+    "required": false
+  },
+  {
+    "key": "smartstrm",
+    "title": "SmartSTRM",
+    "aliases": [],
+    "required": false
+  },
+  {
+    "key": "cloudsaver",
+    "title": "CloudSaver",
+    "aliases": [],
+    "required": false
+  },
+  {
+    "key": "music-download",
+    "title": "音乐下载",
+    "aliases": [
+      "Music Download"
+    ],
+    "required": false
+  },
+  {
+    "key": "fastnet",
+    "title": "FastNet",
+    "aliases": [
+      "网络测试"
+    ],
+    "required": false
+  },
+  {
+    "key": "emby-pulse",
+    "title": "Emby Pulse",
+    "aliases": [
+      "Emby Pluse"
+    ],
+    "required": false
+  },
+  {
+    "key": "brave-download",
+    "title": "Brave 下载",
+    "aliases": [
+      "Brave Download"
+    ],
+    "required": false
+  },
+  {
+    "key": "notebooklm",
+    "title": "NotebookLM",
+    "aliases": [
+      "Google NotebookLM"
+    ],
+    "required": false
+  },
+  {
+    "key": "2048",
+    "title": "2048",
+    "aliases": [],
+    "required": false
+  },
+  {
+    "key": "hermes",
+    "title": "Hermes",
+    "aliases": [
+      "Hermes Agent"
+    ],
+    "required": false
+  },
+  {
+    "key": "songloft",
+    "title": "SongLoft",
+    "aliases": [],
+    "required": false
+  },
+  {
+    "key": "mediaindex",
+    "title": "MediaIndex",
+    "aliases": [
+      "媒体索引"
+    ],
+    "required": false
+  },
+  {
+    "key": "nas-storage",
+    "title": "NAS 存储",
+    "aliases": [
+      "NAS Storage"
+    ],
+    "required": false
+  },
+  {
+    "key": "easy-notify",
+    "title": "Easy 通知",
+    "aliases": [
+      "Easy Notify"
+    ],
+    "required": false
+  },
+  {
+    "key": "vivohub",
+    "title": "VivoHub",
+    "aliases": [],
+    "required": false
+  },
+  {
+    "key": "cd2",
+    "title": "CloudDrive 2",
+    "aliases": [
+      "CD2",
+      "CloudDrive"
+    ],
+    "required": false
+  },
+  {
+    "key": "ds-api",
+    "title": "DS-API",
+    "aliases": [],
+    "required": false
+  },
+  {
+    "key": "booklore",
+    "title": "BookLore",
+    "aliases": [
+      "BookLore 电子书"
+    ],
+    "required": false
+  },
+  {
+    "key": "codex-cloud",
+    "title": "Codex Cloud",
+    "aliases": [
+      "Codex"
+    ],
+    "required": false
+  },
+  {
+    "key": "tinypanel",
+    "title": "TinyPanel",
+    "aliases": [],
+    "required": false
+  },
+  {
+    "key": "ktv",
+    "title": "KTV",
+    "aliases": [
+      "卡拉 OK"
+    ],
+    "required": false
+  },
+  {
+    "key": "sunnytv",
+    "title": "SunnyTV",
+    "aliases": [],
+    "required": false
+  },
+  {
+    "key": "nashub",
+    "title": "NAS Hub",
+    "aliases": [],
+    "required": false
+  },
+  {
+    "key": "tingshu",
+    "title": "听书",
+    "aliases": [
+      "Tingshu",
+      "小爱听书"
+    ],
+    "required": false
+  },
+  {
+    "key": "studio",
+    "title": "开发工作室",
+    "aliases": [
+      "Developer Studio"
+    ],
+    "required": false
+  },
+  {
+    "key": "learning",
+    "title": "知识树",
+    "aliases": [
+      "学习游戏"
+    ],
+    "required": false
+  },
+  {
+    "key": "webctrl",
+    "title": "WebCtrl",
+    "aliases": [
+      "网络控制面板"
+    ],
+    "required": false
+  },
+  {
+    "key": "immich",
+    "title": "Immich",
+    "aliases": [
+      "Immich Photos",
+      "Immich 相册"
+    ],
+    "required": true
+  },
+  {
+    "key": "home-assistant",
+    "title": "Home Assistant",
+    "aliases": [
+      "Home Assistant 智能家居",
+      "Home Assistant 家庭助理"
+    ],
+    "required": true
+  },
+  {
+    "key": "qbittorrent",
+    "title": "qBittorrent",
+    "aliases": [
+      "qBittorrent Web UI",
+      "qBittorrent 下载",
+      "qBittorrent-nox"
+    ],
+    "required": true
+  },
+  {
+    "key": "plex",
+    "title": "Plex",
+    "aliases": [
+      "Plex Media Server",
+      "Plex 影音"
+    ],
+    "required": true
+  },
+  {
+    "key": "nextcloud",
+    "title": "Nextcloud",
+    "aliases": [
+      "Nextcloud Hub",
+      "Nextcloud AIO",
+      "Nextcloud 网盘"
+    ],
+    "required": true
+  },
+  {
+    "key": "vaultwarden",
+    "title": "Vaultwarden",
+    "aliases": [
+      "Bitwarden_RS",
+      "Vaultwarden 密码库"
+    ],
+    "required": true
+  },
+  {
+    "key": "syncthing",
+    "title": "Syncthing",
+    "aliases": [
+      "Syncthing 同步",
+      "Syncthing 文件同步"
+    ],
+    "required": true
+  },
+  {
+    "key": "audiobookshelf",
+    "title": "Audiobookshelf",
+    "aliases": [
+      "Audiobookshelf 有声书",
+      "Audiobookshelf 播客"
+    ],
+    "required": true
+  },
+  {
+    "key": "paperless-ngx",
+    "title": "Paperless-ngx",
+    "aliases": [
+      "Paperless 文档",
+      "Paperless-ngx 文档管理"
+    ],
+    "required": true
+  },
+  {
+    "key": "transmission",
+    "title": "Transmission",
+    "aliases": [
+      "Transmission Web Control",
+      "Transmission 下载"
+    ],
+    "required": true
+  },
+  {
+    "key": "sonarr",
+    "title": "Sonarr",
+    "aliases": [
+      "Sonarr 剧集",
+      "NZBDrone"
+    ],
+    "required": true
+  },
+  {
+    "key": "radarr",
+    "title": "Radarr",
+    "aliases": [
+      "Radarr 电影",
+      "Radarr 电影管理"
+    ],
+    "required": true
+  },
+  {
+    "key": "prowlarr",
+    "title": "Prowlarr",
+    "aliases": [
+      "Prowlarr 索引器",
+      "Prowlarr Indexers"
+    ],
+    "required": true
+  },
+  {
+    "key": "seerr",
+    "title": "Seerr",
+    "aliases": [
+      "Jellyseerr",
+      "Overseerr",
+      "Seerr 点播"
+    ],
+    "required": true
+  },
+  {
+    "key": "docker",
+    "title": "Docker",
+    "aliases": [
+      "Docker 容器",
+      "Docker 管理"
+    ],
+    "required": true
+  },
+  {
+    "key": "sun-panel",
+    "title": "Sun-Panel",
+    "aliases": [
+      "Sun-Panel 导航",
+      "Sun-Panel V2"
+    ],
+    "required": true
+  },
+  {
+    "key": "portainer",
+    "title": "Portainer",
+    "aliases": [
+      "Portainer CE",
+      "Portainer BE",
+      "Portainer Business Edition"
+    ],
+    "required": true
+  },
+  {
+    "key": "ddns-go",
+    "title": "DDNS-GO",
+    "aliases": [
+      "DDNS-GO 动态域名",
+      "DDNS-GO 动态解析"
+    ],
+    "required": true
+  },
+  {
+    "key": "nginx-proxy-manager",
+    "title": "Nginx Proxy Manager",
+    "aliases": [
+      "Nginx 代理管理器",
+      "Nginx 反向代理管理器"
+    ],
+    "required": true
+  },
+  {
+    "key": "adguard-home",
+    "title": "AdGuard Home",
+    "aliases": [
+      "AdGuard Home DNS",
+      "AdGuard Home 去广告"
+    ],
+    "required": true
+  },
+  {
+    "key": "uptime-kuma",
+    "title": "Uptime Kuma",
+    "aliases": [
+      "Uptime Kuma 监控",
+      "Uptime Kuma 状态页"
+    ],
+    "required": true
+  },
+  {
+    "key": "115-drive",
+    "title": "115网盘",
+    "aliases": [
+      "115 云盘",
+      "115 生活",
+      "115 Drive"
+    ],
+    "required": true
+  },
+  {
+    "key": "aliyun-drive",
+    "title": "阿里云盘",
+    "aliases": [
+      "阿里云网盘",
+      "Aliyun Drive",
+      "AliDrive",
+      "Alipan"
+    ],
+    "required": true
+  },
+  {
+    "key": "synology-dsm",
+    "title": "群晖 DSM",
+    "aliases": [
+      "群晖",
+      "群晖 NAS",
+      "DiskStation Manager",
+      "DSM",
+      "Synology NAS"
+    ],
+    "required": true
+  },
+  {
+    "key": "ugos-pro",
+    "title": "绿联 UGOS Pro",
+    "aliases": [
+      "UGREEN NAS",
+      "绿联 NAS",
+      "绿联云",
+      "绿联云 NAS",
+      "UGOS Pro"
+    ],
+    "required": false
+  },
+  {
+    "key": "proxmox-ve",
+    "title": "Proxmox VE",
+    "aliases": [
+      "Proxmox",
+      "PVE",
+      "Proxmox Virtual Environment"
+    ],
+    "required": false
+  },
+  {
+    "key": "truenas",
+    "title": "TrueNAS",
+    "aliases": [
+      "TrueNAS SCALE",
+      "TrueNAS CORE"
+    ],
+    "required": false
+  },
+  {
+    "key": "alist",
+    "title": "AList",
+    "aliases": [
+      "AList 网盘",
+      "AList 文件列表",
+      "AList V3"
+    ],
+    "required": false
+  },
+  {
+    "key": "fnos-video",
+    "title": "飞牛影视",
+    "aliases": [
+      "FN Video",
+      "FNOS 影视",
+      "飞牛影视服务器",
+      "飞牛影视中心"
+    ],
+    "required": false
+  },
+  {
+    "key": "dockhand",
+    "title": "Dockhand",
+    "aliases": [
+      "Dockhand 容器管理",
+      "Dockhand Docker"
+    ],
+    "required": false
+  },
+  {
+    "key": "pi-hole",
+    "title": "Pi-hole",
+    "aliases": [
+      "Pi-hole DNS",
+      "Pi-hole 广告过滤"
+    ],
+    "required": false
+  },
+  {
+    "key": "grafana",
+    "title": "Grafana",
+    "aliases": [
+      "Grafana Dashboard",
+      "Grafana 监控"
+    ],
+    "required": false
+  },
+  {
+    "key": "n8n",
+    "title": "n8n",
+    "aliases": [
+      "n8n 自动化",
+      "n8n 工作流"
+    ],
+    "required": false
+  },
+  {
+    "key": "tailscale",
+    "title": "Tailscale",
+    "aliases": [
+      "Tailscale Admin Console",
+      "Tailscale 管理台"
+    ],
+    "required": false
+  },
+  {
+    "key": "forgejo",
+    "title": "Forgejo",
+    "aliases": [
+      "Forgejo Git",
+      "Forgejo 代码仓库"
+    ],
+    "required": false
+  },
+  {
+    "key": "gitea",
+    "title": "Gitea",
+    "aliases": [
+      "Gitea Git",
+      "Gitea 代码仓库"
+    ],
+    "required": false
+  },
+  {
+    "key": "open-webui",
+    "title": "Open WebUI",
+    "aliases": [
+      "Ollama WebUI",
+      "Open WebUI Chat"
+    ],
+    "required": false
+  },
+  {
+    "key": "photoprism",
+    "title": "PhotoPrism",
+    "aliases": [
+      "PhotoPrism 相册",
+      "PhotoPrism Photos"
+    ],
+    "required": false
+  },
+  {
+    "key": "qinglong",
+    "title": "青龙面板",
+    "aliases": [
+      "青龙",
+      "QingLong Panel"
+    ],
+    "required": false
+  },
+  {
+    "key": "dpanel",
+    "title": "DPanel",
+    "aliases": [
+      "DPanel 面板",
+      "DPanel Docker 管理"
+    ],
+    "required": false
+  },
+  {
+    "key": "dockge",
+    "title": "Dockge",
+    "aliases": [
+      "Dockge Compose",
+      "Dockge 容器编排"
+    ],
+    "required": false
+  },
+  {
+    "key": "homepage",
+    "title": "Homepage",
+    "aliases": [
+      "GetHomepage",
+      "Homepage Dashboard",
+      "Homepage 导航"
+    ],
+    "required": false
+  },
+  {
+    "key": "fnos-photos",
+    "title": "飞牛相册",
+    "aliases": [
+      "飞牛 AI 相册",
+      "FNOS 相册",
+      "FN Photos"
+    ],
+    "required": false
+  },
+  {
+    "key": "ariang",
+    "title": "AriaNg",
+    "aliases": [
+      "AriaNg WebUI",
+      "AriaNg 下载管理"
+    ],
+    "required": false
+  },
+  {
+    "key": "cloudreve",
+    "title": "Cloudreve",
+    "aliases": [
+      "Cloudreve 网盘",
+      "Cloudreve 云盘"
+    ],
+    "required": false
+  },
+  {
+    "key": "siyuan",
+    "title": "思源笔记",
+    "aliases": [
+      "SiYuan Note",
+      "思源",
+      "SiYuan Notes"
+    ],
+    "required": false
+  },
+  {
+    "key": "123-drive",
+    "title": "123云盘",
+    "aliases": [
+      "123 网盘",
+      "123 Pan",
+      "123 Drive"
+    ],
+    "required": false
+  },
+  {
+    "key": "freshrss",
+    "title": "FreshRSS",
+    "aliases": [
+      "FreshRSS 阅读器",
+      "FreshRSS Reader"
+    ],
+    "required": false
+  },
+  {
+    "key": "bazarr",
+    "title": "Bazarr",
+    "aliases": [
+      "Bazarr 字幕",
+      "Bazarr Subtitles"
+    ],
+    "required": false
+  },
+  {
+    "key": "tautulli",
+    "title": "Tautulli",
+    "aliases": [
+      "PlexPy",
+      "Tautulli 统计"
+    ],
+    "required": false
+  },
+  {
+    "key": "calibre-web",
+    "title": "Calibre-Web",
+    "aliases": [
+      "Calibre-Web 书库",
+      "Calibre Web 电子书"
+    ],
+    "required": false
+  },
+  {
+    "key": "kavita",
+    "title": "Kavita",
+    "aliases": [
+      "Kavita Reader",
+      "Kavita 书库"
+    ],
+    "required": false
+  },
+  {
+    "key": "frigate",
+    "title": "Frigate",
+    "aliases": [
+      "Frigate NVR",
+      "Frigate 监控"
+    ],
+    "required": false
+  },
+  {
+    "key": "unraid",
+    "title": "Unraid",
+    "aliases": [
+      "Unraid OS",
+      "Unraid NAS"
+    ],
+    "required": false
+  },
+  {
+    "key": "qnap-qts",
+    "title": "威联通 QTS",
+    "aliases": [
+      "QTS",
+      "威联通",
+      "QNAP NAS",
+      "QNAP"
+    ],
+    "required": false
+  },
+  {
+    "key": "beszel",
+    "title": "Beszel",
+    "aliases": [
+      "Beszel Hub",
+      "Beszel 监控"
+    ],
+    "required": false
+  },
+  {
+    "key": "traefik",
+    "title": "Traefik",
+    "aliases": [
+      "Traefik Proxy",
+      "Traefik Dashboard"
+    ],
+    "required": false
+  },
+  {
+    "key": "cloudflare",
+    "title": "Cloudflare",
+    "aliases": [
+      "Cloudflare Dashboard",
+      "Cloudflare 控制台",
+      "Cloudflare 管理台"
+    ],
+    "required": false
+  },
+  {
+    "key": "jellystat",
+    "title": "Jellystat",
+    "aliases": [
+      "Jellystat 统计",
+      "Jellyfin 播放统计"
+    ],
+    "required": false
+  },
+  {
+    "key": "synology-photos",
+    "title": "Synology Photos",
+    "aliases": [
+      "群晖相册",
+      "群晖照片",
+      "群晖 Photos"
+    ],
+    "required": false
+  },
+  {
+    "key": "memos",
+    "title": "Memos",
+    "aliases": [
+      "Memos 笔记",
+      "UseMemos"
+    ],
+    "required": false
+  },
+  {
+    "key": "tianyi-drive",
+    "title": "天翼云盘",
+    "aliases": [
+      "天翼网盘",
+      "中国电信天翼云盘",
+      "189 云盘"
+    ],
+    "required": false
+  },
+  {
+    "key": "cmcc-drive",
+    "title": "中国移动云盘",
+    "aliases": [
+      "和彩云",
+      "和彩云网盘",
+      "移动云盘"
+    ],
+    "required": false
+  },
+  {
+    "key": "weiyun",
+    "title": "腾讯微云",
+    "aliases": [
+      "微云",
+      "腾讯微云网盘",
+      "Tencent Weiyun"
+    ],
+    "required": false
+  },
+  {
+    "key": "xunlei",
+    "title": "迅雷",
+    "aliases": [
+      "迅雷下载",
+      "迅雷远程下载",
+      "Thunder 下载"
+    ],
+    "required": false
+  },
+  {
+    "key": "bilibili",
+    "title": "哔哩哔哩",
+    "aliases": [
+      "B 站",
+      "哔站",
+      "哔哩哔哩弹幕网"
+    ],
+    "required": false
+  },
+  {
+    "key": "netease-music",
+    "title": "网易云音乐",
+    "aliases": [
+      "网易云音乐网页版",
+      "NetEase Cloud Music"
+    ],
+    "required": false
+  },
+  {
+    "key": "claude",
+    "title": "Claude",
+    "aliases": [
+      "Claude AI",
+      "Anthropic Claude"
+    ],
+    "required": false
+  },
+  {
+    "key": "doubao",
+    "title": "豆包",
+    "aliases": [
+      "豆包 AI",
+      "字节豆包"
+    ],
+    "required": false
+  },
+  {
+    "key": "qwen",
+    "title": "通义千问",
+    "aliases": [
+      "千问",
+      "千问 AI",
+      "Qwen Chat",
+      "通义千问网页版"
+    ],
+    "required": false
+  },
+  {
+    "key": "dify",
+    "title": "Dify",
+    "aliases": [
+      "Dify AI",
+      "Dify 工作台"
+    ],
+    "required": false
+  },
+  {
+    "key": "coze",
+    "title": "扣子",
+    "aliases": [
+      "Coze AI",
+      "扣子开发平台"
+    ],
+    "required": false
+  },
+  {
+    "key": "node-red",
+    "title": "Node-RED",
+    "aliases": [
+      "Node-RED 流程编辑器",
+      "Node-RED 编辑器"
+    ],
+    "required": false
+  },
+  {
+    "key": "code-server",
+    "title": "code-server",
+    "aliases": [
+      "Coder code-server",
+      "code-server 在线编辑器"
+    ],
+    "required": false
+  },
+  {
+    "key": "gitlab",
+    "title": "GitLab",
+    "aliases": [
+      "GitLab CE",
+      "GitLab EE",
+      "GitLab 代码仓库"
+    ],
+    "required": false
+  },
+  {
+    "key": "phpmyadmin",
+    "title": "phpMyAdmin",
+    "aliases": [
+      "phpMyAdmin 数据库管理",
+      "MySQL phpMyAdmin"
+    ],
+    "required": false
+  },
+  {
+    "key": "pgadmin",
+    "title": "pgAdmin",
+    "aliases": [
+      "pgAdmin 4",
+      "PostgreSQL pgAdmin"
+    ],
+    "required": false
+  },
+  {
+    "key": "jenkins",
+    "title": "Jenkins",
+    "aliases": [
+      "Jenkins CI",
+      "Jenkins 构建"
+    ],
+    "required": false
+  },
+  {
+    "key": "seafile",
+    "title": "Seafile",
+    "aliases": [
+      "Seafile 云盘",
+      "Seafile 网盘"
+    ],
+    "required": false
+  },
+  {
+    "key": "duplicati",
+    "title": "Duplicati",
+    "aliases": [
+      "Duplicati Backup",
+      "Duplicati 备份"
+    ],
+    "required": false
+  },
+  {
+    "key": "zerotier",
+    "title": "ZeroTier",
+    "aliases": [
+      "ZeroTier Central",
+      "ZeroTier One",
+      "ZeroTier 管理台"
+    ],
+    "required": false
+  },
+  {
+    "key": "wg-easy",
+    "title": "WG-Easy",
+    "aliases": [
+      "WireGuard Easy",
+      "WG-Easy 管理面板"
+    ],
+    "required": false
+  },
+  {
+    "key": "homarr",
+    "title": "Homarr",
+    "aliases": [
+      "Homarr 导航",
+      "Homarr Dashboard"
+    ],
+    "required": false
+  },
+  {
+    "key": "dashy",
+    "title": "Dashy",
+    "aliases": [
+      "Dashy 导航",
+      "Dashy Dashboard"
+    ],
+    "required": false
+  },
+  {
+    "key": "lidarr",
+    "title": "Lidarr",
+    "aliases": [
+      "Lidarr 音乐",
+      "Lidarr Music"
+    ],
+    "required": false
+  },
+  {
+    "key": "sabnzbd",
+    "title": "SABnzbd",
+    "aliases": [
+      "SABnzbd 下载",
+      "SABnzbd Plus"
+    ],
+    "required": false
+  },
+  {
+    "key": "jackett",
+    "title": "Jackett",
+    "aliases": [
+      "Jackett 索引器",
+      "Jackett Indexers"
+    ],
+    "required": false
+  },
+  {
+    "key": "music-assistant",
+    "title": "Music Assistant",
+    "aliases": [
+      "Music Assistant Server",
+      "Music Assistant 音乐助手"
+    ],
+    "required": false
+  },
+  {
+    "key": "homebridge",
+    "title": "Homebridge",
+    "aliases": [
+      "Homebridge UI",
+      "Homebridge Config UI X"
+    ],
+    "required": false
+  },
+  {
+    "key": "zigbee2mqtt",
+    "title": "Zigbee2MQTT",
+    "aliases": [
+      "Zigbee2MQTT 网关",
+      "Zigbee2MQTT 前端"
+    ],
+    "required": false
+  },
+  {
+    "key": "esphome",
+    "title": "ESPHome",
+    "aliases": [
+      "ESPHome Dashboard",
+      "ESPHome Device Builder"
+    ],
+    "required": false
+  },
+  {
+    "key": "prometheus",
+    "title": "Prometheus",
+    "aliases": [
+      "Prometheus 监控",
+      "Prometheus Server"
+    ],
+    "required": false
+  },
+  {
+    "key": "ntfy",
+    "title": "ntfy",
+    "aliases": [
+      "ntfy.sh",
+      "ntfy 通知",
+      "ntfy 推送"
+    ],
+    "required": false
+  }
+]

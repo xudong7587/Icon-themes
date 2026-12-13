@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-material="clear" data-color="blue" data-corner="default">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>SunPanel 主题工作室</title>
+  <link rel="stylesheet" href="/appearance/appearance.css">
+  <link rel="stylesheet" href="/board.css"><link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/market.css">
+  <link rel="stylesheet" href="/match.css">
+</head>
+<body class="studio">
+<header class="mast">
+  <div class="frame mast-inner">
+    <div class="wordmark"><svg class="emblem" viewBox="0 0 48 48" aria-hidden="true">
+    <defs><linearGradient id="brandGradient" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="var(--brand-light)"/><stop offset=".7" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--brand-deep)"/></linearGradient></defs>
+    <rect width="48" height="48" rx="15" fill="url(#brandGradient)"/><path d="m9 18 15 8 15-8v8l-15 8-15-8z" fill="#fff" opacity=".65"/><path d="m9 26 15 8 15-8v5l-15 8-15-8z" fill="#fff" opacity=".36"/><path d="m8 17 16-9 16 9-16 9z" fill="white"/>
+  </svg><strong>SunPanel 主题工作室</strong></div>
+    <nav class="primary-nav" aria-label="主菜单">
+      <button type="button" id="gallery" ><svg class="glyph" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span>我的主题</span></button>
+      <button type="button" id="marketPage"><svg class="glyph" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12v9h16v-9M4 3h16l2 6a3.33 3.33 0 0 1-6.66 0 3.34 3.34 0 0 1-6.68 0A3.33 3.33 0 0 1 2 9zM9 21v-6h6v6"/></svg><span>主题市场</span></button>
+      <button type="button" id="generatePage" ><svg class="glyph" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20l1-4L17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1zM14 6l4 4M6 3v6M3 6h6m9 9v6m-3-3h6"/></svg><span>图标生成</span></button>
+      <button type="button" id="preferences" aria-label="系统设置" title="系统设置"><svg class="glyph" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 5H6m4 0h11.5m-19 7H14m4 0h3.5m-19 7H7m4 0h10.5"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="19" r="2"/></svg><span>系统设置</span></button>
+    </nav>
+    <div class="utilities">
+      <button type="button" id="tutorial" title="生成教程" aria-label="生成教程"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1 1-2 1.5-2 3m0 3h.01"/></svg></button>
+      <div id="appearance"></div>
+    </div>
+  </div>
+</header>
+<main class="frame sunny-main">
+  <header class="section-head">
+    <div class="page-title"><h1 id="heading">我的主题</h1><p id="count" class="muted"></p>
+      <button type="button" class="btn primary" id="createIcons"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>生成图标</button>
+      <svg class="studio-art" viewBox="0 0 510 200" aria-hidden="true">
+        <defs>
+          <linearGradient id="ice" x2=".25" y2="1"><stop stop-color="#a0f7ff"/><stop offset=".44" stop-color="#5dbeff"/><stop offset="1" stop-color="#5362f1"/></linearGradient>
+          <linearGradient id="rose" x2=".2" y2="1"><stop stop-color="#ffe396"/><stop offset=".43" stop-color="#ff977f"/><stop offset="1" stop-color="#fc508a"/></linearGradient>
+          <linearGradient id="lilac" x2=".28" y2="1"><stop stop-color="#dfc3ff"/><stop offset=".46" stop-color="#aa84ff"/><stop offset="1" stop-color="#7140ed"/></linearGradient>
+          <linearGradient id="facet" x2=".5" y2=".9"><stop stop-color="#ffffff" stop-opacity=".75"/><stop offset=".6" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".4"/></linearGradient>
+          <linearGradient id="pearl" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e9e6ff"/></linearGradient>
+          <linearGradient id="orbit" x2="1" y2=".3"><stop stop-color="#fff" stop-opacity=".1"/><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient>
+          <g id="tile">
+            <rect x="-50" y="-50" width="100" height="100" rx="28" fill="url(#facet)" stroke="#fff" stroke-opacity=".55" stroke-width="1.4"/>
+            <path d="M-48 8C-14 9 14-3 44-36Q36-49 19-49H-22Q-49-48-48-23Z" fill="url(#facet)" opacity=".6"/>
+          </g>
+          <path id="sparkle" d="M0-14C1-4 4-1 14 0 4 1 1 4 0 14-1 4-4 1-14 0-4-1-1-4 0-14Z"/>
+          <filter id="tileShade" x="-60%" y="-60%" width="240%" height="260%">
+            <feDropShadow dx="1" dy="13" stdDeviation="9" flood-color="#322696" flood-opacity=".22"/>
+          </filter>
+          <filter id="emboss" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#3e338a" flood-opacity=".32"/>
+          </filter>
+        </defs>
+        <g stroke="url(#orbit)" fill="none">
+          <ellipse cx="255" cy="106" rx="258" ry="76" transform="rotate(-13 255 106)"/>
+          <ellipse cx="255" cy="106" rx="308" ry="106" transform="rotate(-13 255 106)"/>
+        </g>
+        <g transform="translate(138 107) rotate(-18) skewY(4) scale(.93)" filter="url(#tileShade)">
+          <rect x="-54" y="-44" width="100" height="100" rx="28" fill="#5364d8"/>
+          <rect x="-51" y="-48" width="100" height="100" rx="28" fill="url(#ice)"/><use href="#tile"/>
+          <g fill="url(#pearl)" filter="url(#emboss)">
+            <path d="M-33 8C-33 0-27-7-20-8Q-14-29 6-24 20-21 22-6C43-1 38 22 19 22H-18Q-33 22-33 8"/>
+          </g>
+        </g>
+        <g transform="translate(380 103) rotate(19) skewY(-4) scale(.88)" filter="url(#tileShade)">
+          <rect x="-47" y="-44" width="100" height="100" rx="28" fill="#d94b84"/>
+          <rect x="-49" y="-48" width="100" height="100" rx="28" fill="url(#rose)"/><use href="#tile"/>
+          <path d="M-13-29Q-20-32-20-23V23Q-20 32-13 29L28 5Q33 0 28-5Z" fill="url(#pearl)" filter="url(#emboss)"/>
+        </g>
+        <g transform="translate(257 92) rotate(-5) scale(1.32)" filter="url(#tileShade)">
+          <rect x="-52" y="-45" width="100" height="100" rx="28" fill="#6040d8"/>
+          <rect x="-51" y="-48" width="100" height="100" rx="28" fill="url(#lilac)"/><use href="#tile"/>
+          <g fill="url(#pearl)" filter="url(#emboss)">
+            <use href="#sparkle" transform="translate(-5 3) scale(2.1)"/><use href="#sparkle" transform="translate(20 -20) scale(.84)"/>
+            <use href="#sparkle" transform="translate(22 21) scale(.56)"/>
+          </g>
+        </g>
+        <use href="#sparkle" x="59" y="56" fill="#fff"/><use href="#sparkle" x="452" y="67" fill="#fff"/>
+        <circle cx="64" cy="139" r="6" fill="url(#lilac)"/><circle cx="437" cy="169" r="5" fill="url(#ice)"/>
+        <circle cx="341" cy="31" r="4" fill="url(#rose)"/><circle cx="168" cy="30" r="3" fill="#fff"/>
+      </svg>
+    </div>
+    <div class="view-tools">
+        <div id="targets" class="switcher" role="group" aria-label="目标平台">
+          <button type="button" id="targetSun" ><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.6 1.6m12.8 12.8L20 20M4 20l1.6-1.6M18.4 5.6 20 4M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0"/></svg>SunPanel 图标</button>
+          <button type="button" id="targetNas" ><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v7H4zM4 14h16v6H4zm3-6.5h1M7 17h1"/></svg>绿联图标</button>
+        </div>
+        <div id="generationModes" class="switcher" role="group" aria-label="生成方式" hidden>
+          <button type="button" id="wholeMode">生成整套主题</button>
+          <button type="button" id="matchMode">匹配新图标</button>
+        </div>
+        <label class="search-field" id="themeLookup">
+          <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5"/></svg>
+          <input type="search" placeholder="搜索主题或图标" aria-label="搜索主题或图标" id="themeSearch">
+        </label>
+        <div class="view-modes" hidden></div><button id="refresh" hidden>刷新</button>
+    </div>
+  </header>
+  <p role="status" id="notice"></p>
+  <section id="grid" aria-labelledby="heading"></section>
+</main>
+<template id="editMark"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5H5q-2 0-2 2v12q0 2 2 2h12q2 0 2-2v-7M9 15l1-4 9-9 3 3-9 9zM17 4l3 3"/></svg></template>
+<template id="trashMark"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7"/></svg></template>
+<dialog class="detail" id="sheet" aria-labelledby="sheetTitle">
+  <div class="sheet-head"><h2 id="sheetTitle"></h2><button type="button" id="closeSheet" aria-label="关闭"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="content" class="sunny-scroll-area"></div>
+</dialog>
+
+<script defer src="/appearance-ui.js"></script>
+<script defer src="/helpers.js"></script>
+<script defer src="/icon-canvas.js"></script>
+<script defer src="/sunpanel.js"></script>
+<script defer src="/market.js"></script>
+<script defer src="/match.js"></script>
+<script defer src="/studio.js"></script>
+</body>
+</html>

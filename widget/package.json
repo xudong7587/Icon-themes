@@ -1,0 +1,24 @@
+{
+  "name": "sunny-icon-themes",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "version": "1.3.0",
+  "scripts": {
+    "pack": "node build.mjs",
+    "test": "npm run pack && node --test test/*.test.mjs",
+    "test:ui": "node test/browser.mjs",
+    "test:standalone": "node test/standalone.mjs",
+    "test:market": "node test/market.mjs"
+  },
+  "dependencies": {
+    "@sun-panel/micro-app": "1.0.19",
+    "lit": "3.3.2"
+  },
+  "devDependencies": {
+    "adm-zip": "0.5.16",
+    "playwright": "1.58.0",
+    "sharp": "0.34.5",
+    "vite": "5.4.21"
+  }
+}
