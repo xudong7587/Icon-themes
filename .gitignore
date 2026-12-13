@@ -1,0 +1,10 @@
+node_modules/
+.local/
+.env
+data/
+.DS_Store
+*.db*
+# Local full-resolution drawings and legacy paired copies are never submitted.
+/catalog/assets/
+# Local brand assets, reconstructed from the source index.
+/catalog/logos/*.png
