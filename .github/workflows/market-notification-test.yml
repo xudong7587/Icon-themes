@@ -1,0 +1,17 @@
+name: Verify a contributor notification
+on: workflow_dispatch
+permissions:
+  issues: write
+jobs:
+  submit:
+    if: github.repository == 'xudong7587/Icon-themes' && github.actor == 'xudong7587' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Send the single Studio fixture to this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/xudong7587/Icon-themes/issues --method POST --jq .html_url --input - <<'PAYLOAD'
+          {"title": "[主题投稿] xudong7587/Icon-themes · 联调测试", "body": "@xudong7587 请审核这份 SunPanel 主题清单。\n\nhttps://github.com/xudong7587/Icon-themes/blob/0670709b8dc7a8f6fb0ee2592d4243d671fc1141/theme.json\n\n仅供维护者验证投稿通知与独立下载。样本是项目生成的 48 枚 QA 字母图标，未使用品牌原图。测试后关闭此 Issue 并从目录移除样本。"}
+          PAYLOAD
