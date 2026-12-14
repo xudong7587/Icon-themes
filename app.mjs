@@ -78,6 +78,8 @@ const ug=sunPanel(dir,generate,nas,null,null,candidateSheets(dir+'/images/nas-ic
 const picker=createPicker(sun,sessionDb,()=>config.ADMIN_SALT,lifetime);
 const stores={sun,nas:ug};
 const mime={'.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.html':'text/html; charset=utf-8','.webp':'image/webp'};
+// The browser fetches these even before sign-in, sometimes without cookies.
+const studioIcons=new Set(['/favicon.ico','/studio-icon.svg','/apple-touch-icon.png','/studio-icon-192.png','/studio-icon-512.png']);
 async function payload(req){
  let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>12000000)throw Error('请求过大');chunks.push(chunk)}return JSON.parse(Buffer.concat(chunks).toString()||'{}');
 }
@@ -88,9 +90,13 @@ const frameOrigins=[process.env.SUNPANEL_WIDGET_ORIGIN,process.env.SUNPANEL_WIDG
 http.createServer(async(req,res)=>{
  let route;try{route=new URL(req.url,'http://localhost').pathname}catch{res.writeHead(400);return res.end()}
  const widgetPage=route==='/widget';
- const send=(status,data,type='application/json')=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(widgetPage?{}:{'X-Frame-Options':'DENY'}),'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors "+(widgetPage?frameOrigins:"'none'")});res.end(type==='application/json'?JSON.stringify(data):data)};
+ const send=(status,data,type='application/json',cache='no-store')=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':cache,'X-Content-Type-Options':'nosniff',...(widgetPage?{}:{'X-Frame-Options':'DENY'}),'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors "+(widgetPage?frameOrigins:"'none'")});res.end(type==='application/json'?JSON.stringify(data):data)};
  const token=req.headers.cookie?.match(/(?:^|; )studio=([a-f0-9]{64})(?:;|$)/)?.[1],auth=token&&sessionDb.prepare('SELECT 1 FROM sessions WHERE id=? AND expires>? AND revision=?').get(digest(token),Date.now(),config.ADMIN_SALT);
  try{
+  if(req.method==='GET'||req.method==='HEAD'){
+   if(route==='/manifest.webmanifest')return send(200,fs.readFileSync('public'+route),'application/manifest+json','no-cache');
+   if(studioIcons.has(route))return send(200,fs.readFileSync('public'+route),route==='/favicon.ico'?'image/x-icon':mime[path.extname(route)],'public, max-age=86400');
+  }
   if(req.method==='GET'){
    if(route==='/health')return send(200,{ok:true});
    if(widgetPage)return send(200,fs.readFileSync('public/widget.html'),mime['.html']);

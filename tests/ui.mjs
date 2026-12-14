@@ -55,10 +55,40 @@ try{
   page.on('request',r=>{if(r.url().startsWith('http')&&new URL(r.url()).origin!==origin)errors.push('Unexpected outbound request')});
   assert.equal((await post('/sun/market')).status(),401);
   assert.equal((await post('/login',{},'https://example.com')).status(),403);
-  await page.goto(origin);
+  // A new browser profile must be able to install the app before login.
+  const brandLinks=()=>by('link[rel~="icon"],link[rel="apple-touch-icon"],link[rel="manifest"]').evaluateAll(
+    links=>links.map(el=>[el.rel,el.getAttribute('href')]));
+  const guest=await page.goto(origin);
+  assert.equal(guest.headers()['cache-control'],'no-store');
+  const links=await brandLinks();
+  assert.deepEqual(links,[['icon','/favicon.ico'],['icon','/studio-icon.svg'],
+    ['apple-touch-icon','/apple-touch-icon.png'],['manifest','/manifest.webmanifest']]);
+  const manifestResponse=await page.request.get(origin+'/manifest.webmanifest');
+  assert.equal(manifestResponse.headers()['content-type'],'application/manifest+json');
+  const webApp=await manifestResponse.json();
+  assert.equal(webApp.name,await page.title());
+  assert.equal(webApp.start_url,'/');
+  assert.equal(webApp.display,'standalone');
+  assert.deepEqual(webApp.icons.map(icon=>icon.sizes),['192x192','512x512']);
+  for(const [url,size] of [['/apple-touch-icon.png',180],['/favicon.ico'],['/studio-icon.svg'],
+    ...webApp.icons.map(icon=>[icon.src,parseInt(icon.sizes,10)])]){
+    assert.equal(new URL(url,origin).origin,origin);
+    const response=await page.request.get(origin+url);
+    assert.equal(response.status(),200);
+    assert.match(response.headers()['cache-control'],/max-age=[1-9]/);
+    assert.match(response.headers()['content-type'],/^image\//);
+    const dimensions=await page.evaluate(async src=>{
+      const image=new Image();image.src=src;await image.decode();
+      return [image.naturalWidth,image.naturalHeight];
+    },url);
+    if(size)assert.deepEqual(dimensions,[size,size]);
+  }
+  assert.equal((await page.request.get(origin+'/studio-icon-private.png')).status(),401);
+  assert.equal((await page.request.get(origin+'/studio.js')).status(),401);
   await by('#password').fill(readFileSync(join(dir,'admin-password'),'utf8').trim());
   await button('登录工作室').click();
   await by('.tutorial-steps').waitFor();
+  assert.deepEqual(await brandLinks(),links);
   await by('.theme-card').first().waitFor();
   await capture('guide');
   await page.keyboard.press('Escape');

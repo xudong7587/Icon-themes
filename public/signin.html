@@ -4,12 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>SunPanel 主题工作室</title>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/studio-icon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/appearance/appearance.css">
   <style>
-    :root{--brand-light:#79caff;--brand-deep:#4445d9}
     body{height:auto;min-height:100svh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 75% 18%,#dfe4ff,transparent 55%),radial-gradient(ellipse at 22% 80%,#d6ebff,transparent 55%),#f6f8fc}
     body .panel{width:min(100%,398px);padding:38px 32px;background:#ffffffed;border:1px solid #fff;box-shadow:0 20px 52px #26397316,0 3px 10px #2639730c}
-    .emblem{width:50px;display:block;filter:drop-shadow(0 5px 12px #4652bb28)}
+    .emblem{width:50px;height:50px;display:block;filter:drop-shadow(0 5px 12px #4652bb28)}
     h1{font-size:24px;letter-spacing:-.02em;margin:22px 0 10px}
     label,p,output{display:block;font-size:14px;color:var(--text-2);margin:16px 0 0}
     input,.btn.primary{width:100%;font:inherit;height:46px;border-radius:12px}
@@ -20,10 +23,7 @@
 </head>
 <body>
 <form class="panel">
-  <svg class="emblem" viewBox="0 0 48 48" aria-hidden="true">
-    <defs><linearGradient id="brandGradient" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="var(--brand-light)"/><stop offset=".7" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--brand-deep)"/></linearGradient></defs>
-    <rect width="48" height="48" rx="15" fill="url(#brandGradient)"/><path d="m9 18 15 8 15-8v8l-15 8-15-8z" fill="#fff" opacity=".65"/><path d="m9 26 15 8 15-8v5l-15 8-15-8z" fill="#fff" opacity=".36"/><path d="m8 17 16-9 16 9-16 9z" fill="white"/>
-  </svg>
+  <img class="emblem" src="/studio-icon.svg" alt="">
   <h1>SunPanel 主题工作室</h1>
 
   <label>管理密码<input id="password" type="password" required placeholder="输入管理密码" autocomplete="current-password"></label><button class="btn primary">登录工作室</button><output role="status"></output>

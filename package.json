@@ -1,12 +1,13 @@
 {
   "name": "sunny-icon-studio",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "license": "GPL-3.0-only",
   "engines": { "node": ">=22.16" },
   "scripts": {
     "logos": "node scripts/fetch-logos.mjs",
     "start": "node app.mjs",
+    "build:icons": "node scripts/studio-icons.mjs",
     "build:ui": "esbuild appearance-ui.tsx --bundle --minify --jsx=automatic --outfile=public/appearance-ui.js",
     "test": "node --test tests/*.test.mjs",
     "check": "node scripts/check.mjs",
