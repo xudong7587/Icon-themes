@@ -9,7 +9,7 @@ import {checkLogos} from './catalog-logos.mjs';
 
 const root = fileURLToPath(new URL('../catalog/', import.meta.url));
 const builtins = new Set([
-  'sun-skeuomorphic', 'sun-macos', 'sun-ios4', 'sun-neumorphic', 'sun-frosted', 'sun-luminous',
+  'sun-skeuomorphic', 'sun-macos', 'sun-ios4', 'sun-neumorphic', 'sun-frosted', 'sun-luminous', 'sun-original',
   'nas-macos', 'nas-skeuomorphic', 'nas-liquid-rich', 'nas-liquid-fresh', 'nas-luminous'
 ]);
 // Keep legacy imports compatible while the bundled packs cover the full
@@ -230,7 +230,10 @@ function inspectTheme(theme, registry) {
     seen.add(key);
     checkHash(master);
     checkHash(small);
-    check(master !== small, id + ' 大图和小图相同 ' + key);
+    // Original marks are distributed as single 256px assets. Other designs
+    // retain the separate source and thumbnail identifiers for private edits.
+    if(id==='sun-original')check(master===small,'项目原标只接受 256 像素图标 '+key);
+    else check(master !== small, id + ' 大图和小图相同 ' + key);
     if (platform === 'nas') {
       check(/^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9_-]+)*$/.test(key), '绿联文件标识不合法 ' + key);
       return {...icon, title: key, aliases: [], tags: nasTags(key, registry)};
@@ -258,7 +261,7 @@ export function validateTheme(theme, registry = keywords()) {
   const resolved = inspectTheme(theme, registry);
   if (resolved.platform === 'sun') {
     const {missing} = requiredCoverage(resolved.icons, registry);
-    const needed = resolved.builtin ? missing.filter(key => originalRequired.has(key)) : missing;
+    const needed = resolved.builtin && resolved.id!=='sun-original' ? missing.filter(key => originalRequired.has(key)) : missing;
     check(!needed.length, resolved.id + ' 缺少必备图标 ' + needed.join(', '));
   }
   return resolved;
@@ -357,7 +360,7 @@ export function checkCatalog({sync = false, publicOnly = false} = {}) {
     for (const {master, small} of theme.icons) {
       check(!pairs.has(master) || pairs.get(master) === small, '同一原图对应多张小图 ' + master);
       pairs.set(master, small);
-      for (const [hash, edge] of [[master, 640], [small, 256]]) {
+      for (const [hash, edge] of master===small ? [[small,256]] : [[master, 640], [small, 256]]) {
         check(!assets.has(hash) || assets.get(hash) === edge, '同一文件不能兼用两种尺寸 ' + hash);
         assets.set(hash, edge);
       }

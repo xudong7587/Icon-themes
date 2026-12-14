@@ -20,6 +20,8 @@ body:has(.overview[open]) #picker{visibility:hidden}
 #themes header,.overview header,#marketWindow>header{display:flex;align-items:center;gap:4px;margin-bottom:8px}
 #themes h2,.overview h2,#marketWindow>header h2{flex:1;min-width:0;overflow-wrap:anywhere;font:600 15px system-ui;margin:0}
 #themes article{container-type:inline-size;backdrop-filter:none;-webkit-backdrop-filter:none}
+#themes article:not(.empty){cursor:pointer}
+#themes output{cursor:default}
 #themes .theme-label{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
 #themes header h2{flex:0 1 auto;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #themes small{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;

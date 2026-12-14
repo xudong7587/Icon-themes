@@ -31,6 +31,7 @@ try {
     const base='/'+(dock?'dock':'standard');
     const context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});
     const errors=[], assets=new Set();
+    let assetRequests=0;
     context.on('weberror',event=>errors.push(event.error().message));
     await context.routeWebSocket('**/*',socket=>{
       errors.push(socket.url());
@@ -44,6 +45,7 @@ try {
         if ([base,base+'.js',base+'/icon.png'].includes(path)) return route.continue();
         const file=path.slice(base.length+1);
         if (path.startsWith(base+'/icons/') && zip.getEntry(file)) {
+          assetRequests++;
           assets.add(file);
           return route.continue();
         }
@@ -81,6 +83,14 @@ try {
       }
     };
     await page.goto(origin+base);
+    // Loading the widget warms only bundled previews. Browser caching is
+    // disabled by the request interceptor, so duplicate GETs are visible.
+    const previewFiles=new Set(expected.flatMap(t=>t.icons.slice(0,24).map(fileFor)));
+    await page.waitForFunction(({base,total})=>new Set(performance.getEntriesByType('resource')
+      .filter(e=>e.name.includes(base+'/icons/')).map(e=>e.name)).size>=total,
+      {base,total:previewFiles.size});
+    assert.deepEqual(assets,previewFiles);
+    const previewRequests=assetRequests;
     await button('选择图标主题').click();
     await cards.first().waitFor();
     assert.equal(await library.locator('h2').innerText(),'内置主题');
@@ -90,6 +100,38 @@ try {
       const r=el.getBoundingClientRect(), name=el.previousElementSibling.getBoundingClientRect();
       return r.x-name.right<=8 && r.x>=name.right && parseFloat(getComputedStyle(el).borderRadius)>=r.height/2;
     })));
+    const panel=page.locator('section[aria-label="图标主题"]');
+    const initial=await panel.boundingBox();
+    assert.equal(assetRequests,previewRequests);
+    const launchPreview=async()=>{
+      await cards.first().locator('.sample img').first().click();
+      await page.locator('dialog.viewport:modal').waitFor();
+      const size=page.viewportSize();
+      assert.deepEqual(await panel.boundingBox(),{x:8,y:8,width:size.width-16,height:size.height-16});
+      const items=library.locator('a[download] img');
+      assert.equal(await items.count(),expected[0].icons.length);
+      await items.evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode())));
+      assert.ok(await library.locator('.books').evaluate(e=>e.scrollHeight<=e.clientHeight+1));
+      return items.first();
+    };
+    const first=await (await launchPreview()).elementHandle();
+    const requests=assetRequests;
+    await library.locator('.back').click();
+    assert.deepEqual(await panel.boundingBox(),initial);
+    assert.ok(await (await launchPreview()).evaluate((node,prior)=>node===prior,first));
+    assert.equal(assetRequests,requests);
+    await page.keyboard.press('Escape');
+    await cards.first().waitFor();
+    assert.deepEqual(await panel.boundingBox(),initial);
+    if(dock){
+      await page.mouse.click(20,360);
+      await panel.waitFor({state:'detached'});
+      await button('选择图标主题').click();
+      await launchPreview();
+      assert.equal(assetRequests,requests);
+      await button('关闭主题面板').click();
+      await cards.first().waitFor();
+    }
     await button('主题市场').click();
     assert.equal(await library.locator('h2').innerText(),'主题市场');
     assert.deepEqual((await cards.locator('.title').allTextContents()).map(s=>s.trim()),expected.map(t=>t.name));
@@ -136,9 +178,9 @@ try {
 
     // A guess must stay a suggestion until explicitly chosen.
     const theme=expected.find(t=>t.id==='sun-ios4');
-    const pick=theme.icons.find(item=>item.key==='navidrome');
     const replacement=page.locator('#unmatched .item-icon['+marker+'="navidrome"]');
-    const chosen=async()=>{
+    const chosen=async(active=theme)=>{
+      const pick=active.icons.find(item=>item.key==='navidrome');
       await replacement.waitFor({state:'attached'});
       await skin.nth(2).waitFor({state:'attached'});
       assert.equal(await skin.count(),3);
@@ -175,6 +217,11 @@ try {
     await button('选用 Navidrome').click();
     await assist.waitFor({state:'detached'});
     await chosen();
+    for (const target of [expected.find(t=>t.id==='sun-macos'),expected.find(t=>t.id==='sun-original'),theme]){
+      await button('应用 '+target.name).click();
+      await chosen(target);
+      assert.equal(await assist.count(),0);
+    }
     await page.reload();
     await chosen();
     await button('选择图标主题').click();

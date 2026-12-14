@@ -1,4 +1,4 @@
-import {gallery} from './gallery.js';
+import {gallery,releaseIcons} from './gallery.js';
 import {subscribe,changeTheme,selectedTheme,themes,appliedTheme,offerMatches} from './local-theme.js';
 import {enabled,catalog,observePreviews,registry} from './community.js';
 import {privateTheme} from './private-theme.js';
@@ -53,10 +53,18 @@ export class StudioPanel {
     this.settings = true;
     this.observer = new ResizeObserver(() => this.position());
     this.observer.observe(anchor || host.parentElement);
+    this.gridObserver=new ResizeObserver(()=>this.fitIcons());
     this.layer = !anchor && pickerWindow(host, context);
     if (this.layer) {
       this.windowObserver = new MutationObserver(this.position);
       this.windowObserver.observe(this.layer, {attributes:true,attributeFilter:['class','style']});
+      // Sun-Panel 2.0.2 renders the mask but ignores closeOnMask. Only use
+      // this picker's own mask and its explicitly identified close control.
+      const mask=this.layer.previousElementSibling;
+      if(mask?.matches('.free-layer-mask')){
+        this.mask=mask;
+        mask.addEventListener('click',this.onMask);
+      }
     }
     window.addEventListener('message', this.onMessage);
     window.addEventListener('resize', this.position);
@@ -84,15 +92,24 @@ export class StudioPanel {
     this.destroyed = true;
     this.finishDrag();
     this.windowObserver?.disconnect();
+    this.mask?.removeEventListener('click',this.onMask);
     this.sizeWindow();
     clearTimeout(this.connectionTimer);
     this.unsubscribe();
     this.observer.disconnect();
+    this.gridObserver.disconnect();
     this.observerCards?.disconnect();
     window.removeEventListener('message', this.onMessage);
     window.removeEventListener('resize', this.position);
+    this.viewport?.close();
     render(nothing, this.root);
+    releaseIcons(this);
   }
+  onMask = event => {
+    if(event.target!==this.mask || this.mask.nextElementSibling!==this.layer ||
+       this.expanded || this.hostFullscreen || this.drag)return;
+    this.layer.querySelector(':scope > [id^="free-layer-move-"] .cursor-pointer:has(svg use[href="#mingcute--close-line"])')?.click();
+  };
   persist() {
     this.cache?.set('panel-v2', {studio:this.studio, width:this.width, names:!!this.names, mode:this.preferLocal?'local':'studio', profile:this.profile}).catch(() => {});
   }
@@ -111,6 +128,62 @@ export class StudioPanel {
     this.query=this.localError=this.matchNotice='';
     this.draw();
   };
+  inspect(theme) {
+    if (this.review) return this.closeReview();
+    const previous=this.detail;
+    if (theme) this.listOffset=this.root.querySelector('.books')?.scrollTop || 0;
+    this.detail=theme;
+    this.draw();
+    const books=this.root.querySelector('.books');
+    if (!books) return;
+    books.scrollTop=theme?0:this.listOffset||0;
+    const focus=theme?this.root.querySelector('.back'):
+      [...books.querySelectorAll('.sample')].find(button=>button.dataset.theme===previous?.id);
+    focus?.focus({preventScroll:true});
+  }
+  get expanded() {return !!(this.full || this.overview || this.detail || this.review)}
+  dismiss = () => {
+    if (this.settings) return this.toggleSettings();
+    if (this.overview) return this.send('picker-overview',{open:false});
+    if (this.detail || this.review) return this.inspect();
+    if (this.market) return this.toggleMarket();
+    if (this.full) return this.toggleFull();
+    this.close?.();
+  };
+  toggleFull = () => {
+    this.full=!this.full;
+    this.draw();
+    this.sendMode();
+  };
+  // A modal in the browser top layer can span the viewport even inside a
+  // clipped Sun-Panel window. Keep the iframe mounted so pairing, scroll and
+  // decoded icons survive the transition in both directions.
+  syncViewport() {
+    const modal=this.viewport;
+    if (this.expanded===modal.matches(':modal')) return;
+    modal.close();
+    // Flush the closed state before moving between container-query layouts.
+    // Chromium otherwise keeps zero-sized headers in the new top layer.
+    void modal.offsetWidth;
+    if (this.expanded) modal.showModal();
+    else modal.open=true;
+  }
+  fitIcons() {
+    const grid=this.grid;
+    if (!grid || this.match || !grid.childElementCount) return;
+    const books=grid.parentElement;
+    const style=getComputedStyle(books);
+    const width=books.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+    const height=books.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+    const gap=6,caption=this.names?20:0;
+    // Fit all icons where practical. Keep a touch-sized target on phones.
+    let side=44;
+    for(let cols=1;cols<=Math.min(grid.childElementCount,Math.floor((width+gap)/(side+gap)));cols++){
+      const rows=Math.ceil(grid.childElementCount/cols);
+      side=Math.max(side, Math.floor(Math.min((width+gap)/cols-gap,(height+gap)/rows-gap-caption)));
+    }
+    grid.style.setProperty('--tile',Math.min(side,112)+'px');
+  }
   async receiveTheme(raw) {
     if(!this.ready || this.checking || this.settings || this.market)return;
     const frame=this.frame, origin=this.studio;
@@ -176,9 +249,14 @@ export class StudioPanel {
       this.hostFullscreen=fullscreen;
       if (this.responded) this.send('picker-full',{full:!!(this.full || fullscreen)});
     }
+    const rail = this.root.querySelector('.rail');
+    if(this.expanded){
+      rail.hidden=true;
+      return;
+    }
     // The overview borrows the available space without changing the user's
     // saved width, fullscreen preference or the launcher position.
-    const wide = this.full || this.market || this.overview || (this.local && this.detail) || fullscreen;
+    const wide = this.market || fullscreen;
     let limit = bar ? innerWidth - 8 - (wide ? 8 : edge) : this.host.parentElement.clientWidth;
     let natural, border;
     if (this.layer) {
@@ -202,7 +280,6 @@ export class StudioPanel {
       top: bar ? '8px' : '',
       bottom: above ? Math.ceil(innerHeight - bar.top + 8) + 'px' : ''
     });
-    const rail = this.root.querySelector('.rail');
     rail.hidden = !!wide || this.min === this.max;
     rail.setAttribute('aria-valuemin', this.min);
     rail.setAttribute('aria-valuemax', this.max);
@@ -340,6 +417,7 @@ export class StudioPanel {
     const fullLabel = this.full ? '还原' : (this.anchor ? '全屏' : '铺满窗口');
     render(html`
       <style>${style}${chooserStyle}</style>
+      <dialog class="viewport" open aria-label="图标主题" @cancel=${event=>{event.preventDefault();this.dismiss()}}>
       <section class=${this.anchor ? 'dock' : 'page'} aria-label="图标主题">
         <div class="rail" role="separator" aria-orientation="vertical" aria-label="调整主题面板宽度" tabindex="0"
           title="拖动或使用左右方向键调整宽度" @pointerdown=${this.startDrag} @lostpointercapture=${this.finishDrag}
@@ -354,10 +432,10 @@ export class StudioPanel {
             @click=${this.toggleMarket}>${icons.market}</button>
           <a title=${this.local?'更多 · 打开 GitHub 仓库':'更多 · 打开主题工作室'} aria-label="更多"
             href=${this.local?'https://github.com/'+(__MARKET_REPO__||'xudong7587/Icon-themes'):this.studio} target="_blank" rel="noopener noreferrer">${icons.more}</a>
-          <button title=${fullLabel} aria-label=${fullLabel} ?disabled=${this.market || this.overview}
-            @click=${() => {this.full = !this.full; this.draw(); this.sendMode()}}>${this.full ? icons.restore : icons.full}</button>
-          ${this.close ? html`<button title="关闭主题面板" aria-label="关闭主题面板"
-            @click=${() => this.settings ? this.toggleSettings() : this.market ? this.toggleMarket() : this.overview ? this.send('picker-overview',{open:false}) : this.close()}>${icons.close}</button>` : nothing}
+          <button title=${fullLabel} aria-label=${fullLabel} ?disabled=${this.market || this.overview || this.detail || this.review}
+            @click=${this.toggleFull}>${this.full ? icons.restore : icons.full}</button>
+          ${this.close || this.expanded ? html`<button title="关闭主题面板" aria-label="关闭主题面板"
+            @click=${this.dismiss}>${icons.close}</button>` : nothing}
         </header>
         ${this.settings ? html`<form @submit=${this.save}>
           <h2>主题来源</h2>
@@ -370,7 +448,7 @@ export class StudioPanel {
             <p>只连接自己信任的服务。在工作室容器中允许当前 Sun-Panel 来源嵌入，再核对配对码。</p>
             <code>SUNPANEL_WIDGET_PUBLIC_ORIGIN=<wbr>${location.origin}</code>
           `:html`
-            <p>六套内置主题即装即用，无需部署 Docker。${enabled?'打开市场时从 GitHub 读取已审核的主题目录，无需登录。':'当前为离线包，使用 GitHub 市场请安装联网包。'}</p>
+            <p>内置主题即装即用，无需部署 Docker。${enabled?'打开市场时从 GitHub 读取已审核的主题目录，无需登录。':'当前为离线包，使用 GitHub 市场请安装联网包。'}</p>
             ${enabled?html`<a class="repo" href=${'https://github.com/'+__MARKET_REPO__} target="_blank" rel="noopener noreferrer">${__MARKET_REPO__} ↗</a>`:nothing}
             <p>切换来源会保留工作室的地址和配对。</p>
           `}
@@ -396,9 +474,18 @@ export class StudioPanel {
           <button @click=${this.useLocal}>${enabled?'使用 GitHub 主题库':'使用内置主题'}</button></aside>` : nothing}
         ${!this.local && this.studio ? html`<iframe title="选择图标主题" src=${this.studio + '/widget#' + this.profile}
           ?hidden=${this.settings || !this.responded || this.review} referrerpolicy="no-referrer" @load=${this.sendMode}></iframe>` : nothing}
-      </section>`, this.root);
+      </section></dialog>`, this.root);
     this.panel = this.root.querySelector('section');
+    this.viewport=this.root.querySelector('dialog.viewport');
     this.frame = this.root.querySelector('iframe');
+    this.syncViewport();
+    const grid=this.root.querySelector('.books>.pieces:not(.compact)');
+    if (grid!==this.grid){
+      this.gridObserver.disconnect();
+      this.grid=grid;
+      if(grid)this.gridObserver.observe(grid.parentElement);
+    }
+    this.fitIcons();
     observePreviews(this);
     this.position();
   }

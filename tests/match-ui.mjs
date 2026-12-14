@@ -117,7 +117,10 @@ async function test() {
     await post('/settings/api', {model:'gpt-image-test',keys:'local-fixture-only'});
     const {themes:fresh,suggestions} = await post('/sun/matchList'), total = fresh.length;
     assert.equal(suggestions.length,161);
-    assert.ok(fresh.every(t=>t.items.length===suggestions.length));
+    const original = fresh.find(t=>t.name==='项目原标');
+    assert.equal(original.coverageKeys.length,136);
+    assert.equal(original.items.length,136);
+    assert.ok(fresh.filter(t=>t!==original).every(t=>!t.coverageKeys && t.items.length===suggestions.length));
     assert.equal(suggestions[0].logo.sha256,immich.sha256);
     const asset = await page.request.get(origin+logoPath);
     assert.equal(asset.status(),200);
@@ -147,7 +150,9 @@ async function test() {
     await button('填入图标 主题工作室').click();
     assert.equal(await name.inputValue(),'主题工作室');
     assert.match(await description.inputValue(),/调色板/);
-    assert.equal(await by('.match-option input:disabled').count(),total);
+    // Personal tools are optional in 项目原标 and don't count as outstanding.
+    assert.equal(await by('.match-option input:disabled').count(),total-1);
+    assert.ok(await page.getByRole('checkbox',{name:'项目原标',exact:true}).isEnabled());
     assert.equal(requests.length,0);
 
     // Exercise gap filling against a deliberately incomplete copy in the
@@ -168,7 +173,8 @@ async function test() {
       }
     } finally {fixtureDb.close();}
     const {themes:before}=await post('/sun/matchList');
-    assert.ok(before.every(t=>t.items.length===suggestions.length-gaps.length));
+    for (const t of before) assert.equal(t.items.length,suggestions.filter(app=>app.batch===0 &&
+      (!t.coverageKeys || t.coverageKeys.includes(app.key))).length);
     await page.reload();
     await open();
     await button('填入 Immich').waitFor();

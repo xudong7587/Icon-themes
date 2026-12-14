@@ -334,7 +334,7 @@ function createMatchPage(scope) {
     suggestions = (catalog.suggestions || []).map(app => {
       const names = [app.title,app.key,...app.aliases].map(sameName);
       const item = catalog.items.find(i => [i.title,...(i.aliases || [])].some(s => names.includes(sameName(s))));
-      const missing = themes.filter(t => !t.items.includes(item?.id)).length;
+      const missing = themes.filter(t => (!t.coverageKeys || t.coverageKeys.includes(app.key)) && !t.items.includes(item?.id)).length;
       const row = {...app, missing, names};
       for (const name of names) byName.set(name,row);
       return row;

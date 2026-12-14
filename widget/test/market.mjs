@@ -19,6 +19,7 @@ let browser,server;
 try{
   const dir=join(tmp,'art');
   const registry=keywords(), catalog=loadCatalog();
+  const builtinCount=catalog.filter(t=>t.builtin&&t.platform==='sun').length;
   const source=catalog.find(t=>t.id==='sun-ios4');
   const images=[...new Set(source.icons.map(i=>i.small))];
   const icons=[...registry.values()].filter(i=>i.required).map(({key},i)=>({key,bytes:readFileSync(assetPath(images[i]))}));
@@ -99,7 +100,7 @@ try{
     const card=page.locator('article[data-preview="sun-demo"]');
     await card.scrollIntoViewIfNeeded();
     await card.locator('img').nth(3).waitFor();
-    assert.equal(await page.locator('.library article').count(),7);
+    assert.equal(await page.locator('.library article').count(),builtinCount+1);
     assert.deepEqual(await card.locator('img').evaluateAll(all=>Promise.all(all.map(async i=>{await i.decode();return i.naturalWidth;}))),[64,64,64,64]);
     assert.deepEqual(calls,[indexURL(repo),url]);
     if(process.env.WIDGET_ARTIFACTS)await page.locator('.library').screenshot({path:join(process.env.WIDGET_ARTIFACTS,mode+'-market-7.png')});
@@ -142,7 +143,7 @@ try{
     assert.equal(calls.length,0);
     await button('主题市场').click();
     await page.getByText(/社区目录暂不可用/).waitFor();
-    assert.equal(await page.locator('.library article').count(),6);
+    assert.equal(await page.locator('.library article').count(),builtinCount);
     await chosen();
     await button('恢复原图').click();await skin.first().waitFor({state:'detached'});
     // An iframe refused by frame-ancestors still fires a load event. It must
@@ -169,7 +170,7 @@ try{
     assert.ok(await page.locator('iframe').isHidden());
     await button('重试连接').waitFor();
     assert.equal(await page.locator('iframe').count(),0);
-    assert.equal(await page.locator('.library article').count(),6);
+    assert.equal(await page.locator('.library article').count(),builtinCount);
     assert.equal(attempts,1);
     await page.reload();await button('选择图标主题').click();
     await page.locator('iframe').waitFor({state:'attached'});

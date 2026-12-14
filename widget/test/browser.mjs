@@ -112,7 +112,7 @@ try {
     await button('主题市场').click();
     const query=local.getByRole('searchbox');
     await query.fill('emby server');
-    assert.equal(await local.locator('article').count(),6);
+    assert.equal(await local.locator('article').count(),initial.length);
     await button('玻璃').click();
     assert.equal(await local.locator('article').count(),2);
     await button('预览 磨砂玻璃').click();
@@ -218,7 +218,7 @@ try {
       await route.continue();
     });
     try {
-      await more.click();
+      await shown.first().locator('img').click();
       await overview.locator('figure').first().waitFor();
       await rail.waitFor({state:'hidden'});
       assert.ok(await width()>beforeFull.width);
@@ -230,8 +230,10 @@ try {
       await rail.waitFor();
       assert.deepEqual(await panel.boundingBox(),beforeFull);
     } finally {gate.resolve();}
-    await more.click();
+    await card.locator('.theme-label').click();
     await overview.locator('img').nth(total-1).waitFor({timeout:20000});
+    assert.ok(await overview.evaluate(el=>el.clientWidth>=innerWidth-4 && el.clientHeight>=innerHeight-4));
+    await overview.locator('img').first().evaluate(img=>{window.__firstPreview=img});
     assert.deepEqual(await summary(),collapsed);
     if (dock) await button('关闭主题面板').click();
     else await back.click();
@@ -243,13 +245,25 @@ try {
     const fullSummary=await summary();
     await more.click();
     await overview.locator('img').nth(total-1).waitFor();
+    assert.ok(await overview.locator('img').first().evaluate(img=>img===window.__firstPreview));
     assert.deepEqual(await summary(),fullSummary);
     assert.equal(requests.length,loaded);
     await back.click();
-    await page.unroute(routeURL);
     await button('还原').click();
     await rail.waitFor();
     assert.deepEqual(await panel.boundingBox(),beforeFull);
+    if(dock){
+      // Closing the dock destroys the Studio frame. Reopen it to check the
+      // persistent thumbnail cache independently of the in-memory grid.
+      await button('关闭主题面板').click();
+      await button('选择图标主题').click();
+      await shown.nth(11).waitFor();
+      await shown.first().locator('img').click();
+      await overview.locator('img').nth(total-1).waitFor();
+      await back.click();
+      assert.equal(requests.length,loaded);
+    }
+    await page.unroute(routeURL);
     await page.getByRole('switch').click();
     await card.locator('figcaption').first().waitFor();
     await button('主题市场').click();

@@ -69,12 +69,16 @@ test('补图顺序与已发布图稿分开，公共关键词、说明和别名�
 
 test('内置清单完整，绿联单独提供且保留真实文件标识', () => {
   const themes = loadCatalog();
-  assert.equal(themes.filter(t => t.platform === 'sun' && t.builtin).length, 6);
+  assert.equal(themes.filter(t => t.platform === 'sun' && t.builtin).length, 7);
   assert.equal(themes.filter(t => t.platform === 'nas' && t.builtin).length, 5);
   for (const app of baseline) assert.ok(registry.get(app)?.required, '缺少基线关键词 ' + app);
   for (const t of themes) {
     if (t.builtin && t.platform==='sun') {
-      assert.deepEqual(new Set(t.icons.map(i=>i.key)),new Set(registry.keys()),t.id);
+      if (t.id==='sun-original') {
+        assert.ok(t.icons.length>=120);
+        assert.ok(t.icons.every(i=>i.master===i.small));
+        assert.ok(!t.icons.some(i=>['sunnytv','icon-themes','mediaindex','ds-api','studio'].includes(i.key)));
+      } else assert.deepEqual(new Set(t.icons.map(i=>i.key)),new Set(registry.keys()),t.id);
       assert.deepEqual(requiredCoverage(t.icons),{total:48,covered:48,missing:[]});
     }
     assert.ok(t.icons.every(i=>i.tags.length),t.id);
@@ -179,7 +183,7 @@ test('真实清单首次导入、重启幂等性与市场升级后的本地修�
       assert.ok(initial > 0);
       const second = library(config);
       assert.equal(writes, initial);
-      assert.equal(db.prepare('SELECT count(*) AS n FROM themes').get().n, nas ? 5 : 6);
+      assert.equal(db.prepare('SELECT count(*) AS n FROM themes').get().n, nas ? 5 : 7);
       if (nas) {
         assert.throws(() => second.market('market'), /SunPanel/);
         continue;

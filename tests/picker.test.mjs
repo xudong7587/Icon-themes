@@ -159,6 +159,8 @@ test('161 枚图标用 7 页缩略图预览，复用缓存且不影响本机 256
   const {preview,reads}=await fixture(t,161);
   const query={revision:undefined,compact:true};
   assert.deepEqual(await preview(query,'denied'),{unauthorized:true});
+  await assert.rejects(preview({...query,ifRevision:'stale'}),/主题已更新/);
+  assert.equal(reads.length,0);
   let total=0;
   for(let offset=0;offset<161;offset+=24){
     const page=await preview({...query,offset});

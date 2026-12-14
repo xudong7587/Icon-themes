@@ -1,6 +1,6 @@
 # Icon-themes 社区市场 · 维护者指南
 
-工作室 1.1.9 与插件 1.4.0 支持同一份公开目录。Compose 默认配置和 [GitHub 发行包](https://github.com/xudong7587/Icon-themes/releases/latest) 均读取 [xudong7587/Icon-themes](https://github.com/xudong7587/Icon-themes) 的目录。独立插件不依赖工作室，浏览市场不需要 GitHub 登录或令牌。
+[工作室 1.2.0 和插件 1.5.0](https://github.com/xudong7587/Icon-themes/releases/tag/v1.2.0) 沿用已有的公开目录格式。Compose 默认配置和 GitHub 发行包均读取 [xudong7587/Icon-themes](https://github.com/xudong7587/Icon-themes) 的目录。独立插件不依赖工作室，浏览市场不需要 GitHub 登录或令牌。
 
 ## 分工
 
@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 主仓库维护者 | `market/index.json`，只含审核通过的名称、署名、分类、应用标识、版本、固定链接与 SHA-256 | 审核一套更新一条记录 |
 | 主题作者 | 自己公开仓库中的 `theme.json` 和 `part-*.json` | 每版使用独立提交并重新报审 |
-| 插件和工作室 | 随包内置六套 SunPanel 主题，工作室另有五套绿联主题 | 内置图稿随软件版本更新，绿联不进入社区市场 |
+| 插件和工作室 | 内置六套 SunPanel 风格主题和「项目原标」，工作室另有五套绿联主题 | 内置图稿随软件版本更新，绿联不进入社区市场 |
 
 作者可以新建公开作品仓库，或 fork 一份空白模板。无需复制整套工作室代码，也无需向主仓库提交图稿。用户可以删除或改名自己的仓库，这时新用户可能无法下载该版。已安装到工作室的副本、浏览器已成功缓存的当前主题以及所有内置主题可以继续使用。必要时从目录下架并请作者重新投稿。
 
@@ -51,9 +51,28 @@ node scripts/catalog-share.mjs --review 'https://github.com/OWNER/REPO/blob/COMM
 
 ## 防止高清原图进入公开包
 
-工作室发布用的小图在 `catalog/icons256/`。六套 SunPanel 主题各有 161 个条目，共 966 个，去重后为 955 张。另有 296 张绿联小图。`catalog/assets/` 是保留在本机的旧双尺寸图库，Git 和 Docker 构建均排除。旧版已生成的源码归档与镜像可能仍含高清图，应使用新目录重建。请勿直接压缩整个工作目录或强行加入忽略的文件。
+工作室发布用的小图在 `catalog/icons256/`。六套 SunPanel 风格主题各有 161 个条目，去重后为 955 张。另有 136 张[项目原标](originals.md)和 296 张绿联小图，共 1,387 张。项目原标仅有 256 × 256 版本，公开分发前需逐项确认图稿及商标授权。`catalog/assets/` 是保留在本机的旧双尺寸图库，Git 和 Docker 构建均排除。旧版已生成的源码归档与镜像可能仍含高清图，应使用新目录重建。请勿直接压缩整个工作目录或强行加入忽略的文件。
 
 维护者有新图时可运行 `node scripts/catalog-sync.mjs` 补齐登记过的 256 副本，再运行 `node scripts/catalog.mjs`。在准备公开的干净源码副本中运行 `node scripts/catalog.mjs --public`，检查缺图、大小、哈希和私有目录。详细投稿方法见仓库根目录的 `CONTRIBUTING.md`。
+
+## 项目原标的署名与来源
+
+[项目原标](originals.md)列出每枚图标的来源与使用提示。导出时按原比例缩放并留出透明边距，部分深色图案加了浅色衬底。Claude 和 Dify 的图标来自 [selfh.st icons](https://github.com/selfhst/icons/tree/797625b8ebb238ac5e3945835c53d22eca8205ed)，署名 selfh.st 及各项目贡献者，许可见 [CC BY 4.0](../catalog/logos/selfhst-icons.txt)。Dashboard Icons、1Panel 应用商店和 Lobe Icons 的署名与许可见[来源说明](logos.md#社区图标库)。
+
+下表链接到其他采用 MIT 许可的来源仓库，按对应提交记录版权声明。各项目的商标与图稿使用范围仍需单独核对。
+
+| 应用 | 仓库及许可原文 | 上游版权声明 |
+| --- | --- | --- |
+| 2048 | [gabrielecirulli/2048](https://github.com/gabrielecirulli/2048/blob/478b6ec346e3787f589e4af751378d06ded4cbbc/LICENSE.txt) | Copyright (c) 2014 Gabriele Cirulli |
+| Lucky | [xushier/HD-Icons](https://github.com/xushier/HD-Icons/blob/e6c8f82276665705c61c6d196741c6db954118ec/LICENSE) | Copyright (c) 2022 xushier |
+| BiliSync | [amtoaer/bili-sync](https://github.com/amtoaer/bili-sync/blob/c900777e78796653fdfb00421879b6a802d1eedd/License) | Copyright (c) 2024 ᴀᴍᴛᴏᴀᴇʀ |
+| CloudSaver | [jiangrui1994/CloudSaver](https://github.com/jiangrui1994/CloudSaver/blob/672cc48ab656973de2675383c966a5336d9de372/LICENSE) | Copyright (c) 2024 CloudSaver |
+| Hermes | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent/blob/28435251c4148f3a2e22ad2e709c46eeb6db6e26/LICENSE) | Copyright (c) 2025 Nous Research |
+| Seerr | [seerr-team/seerr](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/LICENSE) | Copyright (c) 2020 sct |
+| Docker | [devicons/devicon](https://github.com/devicons/devicon/blob/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/LICENSE) | Copyright (c) 2015 konpa |
+| Sun-Panel | [hslr-s/sun-panel](https://github.com/hslr-s/sun-panel/blob/f3513c6992ebeadca666df240750d555f51b3763/LICENSE) | Copyright (c) 2023 红烧猎人 |
+| Nginx Proxy Manager | [NginxProxyManager/nginx-proxy-manager](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/ed29cccd26422e5cc7118251f87d707737ba856f/LICENSE) | Copyright (c) 2017 |
+| Uptime Kuma | [louislam/uptime-kuma](https://github.com/louislam/uptime-kuma/blob/428b5080dc39d20b55eb9655aad92dbc93969740/LICENSE) | Copyright (c) 2021 Louis Lam |
 
 ## 上线前检查
 

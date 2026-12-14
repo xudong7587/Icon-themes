@@ -44,9 +44,17 @@ export class ThemeCard extends StandardCard {
     this.panel = new StudioPanel(this.host, this, {
       anchor: this.launcher, close: this.close, applied: () => location.reload()
     });
+    window.addEventListener('pointerdown',this.outside,true);
     this.launcher.setAttribute('aria-expanded', 'true');
   };
+  outside = event => {
+    if (!this.panel || this.panel.expanded || this.panel.drag || event.button!==0 || !event.isPrimary) return;
+    const path=event.composedPath();
+    if (path.includes(this.host) || path.includes(this.launcher) || path.some(node=>node.localName==='dialog')) return;
+    this.close();
+  };
   close = () => {
+    window.removeEventListener('pointerdown',this.outside,true);
     this.panel?.destroy(); this.panel = null;
     this.host?.remove(); this.host = null;
     this.launcher?.setAttribute('aria-expanded', 'false');

@@ -2,6 +2,7 @@
 // micro-app contents or page data leave the page. Keep the native nodes intact.
 import {restore,registry} from './community.js';
 import {privateTheme} from './private-theme.js';
+import {readIconBinding} from '../../scripts/catalog-binding.mjs';
 export const themes = __LOCAL_THEMES__;
 const clients = new Set();
 const listeners = new Set();
@@ -13,32 +14,41 @@ let current = '', version = 0, pending = false;
 let active;
 let overrides=new Map(), candidates=[], dismissed=false;
 const choiceKey=id=>'theme-picks-v1:'+id;
+// A fallback identifies the service on a card. Its artwork comes from the
+// active theme. Keep the "later" setting independent for each theme.
+const bindingsKey='theme-card-services-v2';
+let available=new Set();
 export function unmatchedCards(){return candidates}
 export function offerMatches(){return !dismissed && candidates.some(c=>!c.key)}
 async function readChoices(theme,cache){
   const result=new Map();
   if(!theme)return {result};
   try{
-    const value=await cache?.get(choiceKey(theme.id));
-    const valid=new Set(theme.items.map(item=>item.key));
-    if(Array.isArray(value?.links)){
-      for(const pair of value.links){
+    const [value,shared]=await Promise.all([cache?.get(choiceKey(theme.id)),cache?.get(bindingsKey)]);
+    const links=Array.isArray(shared?.links)?shared.links:value?.links;
+    if(Array.isArray(links)){
+      for(const pair of links){
         if(Array.isArray(pair) && typeof pair[0]==='string' && pair[0].length<=650 &&
-          valid.has(pair[1])) result.set(pair[0],pair[1]);
+          typeof pair[1]==='string' && pair[1].length<=64 &&
+          /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pair[1])) result.set(pair[0],pair[1]);
       }
+    }
+    if(!shared && result.size) {
+      try {await cache.set(bindingsKey,{links:[...result]});}catch{}
     }
     return {result,dismissed:value?.dismissed===true};
   }catch{return {result}}
 }
-async function saveChoices(cache){
+async function saveChoices(cache,later=false){
   try{
     if(!cache)throw Error();
-    await cache.set(choiceKey(current),{dismissed,links:[...overrides]});
+    if(later)await cache.set(choiceKey(current),{dismissed});
+    else await cache.set(bindingsKey,{links:[...overrides]});
   }catch{throw Error('本页已生效，浏览器未能保存图标匹配')}
 }
 export function dismissMatches(cache){
   dismissed=true;
-  return saveChoices(cache);
+  return saveChoices(cache,true);
 }
 export function chooseIcon(theme,targetId,key,cache){
   if(theme!==active || !candidates.some(c=>c.id===targetId))throw Error('卡片或主题已更改，请重新选择');
@@ -82,21 +92,23 @@ function repaint() {
     if (!link) continue;
     const names = box.querySelector(':scope > .item-card-title') || link.querySelector('.n-ellipsis .font-semibold');
     const icons = link.querySelectorAll('.item-icon');
-    if (!names || icons.length !== 1) continue;
-    const name = names.textContent.trim();
-    if(!name)continue;
-    // An explicit image chosen in the native form wins for that theme.
-    // Never replace a card node or modify the image submitted to Sun-Panel.
-    const native=icons[0].querySelector('img')?.getAttribute('src');
-    if(native?.startsWith('data:image/') && native.endsWith('#icon-themes='+current))continue;
-    let key=rules.get(slug(name));
+    if (icons.length !== 1) continue;
+    // A native choice survives title changes, hidden labels and duplicate
+    // names. When this theme lacks the chosen key, keep the saved picture.
+    const src=icons[0].querySelector('img')?.getAttribute('src');
+    const binding=readIconBinding(src?.startsWith(location.origin+'/uploads/') ? src.slice(location.origin.length) : src);
+    if(binding?.themeId===current)continue;
+    const name = names?.textContent.trim();
+    if(!binding?.key && !name)continue;
+    let key=binding?.key || rules.get(slug(name));
     if(!key && name.length<=256){
       // The host does not always expose a stable card ID. Never inspect the
       // associated URL. Group identical titles and show their count to the user.
       const group=box.closest('.item-card-group-box')
         ?.querySelector(':scope > .item-card-group-title-box .item-card-group-title-title')?.textContent.trim().slice(0,128);
       const id=JSON.stringify([group||'',name]);
-      key=overrides.get(id);
+      const choice=overrides.get(id);
+      if(available.has(choice))key=choice;
       if(gaps.has(id))gaps.get(id).count++;
       else gaps.set(id,{id,name,key,group,count:1});
     }
@@ -123,6 +135,7 @@ function install(theme,choices) {
   reset();
   const client = clients.values().next().value;
   active=client ? theme : undefined;
+  available=new Set(active?.items.map(i=>i.key));
   current = active?.id || '';
   candidates=[];
   overrides=choices?.result || new Map();

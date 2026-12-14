@@ -354,5 +354,11 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
     })().catch(()=>{result.failed++;return result}).finally(()=>{syncing=undefined});
     return syncing;
   }
-  return {market,remove,resolveItem,syncCommunity};
+  // Only the upstream marks we actually distribute are expected in this
+  // collection. A private service with no public logo isn't a missing asset.
+  function originalCoverage(){
+    const theme=bySlug.get('sun-original')?.theme;
+    if(theme)return {theme,keys:available.find(t=>t.id==='sun-original')?.icons.map(i=>i.key)};
+  }
+  return {market,remove,resolveItem,syncCommunity,originalCoverage,byIconKey:key=>byKey.get(key)};
 }

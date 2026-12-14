@@ -2,6 +2,10 @@
 !package*.json
 !*.mjs
 !LICENSE
+!docs/
+docs/**
+!docs/originals.md
+!docs/logos.md
 !public/
 !public/**
 !catalog/

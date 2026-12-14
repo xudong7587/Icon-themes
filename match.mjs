@@ -124,7 +124,7 @@ function prepareChoice(bytes) {
   return { master:fit(640, full ? 640 : 615), small:fit(256, full ? 256 : 246) };
 }
 
-export function createMatch({db, generate, sheets, storeFile, themeFiles, compose, smallFor, nas, resolveItem}) {
+export function createMatch({db, generate, sheets, storeFile, themeFiles, compose, smallFor, nas, resolveItem, originalCoverage}) {
   // Keep this queue separate from the whole-theme drafts, which are keyed by
   // item rather than by theme. A reference stays private to the pending job.
   db.exec(`CREATE TABLE IF NOT EXISTS match_jobs(
@@ -300,11 +300,13 @@ export function createMatch({db, generate, sheets, storeFile, themeFiles, compos
   return async function match(op, data = {}) {
     if (op === 'matchList') {
       purge();
+      const originals = !nas && originalCoverage?.();
       const themes = db.prepare('SELECT * FROM themes ORDER BY id DESC').all().map(row => {
         const icons = JSON.parse(row.icons);
         return {
           id:row.id, name:row.name, ...(!nas && {logoMode:logoMode(JSON.parse(row.editor || '{}').style || '')}),
           style:JSON.parse(row.editor || '{}').style || '',
+          ...(originals?.theme===row.id && {coverageKeys:originals.keys}),
           items:Object.keys(icons).map(Number),
           preview:Object.values(icons).slice(0, 3).map(id => smallFor(id) || id)
         };

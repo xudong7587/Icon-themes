@@ -127,7 +127,7 @@ export function createPicker(sun, db, revision, lifetime) {
     if (route !== 'preview') throw Error('未知操作');
     const saved = await sun.action('openTheme', {theme:data.theme});
     const local = data.revision!==undefined;
-    if (local && data.revision!==hash(JSON.stringify(saved.icons))) throw Error('主题已更新，请刷新后重试');
+    if ((local||data.ifRevision!==undefined) && (local?data.revision:data.ifRevision)!==hash(JSON.stringify(saved.icons))) throw Error('主题已更新，请刷新后重试');
     const compact=!local && data.compact===true;
     const rows = sun.pickerItems().filter(i=>saved.icons[i.id]);
     if (local && (!rows.length || rows.length>512)) throw Error('本机应用支持 1–512 个图标');

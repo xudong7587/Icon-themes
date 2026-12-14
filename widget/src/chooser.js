@@ -11,6 +11,7 @@ const copyIcon=icon('M9 8h11v13H9zM5 16H3V3h11v2');
 // Short, single-image directions for public designs. Never expose a Studio
 // draft, editor settings or an author's private generation prompt.
 const directions={
+  'sun-original':'项目原标。保持项目原有标识的轮廓、比例、负空间和品牌原色，居中留白，不加底板、徽章或光效。',
   'sun-ios4':'iOS 4 复古拟物。让实物的机身或外壳构成圆角正方形，材质有细微纹理，左上柔光、精细倒角和短接触阴影。只在物件本来有标记的位置嵌入一枚同材质小徽记。',
   'sun-frosted':'磨砂玻璃材质。用有厚度的半透圆角玻璃外壳包裹一件色彩清晰的实物，通过折射与遮挡表现层次。外壳保留留白，光线柔和。',
   'sun-luminous':'光感玻璃。正视圆角方形玻璃面板，中央主图形如透光树脂，品牌原色从底缘透出，轮廓与负空间清楚，高光克制。',
@@ -43,16 +44,19 @@ function results(state,asset,draw,pick,editor=false) {
     if(examples.length===5)break;
     if(/^[\u3400-\u9fff]{2,6}$/.test(tag)&&!examples.includes(tag))examples.push(tag);
   }
-  const ranked=rankIcons(theme.items,query.trim()||name,registry);
+  const searching=!!query.trim();
+  const selected=editor && !searching && state.chosen && theme.items.find(item=>item.key===state.chosen);
+  const inventory=selected?theme.items.filter(item=>item!==selected):theme.items;
+  const ranked=rankIcons(inventory,query.trim()||name,registry);
   const matches=ranked.filter(row=>row.exact);
   const others=ranked.filter(row=>!row.exact);
   const hits=new Set(ranked.map(row=>row.item));
-  const unranked=theme.items.filter(item=>!hits.has(item));
-  const total=editor?12:6;
+  const unranked=inventory.filter(item=>!hits.has(item));
+  const total=6;
   const empty=!ranked.length;
   const tiles=(label,rows)=>rows.length?html`
     <h4>${label}</h4>
-    <div class="pick-grid">${rows.map(({item,reason})=>{
+    <div class=${editor && searching && ranked.length<=3?'pick-grid few':'pick-grid'}>${rows.map(({item,reason})=>{
       const tag=reason || tagsFor(item)[0];
       return html`<button type="button" class="pick-tile" aria-label=${'选用 '+item.name}
         aria-pressed=${String(state.chosen===item.key)}
@@ -77,9 +81,16 @@ function results(state,asset,draw,pick,editor=false) {
   return html`
     <div class="pick-search">
       ${searchIcon}
-      <input aria-label="按功能或名称推荐图标" placeholder="输入功能或应用名" maxlength="96" type="text"
-        autocomplete="off" .value=${query} @input=${e=>update(e.target.value)}>
-      ${query?html`<button type="button" aria-label="清空关键词" @click=${()=>update('')}>${closeIcon}</button>`:nothing}
+      <input aria-label="按功能或名称推荐图标" placeholder="搜索名称、别名或功能" maxlength="96" type="text"
+        autocomplete="off" .value=${query} @input=${e=>update(e.target.value)}
+        @keydown=${e=>{
+          if(editor && e.key==='Enter' && !e.isComposing && searching && ranked.length){
+            e.preventDefault();pick(ranked[0].item);
+          }
+        }}>
+      ${query?html`<button type="button" aria-label="清空关键词" @click=${e=>{
+        e.currentTarget.previousElementSibling.focus();update('');
+      }}>${closeIcon}</button>`:nothing}
     </div>
     <div class="pick-examples" aria-label="常用关键词">${examples.map(word=>html`
       <button type="button" aria-pressed=${String(query===word)} @click=${()=>update(word)}>${word}</button>`)}</div>
@@ -90,10 +101,11 @@ function results(state,asset,draw,pick,editor=false) {
     ${state.fallback?html`<textarea readonly rows="4" aria-label="单枚图标提示词" @focus=${e=>e.target.select()} .value=${state.fallback}></textarea>`:nothing}
     ${state.message?html`<div class="pick-message" role="status">${state.message}</div>`:nothing}
     <div class="pick-results">
-      ${empty && query.trim()?html`<div class="pick-note">没有找到相关图标，换个关键词或从下方挑选。</div>`:nothing}
+      ${empty && searching?html`<div class="pick-note" role="status">${editor?'没有找到相关图标，换个关键词或清空搜索。':'没有找到相关图标，换个关键词或从下方挑选。'}</div>`:nothing}
+      ${selected?tiles('当前选择',[{item:selected}]):nothing}
       ${tiles('本主题匹配',matches)}
       ${tiles(!query.trim()&&!name?'全部图标':matches.length?'其他推荐':'推荐图标',showAll?others:others.slice(0,total))}
-      ${tiles(ranked.length?'其余图标':'本主题图标',(showAll?unranked:empty?unranked.slice(0,total):[]).map(item=>({item})))}
+      ${editor && searching?nothing:tiles(ranked.length?'其余图标':'本主题图标',(showAll?unranked:empty?unranked.slice(0,total):[]).map(item=>({item})))}
       ${!editor && (unranked.length+others.length>total || (!empty && unranked.length))?
         html`<button type="button" class="pick-expand" @click=${()=>{state.more=!state.more;draw()}}>${state.more?'收起图标':'浏览全部 '+theme.items.length+' 枚'}</button>`:nothing}
     </div>`;
@@ -167,18 +179,24 @@ export function matchView(panel) {
   </div>`;
 }
 
-export function openEditorPicker({name,anchor,onSelect},asset) {
+export function openEditorPicker({name,anchor,onSelect,binding},asset) {
   const current=appliedTheme();
   const available=current?[current,...themes.filter(t=>t!==current)]:themes;
   const mount=document.createElement('div');
   (anchor.closest('.n-modal')||document.body).append(mount);
   const root=mount.attachShadow({mode:'open'});
   const modal=document.createElement('dialog');
-  modal.setAttribute('aria-label','从主题挑选');
+  modal.setAttribute('aria-label','从 Icon-themes 获取');
   const style=document.createElement('style');
   style.textContent=styles;
   root.append(style,modal);
-  let state=stateFor(available[0],name.trim());
+  const initial=current || available.find(theme=>theme.id===binding?.themeId) || available[0];
+  const editorState=(theme,query='')=>({...stateFor(theme,name.trim()),chosen:binding?.key,query});
+  let state=editorState(initial);
+  const resetScroll=()=>{
+    modal.scrollTop=0;
+    modal.querySelector('.pick-results').scrollTop=0;
+  };
   const close=()=>{
     if(!mount.isConnected)return;
     modal.close();mount.remove();
@@ -199,26 +217,29 @@ export function openEditorPicker({name,anchor,onSelect},asset) {
   function draw(){
     if(!mount.isConnected)return;
     render(html`<div class="pick-box editor">
-      <div class="pick-heading"><h3>从主题挑选</h3>
+      <div class="pick-heading"><h3>从 Icon-themes 获取</h3>
         <button type="button" aria-label="关闭图标选择" @click=${close}>${closeIcon}</button>
       </div>
       <div class="pick-target">
         <label>图标主题</label>
         <select aria-label="选择图标主题" ?disabled=${state.busy} @change=${e=>{
-          state={...stateFor(available[e.target.selectedIndex],name.trim()),query:state.query};draw()
+          state=editorState(available[e.target.selectedIndex],state.query);draw();resetScroll();
         }}>${available.map(t=>html`<option .selected=${state.theme===t}>${t.name}${t===current?' · 使用中':''}</option>`)}</select>
         ${name?html`<span title=${name}>${name}</span>`:nothing}
       </div>
-      <p class="pick-note">选中后回填图片地址，点原表单的「保存」生效。</p>
-      ${results(state,asset,()=>{draw();modal.scrollTop=0},pick,true)}
+      <p class="pick-note">选图后在原窗口保存。切换主题时沿用所选项目，缺图时保留原图。</p>
+      ${results(state,asset,()=>{draw();resetScroll()},pick,true)}
     </div>`,modal);
   }
   modal.addEventListener('cancel',e=>{e.preventDefault();close()});
+  // Search and theme changes must not mark the surrounding editor as dirty.
+  for(const type of ['input','change'])modal.addEventListener(type,e=>e.stopPropagation());
   modal.addEventListener('keydown',e=>{
     e.stopPropagation();
     if(e.key==='Escape'&&!e.isComposing){e.preventDefault();close()}
   });
   modal.addEventListener('click',e=>{e.stopPropagation();if(e.target===modal)close()});
   draw();modal.showModal();
+  if(!matchMedia('(pointer:coarse)').matches)modal.querySelector('.pick-search input').focus({preventScroll:true});
   return close;
 }

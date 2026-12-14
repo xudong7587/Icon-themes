@@ -19,18 +19,18 @@ function paintIcons(grid,entries,size) {
   }
   grid.append(batch);
 }
-function showOverview(name,onClose) {
+function showOverview(name,grid,onClose) {
   const list=document.querySelector('#picker'),top=scrollY;
   // Keep the list at its original width while the outer panel fills the
   // screen. Otherwise every hidden card would request a new row of previews.
   list.style.width=list.offsetWidth+'px';
-  const dialog=element('dialog'),header=element('header'),close=element('button','×'),grid=element('div');
+  const dialog=element('dialog'),header=element('header'),close=element('button','×');
   const title=element('h2',name),progress=element('output');
   dialog.className='overview';dialog.setAttribute('aria-label',name+'全部图标');
   close.setAttribute('aria-label','返回主题列表');close.onclick=()=>dialog.close();
   header.append(title,progress,close);
   grid.className='overview-grid';
-  dialog.append(header,grid);document.body.append(dialog);dialog.showModal();
+  dialog.append(header,grid);document.body.append(dialog);dialog.showModal();grid.scrollTop=0;
   announce({type:'picker-overview',open:true});
   let total;
   function fit() {
@@ -50,7 +50,7 @@ function showOverview(name,onClose) {
   const resize=new ResizeObserver(fit);resize.observe(grid);
   const names=new MutationObserver(fit);names.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
   dialog.onclose=()=>{
-    resize.disconnect();names.disconnect();dialog.remove();onClose();
+    resize.disconnect();names.disconnect();dialog.remove();if(grid.parentNode===dialog)grid.remove();onClose();
     if (!document.querySelector('dialog.overview[open]')) {
       announce({type:'picker-overview',open:false});
       list.style.width='';
@@ -75,6 +75,67 @@ function showOverview(name,onClose) {
 const profile=/^#[0-9a-f]{32}$/.test(location.hash)?location.hash:'';
 const orderKey='sunny-picker-order-v1'+profile;
 const tokenKey='sun-picker'+profile;
+// Cross-frame cache for paired 96px previews only. Re-check the pairing and
+// revision before every read. Never cache a pairing credential or originals.
+const previewDB='sun-picker-previews';
+let cachePromise;
+async function openCache(session){
+  if(!session || !globalThis.indexedDB || !crypto.subtle)return;
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('thumbs:'+session+profile));
+  const scope=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+  const db=await new Promise((resolve,reject)=>{
+    const request=indexedDB.open(previewDB,1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('pages').createIndex('recent',['time','size']);
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=request.onblocked=()=>reject();
+  });
+  db.onversionchange=()=>db.close();
+  const store=mode=>db.transaction('pages',mode).objectStore('pages');
+  const prefix=scope+':';
+  function prune(st,ids){
+    let sum=0;
+    // Count bytes via the index without loading or decoding the image data.
+    const cursor=st.index('recent').openKeyCursor(null,'prev');
+    cursor.onsuccess=()=>{
+      const c=cursor.result;
+      if(!c)return;
+      const [time,size]=c.key,key=c.primaryKey;
+      if(Date.now()-time>86400000 || (ids && key.startsWith(prefix)&&!ids.has(key)) ||
+          sum+size>32*1024*1024)st.delete(key);
+      else sum+=size;
+      c.continue();
+    };
+  }
+  return {
+    get(theme){
+      return new Promise(resolve=>{
+        const read=store('readonly').get(prefix+theme.id);
+        read.onerror=()=>resolve();
+        read.onsuccess=()=>{
+          const row=read.result;
+          if(!row || row.revision!==theme.revision || Date.now()-row.time>86400000 ||
+            !Array.isArray(row.entries) || !Number.isSafeInteger(row.total) || row.entries.length>row.total ||
+            !row.entries.every(i=>typeof i?.name==='string' && typeof i.src==='string' && i.src.startsWith('data:image/png;base64,')))return resolve();
+          resolve(row);
+        };
+      });
+    },
+    put(theme,total,entries){
+      if(session!==token || !entries.length || entries.length>512 || !entries.every(i=>i.src?.startsWith('data:image/png;base64,')))return;
+      const size=entries.reduce((n,i)=>n+i.src.length,0);
+      if(size>8*1024*1024)return;
+      const st=store('readwrite');
+      st.put({revision:theme.revision,total,entries,time:Date.now(),size},prefix+theme.id);
+      st.transaction.onabort=e=>e.preventDefault();
+      prune(st);
+    },
+    // Read keys and metadata at most once per changed list, never per icon.
+    retain(themes){prune(store('readwrite'),new Set(themes.map(t=>prefix+t.id)))}
+  };
+}
+function cachedPreviews(){
+  return cachePromise??=openCache(token).catch(()=>undefined);
+}
 function saveOrder(){
  try{localStorage.setItem(orderKey,JSON.stringify([...themes.children].map(card=>card.dataset.theme)))}catch{}
 }
@@ -215,6 +276,10 @@ function clearCards() {
   signature='';
 }
 function storeToken(next) {
+  if(token && token!==next){
+    cachedPreviews().then(db=>db?.retain([])).catch(()=>{});
+    cachePromise=undefined;
+  }
   token=next;
   try {
     if (next) localStorage.setItem(tokenKey,next);
@@ -306,7 +371,8 @@ async function renderThemes() {
   try {order=JSON.parse(localStorage.getItem(orderKey)||'[]')} catch {}
   const rank=id=>{const n=order.indexOf(String(id));return n<0?Infinity:n};
   result.themes.sort((a,b)=>rank(a.id)-rank(b.id));
-  for (const theme of result.themes) renderCard(theme);
+  result.themes.forEach((theme,index)=>renderCard(theme,index<8));
+  cachedPreviews().then(db=>db?.retain(result.themes)).catch(()=>{});
   signature=next;
 }
 
@@ -357,7 +423,7 @@ function setApplying(value) {
   themes.querySelectorAll('.apply,.apply-local').forEach(button=>button.disabled=value);
 }
 
-function renderCard(theme) {
+function renderCard(theme,warm) {
   const card=element('article'), icons=element('div'), status=element('output');
   const more=element('button'),apply=element('button'),handle=element('button'),count=element('small');
   actionIcon(more,'查看更多图标','<path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h6v6h-6z"/>');
@@ -398,7 +464,8 @@ function renderCard(theme) {
   // The frame is transparent. The parent already renders its glass surface;
   // generating a displacement canvas per card on every resize adds no detail.
   card.dataset.sunnyGlass='glass';
-  let total=Infinity,limit=compact?8:12,visible=false,request,overview;
+  let total=Infinity,limit=compact?8:12,visible=false,request,overview,restoring=true;
+  const grid=element('div');
   const entries=[];
   const needed=()=>overview?.dialog.open ? total : Math.min(total,limit);
   function update() {
@@ -413,15 +480,18 @@ function renderCard(theme) {
     more.hidden=total===0;
   }
   async function fill() {
-    if (request || entries.length>=needed()) return;
+    if (restoring || request || entries.length>=needed()) return;
     const active=request=new AbortController();
     try {
       while (card.isConnected && entries.length<needed()) {
-        const page=await call('preview',{theme:theme.id,offset:entries.length,compact:true},active.signal);
+        const page=await call('preview',{theme:theme.id,offset:entries.length,compact:true,ifRevision:theme.revision},active.signal);
         if (request!==active) return;
         total=page.total;
         entries.push(...page.icons);
         update();
+        if(entries.length>=needed())cachedPreviews().then(db=>{
+          if(card.isConnected)db?.put(theme,total,entries);
+        }).catch(()=>{});
         if (!page.icons.length) break;
       }
     } catch (err) {
@@ -441,6 +511,14 @@ function renderCard(theme) {
     if (visible) fill();
   },{rootMargin:'140px'});
   observer.observe(card);
+  // A blocked storage backend must not delay showing the first row.
+  Promise.race([cachedPreviews().then(db=>db?.get(theme)),new Promise(done=>setTimeout(done,120))])
+    .catch(()=>undefined).then(row=>{
+      if(!card.isConnected)return;
+      restoring=false;
+      if(row){total=row.total;entries.push(...row.entries);update();}
+      if(visible || overview?.dialog.open || warm)fill();
+    });
   let columns;
   const resize=new ResizeObserver(([entry])=>{
     const cols=compact?4:Math.max(4,Math.floor((entry.contentRect.width+5)/66));
@@ -458,7 +536,7 @@ function renderCard(theme) {
   });
   more.onclick=()=>{
     if (overview?.dialog.open) return;
-    const next=showOverview(theme.name,()=>{
+    const next=showOverview(theme.name,grid,()=>{
       if (overview!==next) return;
       overview=null;
       if (entries.length>=needed()) stop();
@@ -467,6 +545,12 @@ function renderCard(theme) {
     update();
     fill();
   };
+  if(!compact){
+    card.onclick=event=>{
+      if(event.target.closest('button,a,output') || card.classList.contains('sorting') || more.hidden)return;
+      more.click();
+    };
+  }
   apply.onclick=async()=>{
     if (applying) return;
     setApplying(true);

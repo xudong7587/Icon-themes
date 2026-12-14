@@ -1,9 +1,71 @@
 import {html,nothing} from 'lit';
+import {cache} from 'lit/directives/cache.js';
+import {guard} from 'lit/directives/guard.js';
 import {themes,appliedTheme,changeTheme,countPainted,unmatchedCards,offerMatches} from './local-theme.js';
 import {matchView,toggleMatches} from './chooser.js';
 import {enabled,download,registry} from './community.js';
 
 const fold = t => t.normalize('NFKC').toLowerCase().trim().replace(/[\s._·‐‑–—-]/gu,'');
+const previewLimit=24;
+let previewRoot;
+const previews=new Map(),recent=new Map();
+function imageFor(item) {
+  const img=new Image(256,256);
+  img.decoding='async';
+  img.draggable=false;
+  img.alt=item.name;
+  return img;
+}
+// Retain only local preview rows and the last open built-in theme.
+// Preload in small batches so the navigation page's own icons load first.
+export function warmPreviews(asset) {
+  const root=asset('icon.png');
+  if (root===previewRoot || navigator.connection?.saveData) return;
+  previewRoot=root;
+  previews.clear();recent.clear();
+  const queue=themes.flatMap(t=>t.items.slice(0,previewLimit));
+  for (const item of queue) previews.set(item,imageFor(item));
+  function next() {
+    if (previewRoot!==root) return;
+    const item=queue.shift();
+    if (!item) return;
+    const img=previews.get(item);
+    if(!img || img.hasAttribute('src'))return next();
+    img.fetchPriority='low';
+    img.onload=img.onerror=()=>{
+      img.onload=img.onerror=null;
+      if (!img.naturalWidth && previews.get(item)===img) previews.delete(item);
+      next();
+    };
+    img.src=asset(item.file);
+  }
+  for(let i=0;i<4;i++)next();
+}
+// Borrow the actual image node. A new <img> can trigger another request when
+// the host disables its HTTP cache. Never move nodes between open panels.
+function builtinImage(panel,theme,item,src,preview) {
+  if (!preview && panel.lastTheme!==theme){
+    panel.lastTheme=theme;
+    panel.detailIcons=new Map();
+  }
+  const icons=preview?(panel.previewIcons??=new Map()):panel.detailIcons;
+  if (icons.has(item)) return icons.get(item);
+  const pool=preview?previews:recent;
+  const img=pool.get(item)||imageFor(item);
+  pool.delete(item);
+  if (img.getAttribute('src')!==src) img.src=src;
+  icons.set(item,img);
+  return img;
+}
+export function releaseIcons(panel) {
+  if(panel.detailIcons)recent.clear();
+  for(const [icons,pool] of [[panel.previewIcons,previews],[panel.detailIcons,recent]]){
+    for(const [item,img] of icons||[]){
+      img.remove();
+      if(img.naturalWidth)pool.set(item,img);
+    }
+  }
+}
 export function gallery(panel) {
   const selected = appliedTheme();
   const isSelected=t=>selected?.id===t.id && selected.entry?.sha256===t.entry?.sha256;
@@ -30,13 +92,6 @@ export function gallery(panel) {
     if (body) body.scrollTop=0;
   };
   const detail=panel.review || panel.detail;
-  const inspect=t=>{
-    if(panel.review)return panel.closeReview();
-    panel.detail=t;
-    panel.draw();
-    panel.root.querySelector('.books').scrollTop=0;
-    panel.root.querySelector(t?'.back':'.filter input')?.focus();
-  };
   const open=async (t,apply=false)=>{
     if(panel.busy)return;
     panel.localError='';
@@ -57,14 +112,17 @@ export function gallery(panel) {
       if(panel.destroyed || panel.busy!==job || !panel.market)return;
       panel.busy=undefined;
     }
-    return apply?choose(t):inspect(t);
+    return apply?choose(t):panel.inspect(t);
   };
   const pieces=(theme,items,preview=false)=>html`
-    <div class="pieces ${preview?'compact':''}" ?data-labels=${panel.names || !preview}>
+    <div class="pieces ${preview?'compact':''}" ?data-labels=${panel.names}>
       ${items.map(i=>{
         const src=i.src || panel.asset(i.file);
-        const tile=html`<img src=${src} alt=${i.name} loading="lazy" decoding="async" draggable="false">
-          ${panel.names || !preview ? html`<span>${i.name}</span>` : nothing}`;
+        const image=i.file && !i.src && (!preview || !panel.market)
+          ? builtinImage(panel,theme,i,src,preview)
+          : html`<img src=${src} alt=${i.name} width="256" height="256" loading=${preview?'lazy':'eager'} decoding="async" draggable="false">`;
+        const tile=html`${image}
+          ${panel.names ? html`<span>${i.name}</span>` : nothing}`;
         return preview ? html`<div title=${i.name}>${tile}</div>`
           : html`<a href=${src} download=${theme.name+'-'+i.key+(i.src?'.png':'.webp')} title=${'下载 '+i.name}>${tile}</a>`;
       })}
@@ -80,7 +138,7 @@ export function gallery(panel) {
   }
   return html`<div class="library" ?data-market=${panel.market && !detail}>
     <div class="lead">
-      <div class="lead-title">${detail ? html`<button class="back" @click=${()=>inspect()}>‹ 返回</button>` : nothing}
+      <div class="lead-title">${detail ? html`<button class="back" @click=${()=>panel.inspect()}>‹ 返回</button>` : nothing}
         <h2>${detail?.name || (panel.market?'主题市场':'内置主题')}</h2>
         ${panel.review?html`<small>工作室 · 本机</small>`:detail ? action(detail) : html`<small>${entries.length} 套</small>`}
         ${enabled && panel.market && !detail ? html`<button ?disabled=${panel.refreshing||!!panel.busy}
@@ -105,16 +163,17 @@ export function gallery(panel) {
     </div>
     <div class="books" tabindex="0">
       ${matchView(panel)}
-      ${detail ? pieces(detail,visible.find(v=>v.t===detail).matches) :
+      ${cache(detail ? html`${guard([detail,query,panel.names],()=>pieces(detail,visible[0].matches))}` :
         html`<div class="shelves">${visible.map(({t,matches})=>html`
-          <article ?data-selected=${isSelected(t)} data-preview=${t.entry?t.id:nothing}>
+          <article ?data-selected=${isSelected(t)} data-preview=${t.entry?t.id:nothing}
+            @click=${e=>{if(!e.target.closest('button'))open(t)}}>
             <div class="book-title"><button class="title" @click=${()=>open(t)}><span>${t.name}</span>
               ${panel.market?nothing:html`<small title=${t.items.length+' 个图标'}>${t.items.length}</small>`}</button>${action(t)}</div>
-            <button class="sample" aria-label=${'预览 '+t.name} @click=${()=>open(t)}>
+            <button class="sample" data-theme=${t.id} aria-label=${'预览 '+t.name} @click=${()=>open(t)}>
               ${t.entry ? (t.samples ? pieces(t,t.samples,true) : html`<span>${t.failed?'预览不可用':'载入预览…'}</span>`)
-                : pieces(t,matches.slice(0,panel.market ? 4 : 24),true)}
+                : pieces(t,matches.slice(0,panel.market ? 4 : previewLimit),true)}
             </button>
-          </article>`)}</div>`}
+          </article>`)}</div>`)}
       ${(!detail&&!visible.length)||(detail&&!visible.find(v=>v.t===detail).matches.length)
         ?html`<div class="empty">未找到对应图标<button @click=${()=>{panel.category='';update('query','')}}>清除筛选</button></div>` : nothing}
     </div></div>`;

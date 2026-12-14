@@ -3,7 +3,8 @@
 const fold = text => text.normalize('NFKC').toLowerCase().replace(/[\s._·‐‑–—-]/gu,'');
 const terms = text => fold(text).replace(/網絡|網路|网路/g,'网络').replace(/服務/g,'服务')
   .replace(/音樂/g,'音乐').replace(/視頻|影片/g,'视频').replace(/資料庫/g,'数据库')
-  .replace(/搜尋/g,'搜索').replace(/雲盤/g,'云盘').replace(/備份/g,'备份');
+  .replace(/搜尋/g,'搜索').replace(/雲盤/g,'云盘').replace(/備份/g,'备份')
+  .replace(/反代/g,'反向代理');
 
 // One insertion, deletion, replacement or transposed pair in a Latin word.
 // Short abbreviations and numbers must not drift to an unrelated service.

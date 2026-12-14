@@ -6,6 +6,7 @@ RUN npm ci --omit=dev --no-audit --no-fund --ignore-scripts && npm cache clean -
 COPY catalog/keywords.json catalog/suggestions.json catalog/
 COPY catalog/themes/*.json catalog/themes/
 COPY catalog/logos/ catalog/logos/
+COPY docs/originals.md docs/logos.md docs/
 COPY catalog/icons256/*.png catalog/icons256/
 COPY scripts/catalog*.mjs scripts/
 RUN node scripts/catalog.mjs --public

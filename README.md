@@ -8,20 +8,37 @@
 
 | 平台 | 首次安装 | 可以在哪些位置使用 |
 | --- | --- | --- |
-| SunPanel | 6 套，每套 161 枚 | 我的主题、主题市场、图标生成、Sun-Panel V2 微应用 |
+| SunPanel | 6 套风格主题各 161 枚，另有「项目原标」136 枚 | 我的主题、主题市场、图标生成、Sun-Panel V2 微应用 |
 | 绿联 NAS | 5 套，每套 62 枚 | 我的主题、图标生成 |
 
-只想取用 PNG 图标时，可下载[六套 SunPanel 默认主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.1.9/sunpanel-default-themes-256.zip)。每套主题一个文件夹，文件名对应[应用标识](catalog/keywords.json)，所有图标均为 256 × 256。安装工作室或插件时无需另下图包。
+[工作室 1.2.0 和插件 1.5.0](https://github.com/xudong7587/Icon-themes/releases/tag/v1.2.0) 内置七套 SunPanel 主题。新增的[项目原标](docs/originals.md)收录公开项目的标志，覆盖全部 48 个必备应用，略过个人服务和缺少可靠图稿的项目。
+
+只想取用 PNG 时，可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.0/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.0/sun-original-136-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
 
 ## 只想给导航页换图标
 
-在现有 Sun-Panel V2 中安装 [Icon-themes 1.4.0](docs/plugin.md) 并添加小部件，就能直接选用六套主题。无需另装工作室、提供 Token 或配置图片 API。应用后只改变当前浏览器内的图标外观。需要设计新图、保存自己的主题或把图标写入服务器，再部署下面的工作室。
+在现有 Sun-Panel V2 中安装 [Icon-themes](docs/plugin.md) 并添加小部件，就能直接选用内置主题。无需另装工作室、提供 Token 或配置图片 API。点主题卡片上的任一预览图标可全屏浏览，点「应用」只改变当前浏览器内的图标外观。需要设计新图、保存自己的主题或批量写入服务器时，再部署下面的工作室。
 
-打开「设置」可选 GitHub 主题库或自己的工作室。没有完全匹配的卡片可用「音乐播放器」「数据库管理」等标签挑选同一套主题的替代图标。新建或编辑卡片时，也可在「图像地址 → 从主题挑选」中选图，再由 Sun-Panel 保存。
+添加或编辑项目时，选择「图标风格 → 图片」，在「本地上传」右侧点「从 Icon-themes 获取」。标题可以稍后填写。比如搜「反代」选中 Lucky，再回到 Sun-Panel 保存。以后切换主题，这张卡片会跟着显示新主题的 Lucky。新主题缺少 Lucky 时，保留卡片已保存的图片。
+
+打开插件「设置」可选 GitHub 主题库或自己的工作室。没有完全匹配的卡片还可用「音乐播放器」「数据库管理」等标签在插件里补选图标。
 
 想自己生成时，可在插件里点击「复制提示词」。例如给电台生成一枚图标，可以使用下面这段。
 
 > 为我的网络电台设计一枚 iOS 4 复古拟物图标。以圆角方形收音机机身为主体，保留金属旋钮、扬声器网孔和细微倒角。左上柔光，短接触阴影。适合时将原 Logo 嵌入原有铭牌并沿用品牌色。不要额外角标、文字或水印。透明背景，正面居中，导出 256 × 256 PNG。
+
+## 用 Docker 镜像安装
+
+在 Linux AMD64 主机上，将 [1.2.0 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.0/sunny-icon-studio-1.2.0-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.0/compose.yaml) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.0/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
+
+```sh
+sha256sum --ignore-missing -c SHA256SUMS
+docker load -i sunny-icon-studio-1.2.0-linux-amd64.tar
+docker compose up -d
+docker compose exec studio cat /data/admin-password
+```
+
+使用最后一条命令显示的初始密码登录 [http://localhost:18780](http://localhost:18780)。需要从其他设备访问时，请先按[访问设置](#访问设置)配置地址。使用镜像升级时，导入新镜像后替换配套的 `compose.yaml`，沿用原项目名、配置与挂载，再执行 `docker compose up -d`。
 
 ## 从源码安装
 
@@ -36,11 +53,13 @@ docker compose up -d --build
 docker compose exec studio cat /data/admin-password
 ```
 
-公开源码单独记录品牌来源，不附带 Logo 图片缓存。准备脚本从清单里的固定来源获取图片，校验后写入 `catalog/logos/`。仅有离线环境时，可在能联网的机器上准备好后复制进入构建目录。跳过这一步仍可运行工作室，缺少图片的项目使用手动上传或文字生成。已包含参考库的离线镜像可直接使用。
+公开源码与发行镜像都带有「项目原标」主题，只收录 256 × 256 图标。生成新图使用的 Logo 参考库单独提供[来源记录](docs/logos.md)，不随公开包附带原始图片缓存。`npm run logos` 从清单里的固定来源获取图片，校验后写入 `catalog/logos/`。仅有离线环境时，可在能联网的机器上准备好后复制进入构建目录。跳过这一步仍可运行工作室，缺少图片的项目使用手动上传或文字生成。
 
-打开 [http://localhost:18780](http://localhost:18780)，输入最后一条命令显示的随机初始密码。登录后可以在「系统设置 → 账号」修改。公开版首次导入约 104 MiB 的默认图稿，尺寸为 256 × 256。用 `docker compose ps` 查看状态。首次进入会出现生成教程，随时可以点右上角问号重新打开。
+打开 [http://localhost:18780](http://localhost:18780)，输入最后一条命令显示的随机初始密码。登录后可以在「系统设置 → 账号」修改。首次导入的默认小图共约 107 MiB，尺寸为 256 × 256。用 `docker compose ps` 查看状态。首次进入会出现生成教程，随时可以点右上角问号重新打开。
 
-默认端口只对本机开放。在 NAS 或其他主机上运行时，先按实际访问方式编辑 `.env`，再启动服务。
+## 访问设置
+
+默认端口只对本机开放。在 NAS 或其他主机上运行时，先按实际访问方式编辑 `.env`，再启动服务。使用发行版镜像首次安装时，可以把[配置示例](.env.example)另存为 `.env`。
 
 | 配置 | 用法 |
 | --- | --- |
@@ -56,7 +75,7 @@ docker compose exec studio cat /data/admin-password
 ## 第一次使用
 
 1. 在「我的主题」切换平台，点击主题预览，再点单枚图标可以放大、翻看和下载原图。
-2. 在「主题市场」按分类、主题、作者、应用或别名查找 SunPanel 主题。内置的六套已经加入「我的主题」。添加主题只影响工作室，点击「应用」并确认后才会写入设备。
+2. 在「主题市场」按分类、主题、作者、应用或别名查找 SunPanel 主题。首次安装时，内置主题已加入「我的主题」。添加主题只影响工作室，点击「应用」并确认后才会写入设备。
 3. 需要生成时，在「系统设置 → 图片服务」填入自己的 OpenAI API Key。浏览市场、安装主题、下载和应用已有图标都不使用图片 API。
 4. 打开「图标生成」。平台和制作方式可独立切换。初始方式为「生成整套主题」。需要给已有主题加图标时，选择「匹配新图标」。
 
@@ -72,11 +91,11 @@ docker compose exec studio cat /data/admin-password
 
 ### 从补图清单开始
 
-工作室 1.1.9 的「SunPanel 图标 → 匹配新图标 → 补图清单」收录 161 个应用的名称、别名、功能标签和图形建议。六套内置主题都已覆盖全部 161 项，包括「主题工作室」。首次安装时清单显示「全部」，可以直接自定义图标。加入缺图的主题后，清单会优先显示「待补」项。
+「SunPanel 图标 → 匹配新图标 → 补图清单」收录 161 个应用的名称、别名、功能标签和图形建议。六套风格主题都已覆盖全部 161 项，包括「主题工作室」。「项目原标」只收录有适合图稿的公开项目。随时可以直接输入自定义名称和功能，无需先完成补图清单。
 
 选择「投稿必备」和「全部」可查看 48 个必备应用。也可以按批次筛选，或输入应用名、别名、功能标签和分类。点击一项会填入可编辑的名称和功能，自动跳过已有该图标的主题。手动输入已有名称或别名也能带出建议，自己写的说明优先保留。
 
-清单按本机可补图的主题实际计算覆盖情况。保存后点「下一项待补图标」，工作室会重新检查图稿并填入第一个尚未补齐的应用。如果上次只选了部分主题，可以接着给同一应用的其他主题补图。也可在浏览器打开工作室根地址并加上 `/#match=Immich`。进入页面、筛选和选择建议都不会自动请求出图。
+清单按本机可补图的主题实际计算覆盖情况。「项目原标」只检查已收录的公开项目，未收录的 25 项不会被反复提示补图。保存后点「下一项待补图标」，工作室会重新检查图稿并填入第一个尚未补齐的应用。如果上次只选了部分主题，可以接着给同一应用的其他主题补图。也可在浏览器打开工作室根地址并加上 `/#match=Immich`。进入页面、筛选和选择建议都不会自动请求出图。
 
 ![匹配新图标，可以对多套主题分别生成候选](docs/preview/match.png)
 
@@ -90,6 +109,8 @@ docker compose exec studio cat /data/admin-password
 
 工作室以 UID 1000 运行。**先备份目标数据，在测试环境确认权限和版本兼容性，再连接正式实例。** 没有连接时仍可制作、预览和下载。
 
+使用发行版镜像时，请把所需的 [Sun-Panel 扩展](compose.sunpanel.yaml)或[绿联扩展](compose.ugreen.yaml)放在配套 `compose.yaml` 旁，执行下面的命令时省略 `--build`。
+
 ### Sun-Panel V2
 
 1. 需要在 Docker 主机上访问目标实例的本地 SQLite 配置目录。在 `.env` 将 `SUN_CONF_DIR` 设为该目录的绝对路径。确认已有 `database/database.db` 和 `uploads`，提前创建 `uploads/sunny-icons`。为容器用户提供数据库文件及所在目录的读写权限、上传目录的读取权限和 `sunny-icons` 子目录的写入权限。
@@ -100,7 +121,7 @@ docker compose -f compose.yaml -f compose.sunpanel.yaml up -d --build
 ```
 
 3. 在「系统设置 → SunPanel」填入同一实例根地址和目标用户的 OpenAPI Token，点击「保存连接」和「刷新应用列表」。即使填了服务地址，也仍需挂载数据库。工作室在挂载的数据库里校验 Token，只更新对应用户已匹配的普通链接卡片。数据库结构变化可能导致不兼容。
-4. 想在导航页直接换主题，请继续阅读[插件安装与配对](docs/plugin.md)。标准版使用宿主窗口。需要拖动左边缘调宽度的右下角面板，请选择悬浮版。
+4. 想在导航页直接换主题，请继续阅读[插件安装与配对](docs/plugin.md)。标准版使用宿主窗口，悬浮版从右下角打开。两版均可拖动左边缘调整宽度。
 
 ### 绿联 NAS
 
@@ -120,7 +141,7 @@ docker compose -f compose.yaml -f compose.ugreen.yaml up -d --build
 
 ## 共建主题市场
 
-六套内置主题可以离线使用。社区图稿由作者在自己的公开仓库托管，主仓库只维护[审核目录](market/index.json)。点击「投稿主题」可预填 GitHub Issue，由投稿人确认发送。联网插件和工作室直接读取审核通过的版本，列表只显示主题名和四枚预览，打开或应用时才下载整套。工作室不会自动上传站点、图稿或提示词。
+内置主题可以离线使用。社区图稿由作者在自己的公开仓库托管，主仓库只维护[审核目录](market/index.json)。点击「投稿主题」可预填 GitHub Issue，由投稿人确认发送。联网插件和工作室直接读取审核通过的版本，列表只显示主题名和四枚预览，打开或应用时才下载整套。工作室不会自动上传站点、图稿或提示词。
 
 - 新主题须包含 [48 个必备应用](CONTRIBUTING.md#新主题至少覆盖这-48-项)，可以继续增加。每个必备应用使用独立图稿，别名仅用来匹配。
 - 可以单独补一枚图标，或为现有应用补一个常见别名。按[贡献指南](CONTRIBUTING.md)导出、打包和校验，再提交公开素材。
@@ -152,4 +173,4 @@ npm run check -- --ui
 
 ## 许可
 
-项目代码采用 [GPL-3.0-only](LICENSE)。界面使用 SunnyUI，第三方依赖声明见 [third-party.txt](public/third-party.txt)。本项目由社区独立维护。
+项目代码采用 [GPL-3.0-only](LICENSE)。界面使用 SunnyUI，第三方依赖声明见 [third-party.txt](public/third-party.txt)。原标图稿见[逐项来源](docs/originals.md)和[上游署名及许可](docs/market-plan.md#项目原标的署名与来源)。各项目的名称、标志和商标归原权利人所有。本项目由社区独立维护。

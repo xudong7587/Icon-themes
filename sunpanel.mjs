@@ -425,7 +425,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
  const normalized=id=>db.prepare('SELECT image FROM shape_icons WHERE source=?').get(id)?.image;
  const masterFor=id=>db.prepare('SELECT master FROM theme_small_cache WHERE small=? ORDER BY rowid DESC LIMIT 1').get(id)?.master||db.prepare('SELECT master FROM icon_masters WHERE small=?').get(id)?.master||id;
  const smallFor=master=>fullSmall(master)||db.prepare('SELECT small FROM theme_small_cache WHERE master=?').get(master)?.small||db.prepare('SELECT small FROM icon_masters WHERE master=? ORDER BY rowid DESC LIMIT 1').get(master)?.small;
- const {market,remove,resolveItem,syncCommunity}=library({db,nas,items,storeFile});
+ const {market,remove,resolveItem,syncCommunity,byIconKey,originalCoverage}=library({db,nas,items,storeFile});
  const syncDefaults=nas?null:defaultUpdates({db,storeFile,resolveItem,searchApps});
  function checkUpdates(){
   if(nas)return;
@@ -433,7 +433,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
   void syncCommunity?.();
  }
  for(const theme of themes())themeFiles(theme);
- const match=createMatch({db,generate,sheets,storeFile,themeFiles,compose,smallFor,nas,resolveItem});
+ const match=createMatch({db,generate,sheets,storeFile,themeFiles,compose,smallFor,nas,resolveItem,originalCoverage});
 
  // Keep library IDs stable. Built-ins and unbound additions never supply a
  // remote card ID. Prefer an existing binding, then a unique keyword match.
@@ -442,7 +442,10 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
   const mapped=new Map();
   for(const target of cards){
    const prior=target.previous.map(ref=>byRef.get(ref)).filter(Boolean);
-   const item=byRef.get(target.ref)||(prior.length===1&&prior[0])||resolveItem(target.title);
+   // A deliberate per-card selection takes precedence over a saved title.
+   // Never interpret a key as a remote card reference, path or URL.
+   const item=target.iconKey ? byIconKey(target.iconKey)
+    : byRef.get(target.ref)||(prior.length===1&&prior[0])||resolveItem(target.title);
    if(!item)continue;
    const group=mapped.get(item.ref)||[];
    group.push(target);mapped.set(item.ref,group);
@@ -460,7 +463,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
    db.exec('BEGIN IMMEDIATE');
    try{
     for(const card of cards){
-     if(bound.has(card))continue;
+     if(bound.has(card)||card.iconKey)continue;
      const image=card.read(),same=resolveItem(card.title);
      if(same){refs.add(same.ref);continue}
      put.run(card.ref,card.title,image?storeFile(image,'image/png'):storeFile(placeholder,'image/svg+xml'));

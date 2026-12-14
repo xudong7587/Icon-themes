@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {readIconBinding} from './scripts/catalog-binding.mjs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
@@ -61,7 +62,10 @@ export function sunBridge(conf,history,picture){
         // editable only_name cannot impersonate a catalog or another user's item.
         const ref='card:'+owner+':'+row.id+':'+hash(external+'|'+lan+'|'+(row.only_name||'')).slice(0,24);
         if(external||lan)remember.run(owner,ref,external,lan);
-        return {id:row.id,title:row.title||ref,ref,card,external,lan,previous:[],read:()=>readIcon(card.icon?.src)};
+        const src=card.icon?.src;
+        const iconKey=card.icon?.type===2 ? readIconBinding(src)?.key : undefined;
+        return {id:row.id,title:row.title||ref,ref,card,external,lan,iconKey,previous:[],
+          read:()=>readIcon(iconKey ? src.slice(0,src.indexOf('#')) : src)};
       });
       // Preserve a prior binding after a card is recreated, only for a unique link.
       for(const old of history.prepare('SELECT * FROM icon_link_history WHERE owner=?').all(owner)){
@@ -75,7 +79,8 @@ export function sunBridge(conf,history,picture){
       const changed=[];
       for(const {target,image,ref} of result){
         if(!cards.includes(target))throw Error('SunPanel 卡片已变化，请刷新重试');
-        const src=publish(image),{card,id,external,lan}=target;
+        const {card,id,external,lan,iconKey}=target;
+        const src=publish(image)+(iconKey?'#icon-themes-key='+iconKey:'');
         if(card.icon?.src===src&&card.icon?.type===2)continue;
         history.prepare('INSERT OR IGNORE INTO original_card_icons VALUES(?,?,?,?)')
           .run(owner,id,hash(external+'|'+lan),JSON.stringify(card.icon??null));

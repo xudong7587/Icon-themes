@@ -37,7 +37,7 @@ test('中英文功能词、部分关键字和常见变体不被当成名称精�
   for (const [query,key] of [
     ['音乐播放器','navidrome'],['ＭｕＳＩＣ player','navidrome'],['音樂','navidrome'],
     ['搜索','pan-sou'],['我的视频播放器','jellyfin'],['数据库管理','db'],['資料庫','db'],
-    ['网路服务','lucky'],['網絡服務','lucky'],['反向','lucky']
+    ['网路服务','lucky'],['網絡服務','lucky'],['反向','lucky'],['反代','lucky']
   ]) {
     const first=find(query)[0];
     assert.equal(first.item.key,key,query);

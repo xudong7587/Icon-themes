@@ -1,6 +1,7 @@
 import {attachCard,detachCard} from './local-theme.js';
 import {watchEditor} from './editor.js';
 import {openEditorPicker} from './chooser.js';
+import {warmPreviews} from './gallery.js';
 import {SunPanelWidgetElement} from '@sun-panel/micro-app';
 import {css, html} from 'lit';
 
@@ -10,6 +11,7 @@ export class ThemeCard extends SunPanelWidgetElement {
   onInitialized() {
     attachCard(this);
     cards.add(this);
+    warmPreviews(file=>this.getAssetPath(file));
     stopEditor??=watchEditor(options=>openEditorPicker(options,file=>cards.values().next().value.getAssetPath(file)));
   }
   disconnectedCallback() {
@@ -36,7 +38,7 @@ export class ThemeCard extends SunPanelWidgetElement {
     this.spCtx.api.window.open({
       componentName: 'themes-picker', title: 'Icon-themes',
       windowConfig: {width: Math.min(innerWidth - 16, 960), height: Math.min(innerHeight - 16, 800),
-        showFullscreenBtn: true, resize: true}
+        showFullscreenBtn: true, resize: true, showMask: true, closeOnMask: true}
     });
   }
 }

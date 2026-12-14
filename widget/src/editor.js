@@ -1,7 +1,10 @@
+import {readIconBinding,validKey,validTheme} from '../../scripts/catalog-binding.mjs';
+
 // Sun-Panel 2.0.2 renders its add/edit dialog outside .sun-main. Limit the
 // integration to the image-address row of the native link form. Leave the
 // upload control, the Save button and all unrelated dialogs to Sun-Panel.
-const uploadSelector='.edit-template-container form.n-form .n-upload input.n-upload-file-input[type=file]';
+const formSelector='.edit-template-container form';
+const uploadSelector=formSelector+' .n-upload input[type=file]';
 const rowClass='sunny-icon-sources';
 const style=`
 .${rowClass} {flex-wrap:wrap;align-items:center}
@@ -9,21 +12,23 @@ const style=`
 .${rowClass} > .n-upload {width:auto;flex:none}
 .${rowClass} > .sunny-icon-choose {display:inline-flex;align-items:center;justify-content:center;gap:4px;
   min-height:28px;padding:0 8px;cursor:pointer;white-space:nowrap;color:inherit;
-  font:inherit;font-size:14px;border-radius:10px;border:1px solid currentColor;
+  font:inherit;font-size:14px;line-height:1.2;border-radius:10px;border:1px solid currentColor;
   border-color:color-mix(in srgb,currentColor 20%,transparent);background:transparent}
 .${rowClass} > .sunny-icon-choose:hover {border-color:currentColor}
 .${rowClass} > .sunny-icon-choose:focus-visible {outline:2px solid currentColor;outline-offset:1px}
-@media (max-width:540px) {
+@media (max-width:560px) {
  .${rowClass} > .n-input {flex-basis:100%;margin-right:0}
- .${rowClass} > .sunny-icon-choose {min-height:32px}
+ .${rowClass} > .sunny-icon-choose {font-size:13px;padding-inline:6px}
 }
-@media (max-width:355px) {.${rowClass} > .sunny-icon-choose svg {display:none}}`;
+@media (max-width:385px) {
+ .${rowClass} > .sunny-icon-choose svg {display:none}
+ .${rowClass} > .sunny-icon-choose,.${rowClass} .n-button {font-size:12px;padding-inline:5px}
+}`;
 
 // Use a self-contained value rather than a temporary blob URL or a path into
 // the plugin installation. Sun-Panel only persists it on explicit form Save.
-async function iconAddress({src,themeId}) {
-  if (typeof src!=='string' || typeof themeId!=='string' || themeId.length>64 ||
-      !/^sun-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(themeId))
+async function iconAddress({src,themeId,key}) {
+  if (typeof src!=='string' || !validTheme(themeId) || !validKey(key))
     throw Error('图标来源不正确，请重新选择');
   if (!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(src)) {
     const uri=new URL(src,location.href);
@@ -40,32 +45,32 @@ async function iconAddress({src,themeId}) {
   canvas.getContext('2d').drawImage(image,0,0);
   const data=canvas.toDataURL('image/webp',0.94);
   if (!/^data:image\/(webp|png);base64,/.test(data)) throw Error('浏览器无法转换该图标');
-  return data+'#icon-themes='+themeId;
+  return data+'#'+new URLSearchParams({'icon-themes':themeId,key});
 }
 
 function mount(upload,openPicker) {
   const form=upload.closest('form');
   const row=upload.closest('.n-upload').parentElement;
-  const title=form.querySelector('input[type=text][maxlength="20"]');
-  const field=row.querySelector(':scope > .n-input input[type=text]');
+  const field=row.querySelector(':scope > .n-input input:is([type=text],[type=url])');
   const imageMode=form.querySelector('input[type=radio][name=iconType][value="2"]');
-  if (!title || !field || !imageMode || row.classList.contains(rowClass)) return;
+  if (!field || !imageMode || row.classList.contains(rowClass)) return;
   const anchor=document.createElement('button');
   anchor.type='button';
   anchor.className='sunny-icon-choose';
   anchor.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">'+
     '<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.5 2 2 0 0 1 1.5-3.4h1A4 4 0 0 0 21 10c0-4-4-7-9-7Z"/>'+
-    '<circle cx="7.5" cy="12" r=".7"/><circle cx="10.5" cy="8" r=".7"/><circle cx="15.5" cy="8.5" r=".7"/></svg>从主题挑选';
+    '<circle cx="7.5" cy="12" r=".7"/><circle cx="10.5" cy="8" r=".7"/><circle cx="15.5" cy="8.5" r=".7"/></svg>从 Icon-themes 获取';
   anchor.setAttribute('aria-haspopup','dialog');
   row.classList.add(rowClass);
-  row.append(anchor);
+  upload.closest('.n-upload').after(anchor);
   let cancel;
-  const valid=()=>anchor.isConnected && row.contains(upload) && row.contains(field) && form.contains(title);
+  const valid=()=>anchor.isConnected && row.contains(upload) && row.contains(field) && form.contains(imageMode);
   anchor.onclick=()=>{
     cancel?.();
     const before=field.value;
+    const title=form.querySelector('input[type=text][maxlength="20"]');
     cancel=openPicker({
-      name:title.value.trim(),anchor,
+      name:title?.value.trim()||'',anchor,binding:readIconBinding(before),
       async onSelect(icon) {
         const value=await iconAddress(icon);
         if (icon.isOpen && !icon.isOpen()) return;
@@ -101,7 +106,9 @@ export function watchEditor(openPicker) {
   const observer=new MutationObserver(records=>{
     for (const entry of active.values()) if (!entry.valid()) return refresh();
     for (const event of records) for (const node of event.addedNodes) {
-      if (node.nodeType===1 && (node.matches(uploadSelector) || node.querySelector(uploadSelector))) return refresh();
+      // The host may insert the upload, address field and image radio in separate renders.
+      if (node.nodeType===1 && (node.matches('input') || node.querySelector('input')) &&
+          (node.closest(formSelector) || node.querySelector(formSelector))) return refresh();
     }
   });
   observer.observe(document.body,{childList:true,subtree:true});

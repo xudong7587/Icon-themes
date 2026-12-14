@@ -5,7 +5,18 @@ import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {createHost} from './host.mjs';
+import {readIconBinding} from '../../scripts/catalog-binding.mjs';
 
+const legacy='data:image/webp;base64,AA==#icon-themes=sun-ios4';
+assert.deepEqual(readIconBinding(legacy),{themeId:'sun-ios4',key:undefined});
+assert.deepEqual(readIconBinding(legacy+'&key=home%2Dassistant'),{themeId:'sun-ios4',key:'home-assistant'});
+const uploaded='/uploads/sunny-icons/'+'b'.repeat(64)+'.png#icon-themes-key=lucky';
+assert.deepEqual(readIconBinding(uploaded),{key:'lucky'});
+for(const value of [uploaded+'&key=emby',uploaded.replace('sunny-icons/','../'),uploaded.replace('lucky','-lucky'),
+  'https://example.invalid/#icon-themes=sun-ios4&key=lucky',legacy+'&key=x&key=y',
+  legacy+'&key=%22',legacy+'&key=',legacy+'&key='+'a'.repeat(65),undefined]){
+  assert.equal(readIconBinding(value),undefined);
+}
 const {mock}=createHost(process.argv[2] || fileURLToPath(new URL('../packages',import.meta.url)));
 const browser=await chromium.launch({headless:true});
 try {
@@ -24,7 +35,7 @@ try {
       return route.abort();
     });
     await page.addInitScript(()=>{
-      window.testUserCache={get:async key=>key==='builtin-theme-v1'?'sun-ios4':undefined,set:async()=>{}};
+      window.testUserCache={get:async key=>key==='builtin-theme-v1'?localStorage.getItem('theme')||'sun-ios4':undefined,set:async()=>{}};
     });
     await page.goto(origin+'/'+variant);
     await page.locator('#valid .item-icon[data-sunny-'+(variant==='dock'?'dock-':'')+'icon]').waitFor();
@@ -50,11 +61,14 @@ try {
     });
     const host=page.locator('#native-editor');
     const address=host.getByLabel('图像地址');
-    const open=host.getByRole('button',{name:'从主题挑选'});
-    const picker=page.getByRole('dialog',{name:'从主题挑选'});
+    const open=host.getByRole('button',{name:'从 Icon-themes 获取'});
+    const picker=page.getByRole('dialog',{name:'从 Icon-themes 获取'});
+    const search=picker.getByLabel('按功能或名称推荐图标');
+    const lucky=picker.getByRole('button',{name:'选用 Lucky',exact:true});
     const exact=picker.getByRole('button',{name:'选用 Emby',exact:true});
     await open.waitFor();
-    assert.equal(await page.getByRole('button',{name:'从主题挑选'}).count(),1);
+    assert.equal(await page.getByRole('button',{name:'从 Icon-themes 获取'}).count(),1);
+    assert.equal(await open.evaluate(el=>el.previousElementSibling.classList.contains('n-upload')),true);
     for (const width of [1440,390,320]) {
       await page.setViewportSize({width,height:820});
       const rect=await open.boundingBox();
@@ -63,19 +77,57 @@ try {
       await exact.waitFor();
       assert.match(await picker.getByLabel('选择图标主题').locator('option:checked').innerText(),/iOS4/);
       assert.ok(await picker.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+      const full=await picker.boundingBox(),control=await search.boundingBox();
+      await search.fill('反代');
+      const title=picker.getByRole('button',{name:'选用 Nginx Proxy Manager'}).locator('strong');
+      await title.waitFor();
+      assert.ok(await title.evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1));
+      assert.ok((await picker.boundingBox()).height<full.height-70);
+      const filtered=await search.boundingBox();
+      assert.ok(Math.abs(control.y-filtered.y)<1 && Math.abs(control.x-filtered.x)<1);
       await page.keyboard.press('Escape');
       await picker.waitFor({state:'detached'});
       assert.equal(await address.inputValue(),'/original.png');
       assert.equal(await host.getAttribute('data-edited'),null);
       assert.equal(await open.evaluate(el=>el===document.activeElement),true);
     }
+    // Image mode can mount in phases, with no title while the user chooses.
+    await host.getByLabel('标题').fill('');
+    await host.evaluate(el=>{
+      const radio=el.querySelector('input[type=radio]');
+      radio.remove();
+      el.radio=radio;
+    });
+    await open.waitFor({state:'detached'});
+    await host.evaluate(el=>el.querySelector('form').prepend(el.radio));
+    await open.click();
+    assert.ok(await picker.locator('.pick-tile').count()>=161);
+    await search.fill('不存在的服务关键词abc');
+    await picker.getByRole('status').waitFor();
+    assert.equal(await picker.locator('.pick-tile').count(),0);
+    await picker.getByRole('button',{name:'清空关键词'}).click();
+    assert.equal(await search.inputValue(),'');
+    await search.fill('Lukcy');
+    await lucky.waitFor();
+    await search.fill('Lucky 反向代理');
+    await lucky.waitFor();
+    await search.fill('反代');
+    await lucky.waitFor();
+    assert.ok(await picker.locator('.pick-tile').count()<30);
+    await lucky.click();
+    await picker.waitFor({state:'detached'});
+    const saved=await address.inputValue();
+    assert.deepEqual(readIconBinding(saved),{themeId:'sun-ios4',key:'lucky'});
+    assert.equal(await host.getByLabel('标题').inputValue(),'');
+    assert.equal(await host.getAttribute('data-saved'),null);
     await host.getByLabel('标题').fill('私人电台');
     await open.click();
-    await picker.getByLabel('按功能或名称推荐图标').fill('音乐播放器');
+    assert.equal(await lucky.getAttribute('aria-pressed'),'true');
+    await search.fill('音乐播放器');
     await picker.getByRole('button',{name:'选用 Navidrome',exact:true}).click();
     await picker.waitFor({state:'detached'});
     const value=await address.inputValue();
-    assert.match(value,/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*#icon-themes=sun-ios4$/);
+    assert.match(value,/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*#icon-themes=sun-ios4&key=navidrome$/);
     assert.deepEqual(await address.evaluate(async input=>{
       const image=new Image();
       image.src=input.value;
@@ -95,6 +147,23 @@ try {
     await open.waitFor({state:'detached'});
     assert.equal(await address.inputValue(),value);
     assert.equal(await host.getByRole('button',{name:'本地上传'}).count(),1);
+    // Simulate a persisted native card after reload. Its explicit service
+    // beats an exact name match, and survives title changes and hidden titles.
+    await page.evaluate(()=>localStorage.setItem('theme','sun-macos'));
+    await page.reload();
+    await page.locator('#valid .item-icon[data-sunny-'+(variant==='dock'?'dock-':'')+'icon]').waitFor();
+    await page.evaluate(uri=>{
+      const card=document.querySelector('#valid');
+      const icon=card.querySelector('.item-icon');
+      const image=new Image();
+      image.src=uri;icon.replaceChildren(image);
+    },saved);
+    const applied=page.locator('#valid .item-icon[data-sunny-'+(variant==='dock'?'dock-':'')+'icon=lucky]');
+    await applied.waitFor();
+    await page.locator('#valid .item-card-title').evaluate(el=>el.remove());
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await applied.count(),1);
+    assert.equal(await applied.locator('img').getAttribute('src'),saved);
     assert.deepEqual(errors,[]);
     await page.close();
     console.log(variant,'native editor passed');

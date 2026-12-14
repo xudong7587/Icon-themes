@@ -65,7 +65,7 @@ try{
   await page.reload();
   await by('.theme-card').first().waitFor();
   assert.equal(await by('dialog[open]').count(),0);
-  assert.equal(await by('.theme-card').count(),6);
+  assert.equal(await by('.theme-card').count(),bundled.length);
   await capture('gallery');
   const browseSearch=by('.theme-browse-tools input'),gallerySearch=by('#themeSearch');
   await gallerySearch.fill('Emby Server');
@@ -180,7 +180,7 @@ try{
   assert.equal(checks,leftGallery);
   page.off('request',traffic);
   await capture('market');
-  assert.deepEqual(await by('.market-preview').evaluateAll(cards=>cards.map(c=>c.querySelectorAll('img').length)),Array(6).fill(4));
+  assert.deepEqual(await by('.market-preview').evaluateAll(cards=>cards.map(c=>c.querySelectorAll('img').length)),Array(bundled.length).fill(4));
   assert.equal(await by('.market-info p').count(),0);
   // Keep the community card visible to the real IntersectionObserver, with no remote I/O.
   await page.evaluate(async()=>{
@@ -265,9 +265,9 @@ try{
   assert.ok(await toggle.evaluate(el=>el===document.activeElement));
   const search=by('.market-search input');
   await search.fill('Sunny');
-  assert.equal(await by('.market-item:visible').count(),6);
+  assert.equal(await by('.market-item:visible').count(),bundled.length);
   await search.fill('Emby Server');
-  assert.equal(await by('.market-item:visible').count(),6);
+  assert.equal(await by('.market-item:visible').count(),bundled.length);
   await button('玻璃').click();
   assert.equal(await by('.market-item:visible').count(),2);
   await by('.market-preview:visible').first().click();
@@ -281,12 +281,12 @@ try{
   await by('.market-cta').first().click();
   await by('.theme-icons').waitFor();await by('#closeSheet').click();
   await by('.theme-card').first().getByRole('button',{name:/删除/}).click();
-  await by('.theme-card').nth(5).waitFor({state:'detached'});
+  await by('.theme-card').nth(bundled.length-1).waitFor({state:'detached'});
   await by('#marketPage').click();
   const install=by('.market-cta:not([data-added])');
   await install.click();
   await install.waitFor({state:'detached'});
-  assert.equal(await by('.market-cta[data-added]').count(),6);
+  assert.equal(await by('.market-cta[data-added]').count(),bundled.length);
   await by('#gallery').click();await by('#targetNas').click();
   await by('.theme-card').first().waitFor();
   assert.equal(await by('.theme-card').count(),5);
@@ -311,7 +311,7 @@ try{
   const title=by('.match-inputs input:not([type=file],[type=checkbox])');
   await by('.match-option').first().waitFor();
   assert.equal(await title.inputValue(),'新工具');
-  assert.equal(await by('.match-option input:checked').count(),6);
+  assert.equal(await by('.match-option input:checked').count(),bundled.length);
   await by('#gallery').click();await by('.apply-theme').first().click();
   await page.getByText(/已应用 · 1 个图标/).waitFor();
   const cards=db.prepare('SELECT only_name,card_data FROM item_card ORDER BY id').all();
@@ -320,6 +320,20 @@ try{
   assert.match(art[0],/^\/uploads\/sunny-icons\/[a-f0-9]{64}\.png$/);
   assert.deepEqual(art.slice(1),['old','old','old']);
   assert.equal(readFileSync(join(panel,art[0])).readUInt32BE(16),256);
+  // A native image selection overrides an existing title binding on this card
+  // alone, even after writing a different image back to the Sun-Panel database.
+  const prior=JSON.parse(cards[1].card_data);
+  prior.icon={type:2,src:'data:image/webp;base64,AA==#icon-themes=sun-ios4&key=lucky'};
+  db.prepare('UPDATE item_card SET card_data=? WHERE id=2').run(JSON.stringify(prior));
+  const installed=(await (await post('/sun/list')).json()).themes;
+  for (const name of ['Macos','项目原标','iOS4']) {
+    const expected=bundled.find(t=>t.name===name).icons.find(i=>i.key==='lucky').small;
+    const response=await post('/sun/applyTheme',{theme:installed.find(t=>t.name===name).id});
+    assert.equal(response.status(),200);
+    const saved=db.prepare('SELECT card_data FROM item_card ORDER BY id').all().map(c=>JSON.parse(c.card_data).icon.src);
+    assert.equal(saved[1],'/uploads/sunny-icons/'+expected+'.png#icon-themes-key=lucky');
+    assert.deepEqual(saved.slice(2),['old','old']);
+  }
   await by('#marketPage').click();await by('.market-item').first().waitFor();
   await toggle.click();await manifest.fill(raw);
   for(const width of [1200,1199,961,960,835,390,320]){
