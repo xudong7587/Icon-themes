@@ -1,7 +1,7 @@
 name: sunny-icon-studio
 services:
   studio:
-    image: sunny-icon-studio:1.2.2
+    image: sunny-icon-studio:1.2.3
     build:
       context: .
     restart: unless-stopped

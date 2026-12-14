@@ -328,6 +328,42 @@ try{
   await by('#generatePage').click();await by('.sun-row').first().waitFor();
   assert.equal(await by('#wholeMode').getAttribute('aria-pressed'),'true');
   await capture('whole');
+  const reference=by('.theme-manager'),target=by('.sun-row').filter({has:page.getByText('Emby',{exact:true})});
+  const referencePreview=target.locator('.sun-identity img');
+  const appliedSrc=await referencePreview.getAttribute('src');
+  const artFor=name=>'/sun-asset/'+bundled.find(t=>t.name===name).icons.find(i=>i.key==='emby').master;
+  assert.match(await reference.innerText(),/主题参考.*项目原标/s);
+  await reference.locator('summary').press('Enter');
+  assert.deepEqual(await reference.getByRole('button').allTextContents(),['参考本套主题']);
+  await target.getByRole('button',{name:'沿用当前'}).click();
+  await target.getByRole('switch').click();
+  await target.getByAltText('项目原标 参考图').waitFor();
+  assert.equal(await referencePreview.getAttribute('src'),artFor('项目原标'));
+  const [themeId]=await reference.getByRole('combobox').selectOption({label:'iOS4'});
+  assert.equal(await referencePreview.getAttribute('src'),artFor('项目原标'));
+  await button('参考本套主题').click();
+  await target.getByAltText('iOS4 参考图').waitFor();
+  assert.equal(await referencePreview.getAttribute('src'),artFor('iOS4'));
+  assert.equal(await target.locator('.sun-picks [aria-pressed=true] img').getAttribute('src'),appliedSrc);
+  await by('.extra-actions summary').click();
+  await button('保存当前主题').waitFor();
+  await page.keyboard.press('Escape');
+  for(const width of [1440,1200,1199,961,960,835,390,320]){
+    await page.setViewportSize({width,height:900});
+    await reference.scrollIntoViewIfNeeded();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    assert.equal(await reference.getByRole('combobox').inputValue(),themeId);
+    if([1440,390,320].includes(width))await capture('theme-reference-'+width);
+  }
+  await page.setViewportSize({width:1440,height:920});
+  // This instance has no API key. Verify the request without contacting an image service.
+  const [generated]=await Promise.all([page.waitForRequest(origin+'/sun/generate'),target.getByRole('button',{name:'生成',exact:true}).click()]);
+  assert.equal(generated.postDataJSON().referenceTheme,Number(themeId));
+  assert.equal('/sun-asset/'+generated.postDataJSON().referenceImage,artFor('iOS4'));
+  await target.getByText(/填写图片 API Key/).waitFor();
+  await target.getByRole('switch').click();
+  await target.getByAltText('当前图标').waitFor();
+  assert.equal(await referencePreview.getAttribute('src'),appliedSrc);
   await by('#matchMode').click();await by('.match-option').first().waitFor();
   await capture('match');
   await by('#preferences').click();await button('SunPanel').click();
@@ -350,21 +386,25 @@ try{
   const cards=db.prepare('SELECT only_name,card_data FROM item_card ORDER BY id').all();
   assert.ok(cards.every(c=>c.only_name===''));
   const art=cards.map(c=>JSON.parse(c.card_data).icon.src);
-  assert.match(art[0],/^\/uploads\/sunny-icons\/[a-f0-9]{64}\.png$/);
+  assert.match(art[0],/^\/uploads\/sunny-icons\/[a-f0-9]{64}\.png#icon-themes-write=\d{13}$/);
   assert.deepEqual(art.slice(1),['old','old','old']);
-  assert.equal(readFileSync(join(panel,art[0])).readUInt32BE(16),256);
+  assert.equal(readFileSync(join(panel,art[0].split('#')[0])).readUInt32BE(16),256);
   // A native image selection overrides an existing title binding on this card
   // alone, even after writing a different image back to the Sun-Panel database.
   const prior=JSON.parse(cards[1].card_data);
   prior.icon={type:2,src:'data:image/webp;base64,AA==#icon-themes=sun-ios4&key=lucky'};
   db.prepare('UPDATE item_card SET card_data=? WHERE id=2').run(JSON.stringify(prior));
   const installed=(await (await post('/sun/list')).json()).themes;
-  for (const name of ['Macos','项目原标','iOS4']) {
+  let previous=Number(art[0].split('=')[1]);
+  for (const name of ['Macos','项目原标','iOS4','iOS4']) {
     const expected=bundled.find(t=>t.name===name).icons.find(i=>i.key==='lucky').small;
     const response=await post('/sun/applyTheme',{theme:installed.find(t=>t.name===name).id});
     assert.equal(response.status(),200);
     const saved=db.prepare('SELECT card_data FROM item_card ORDER BY id').all().map(c=>JSON.parse(c.card_data).icon.src);
-    assert.equal(saved[1],'/uploads/sunny-icons/'+expected+'.png#icon-themes-key=lucky');
+    const write=Number(saved[0].split('=')[1]);
+    assert.ok(write>previous);
+    previous=write;
+    assert.equal(saved[1],'/uploads/sunny-icons/'+expected+'.png#icon-themes-write='+write+'&key=lucky');
     assert.deepEqual(saved.slice(2),['old','old']);
   }
   await by('#marketPage').click();await by('.market-item').first().waitFor();

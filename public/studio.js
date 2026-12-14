@@ -177,7 +177,7 @@ async function applyGalleryTheme(scope,theme,progress,label){
     show('已应用 '+(++n)+' / '+entries.length,n,entries.length);
    }
   }else if(!result.applied)throw Error('主题应用未完成，请重试');
-  show('已应用 · '+(result.individual?Object.keys(stored.icons).length:Object.keys(result.applied).length)+' 个图标',1,1);
+  show('已应用 · '+(result.individual?Object.keys(stored.icons).length:Object.keys(result.applied).length)+' 个图标'+(scope==='sun'?'，刷新 SunPanel 查看':''),1,1);
  }finally{polling=false}
 }
 async function themes(openId){

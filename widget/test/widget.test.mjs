@@ -47,7 +47,7 @@ test('配对、最小权限、市场、批量应用、撤销和修改密码失�
   const db=new DatabaseSync(':memory:');
   let version='v1';
   const actions=[];
-  const picker=createPicker({action:async(op,data)=>{
+  const picker=createPicker({lastWrite:()=>1722222222222,action:async(op,data)=>{
     actions.push(op);
     if(op==='pickerThemes')return [{id:2}];
     if(op==='market')return {themes:[{slug:'test'}]};
@@ -65,13 +65,14 @@ test('配对、最小权限、市场、批量应用、撤销和修改密码失�
     await assert.rejects(picker('exchange',{code,proof}));
     return token;
   };
-  for(const op of ['market','install','list','preview','coverage','apply','unpair']) {
+  for(const op of ['market','install','list','status','preview','coverage','apply','unpair']) {
     assert.ok((await picker(op,{},true,'')).unauthorized);
     assert.ok((await picker(op,{},false,'invalid')).unauthorized);
   }
   const token=await pair();
   const call=(op,data={})=>picker(op,data,false,token);
   assert.equal((await call('list')).themes[0].id,2);
+  assert.deepEqual(await call('status'),{write:1722222222222});
   assert.equal((await call('market')).themes[0].slug,'test');
   assert.deepEqual(await call('install',{slug:'test'}),{id:4});
   assert.deepEqual(await call('apply',{theme:2}),{applied:2,changed:1});
@@ -79,6 +80,7 @@ test('配对、最小权限、市场、批量应用、撤销和修改密码失�
   assert.deepEqual(actions,['pickerThemes','market','install','applyTheme']);
   await call('unpair');
   assert.ok((await call('market')).unauthorized);
+  assert.ok((await call('status')).unauthorized);
   const second=await pair(),pending=await picker('pair',{});
   await picker('approve',pending,true);
   version='v2';

@@ -289,3 +289,83 @@ test('投稿工具只复制显式的 PNG，不覆盖原清单，不读取本地�
   assert.throws(() => packTheme(extra, out, 'nas-macos'), /只能给已有 SunPanel 主题/);
   assert.deepEqual(readManifest(manifest), appended);
 });
+
+test('默认主题按收据排序，旧 iOS4 只修订原装图稿，保留删除、定制和改名', async () => {
+  const {previousIos4} = await import('../scripts/catalog-ios4.mjs');
+  const bundles = loadCatalog().filter(t => t.platform==='sun');
+  const expected = ['Macos','光感玻璃','iOS4','拟物','磨砂玻璃','新拟态','项目原标'];
+  assert.deepEqual(bundles.map(t=>t.name),expected);
+  const ios = bundles.find(t=>t.id==='sun-ios4');
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`CREATE TABLE items(id INTEGER PRIMARY KEY,title TEXT,ref TEXT UNIQUE,image TEXT);
+      CREATE TABLE themes(id INTEGER PRIMARY KEY,name TEXT,icons TEXT,editor TEXT);
+      CREATE TABLE shape_icons(source TEXT PRIMARY KEY,image TEXT);
+      CREATE TABLE shape_smalls(master TEXT PRIMARY KEY,small TEXT);
+      CREATE TABLE icon_masters(small TEXT PRIMARY KEY,master TEXT);`);
+    const cfg = {db, nas:false, marketRepo:'', bundles,
+      items:()=>db.prepare('SELECT * FROM items').all(), storeFile:()=>{}};
+    const api=library(cfg);
+    const id=api.market('market').themes.find(t=>t.slug===ios.id).installed;
+    const read=()=>db.prepare('SELECT * FROM themes WHERE id=?').get(id);
+    const list=()=>db.prepare('SELECT * FROM themes ORDER BY id DESC').all();
+    assert.deepEqual(api.orderThemes(list()).map(t=>t.name),expected);
+    const item=key=>api.byIconKey(key).id;
+    const icons=JSON.parse(read().icons);
+    for(const [key,[master,small]] of previousIos4)icons[item(key)]=key==='brave'?master:small;
+    icons[item('lidarr')]='user-art';
+    delete icons[item('ntfy')];
+    db.prepare('UPDATE themes SET name=?,icons=? WHERE id=?').run('我喜欢的图标',JSON.stringify(icons),id);
+    db.prepare('UPDATE catalog_installs SET version=1 WHERE slug=?').run(ios.id);
+    db.prepare("INSERT INTO themes(name,icons) VALUES('iOS4',?)").run(JSON.stringify(icons));
+    const updated=library(cfg);
+    const corrected=JSON.parse(read().icons);
+    for(const key of previousIos4.keys()){
+      if(key==='lidarr'||key==='ntfy')continue;
+      assert.equal(corrected[item(key)],ios.icons.find(i=>i.key===key).master);
+    }
+    assert.equal(corrected[item('lidarr')],'user-art');
+    assert.equal(corrected[item('ntfy')],undefined);
+    assert.equal(read().name,'我喜欢的图标');
+    const rows=updated.orderThemes(list());
+    assert.equal(rows[3].id,id);
+    assert.deepEqual(JSON.parse(rows[0].icons),icons);
+    assert.equal(updated.market('market').themes.find(t=>t.slug===ios.id).update,false);
+    assert.equal(updated.market('install',{slug:ios.id}).id,id);
+    // A very early Studio stored this icon against a live card ID and
+    // never wrote its catalog_keys row, even after the first migration.
+    const studio=item('icon-themes');
+    db.prepare('UPDATE items SET ref=? WHERE id=?').run('card:legacy',studio);
+    db.prepare('DELETE FROM catalog_keys WHERE item=?').run(studio);
+    corrected[studio]=previousIos4.get('icon-themes')[0];
+    db.prepare('UPDATE themes SET icons=? WHERE id=?').run(JSON.stringify(corrected),id);
+    const duplicate=db.prepare('INSERT INTO items(title,ref) VALUES(?,?)').run('主题工作室','custom:duplicate').lastInsertRowid;
+    library(cfg);
+    assert.equal(JSON.parse(read().icons)[studio],corrected[studio]);
+    db.prepare('DELETE FROM items WHERE id=?').run(duplicate);
+    const recovered=library(cfg);
+    assert.equal(recovered.byIconKey('icon-themes').id,studio);
+    assert.equal(JSON.parse(read().icons)[studio],ios.icons.find(i=>i.key==='icon-themes').master);
+    updated.remove(id);
+    db.prepare('DELETE FROM themes WHERE id=?').run(id);
+    library(cfg);
+    assert.equal(read(),undefined);
+  } finally {db.close()}
+});
+
+test('iOS4 修订图标均使用一致的透明圆角和居中边距', async () => {
+  const {previousIos4} = await import('../scripts/catalog-ios4.mjs');
+  const ios = loadCatalog().find(t=>t.id==='sun-ios4');
+  let alpha;
+  for (const key of previousIos4.keys()) {
+    const {small}=ios.icons.find(i=>i.key===key);
+    const {data}=PNG.sync.read(readFileSync(assetPath(small,256)));
+    const mask=data.filter((_,i)=>i%4===3);
+    alpha??=mask;
+    assert.ok(mask.equals(alpha),key);
+    assert.equal(mask[20*256+20],0);
+    assert.equal(mask[128*256+128],255);
+    for (const j of [5,250])assert.equal(mask[j*256+128]+mask[128*256+j],0);
+    for (const j of [6,249])assert.equal(mask[j*256+128]+mask[128*256+j],510);
+  }
+});

@@ -111,7 +111,8 @@ export function createPicker(sun, db, revision, lifetime) {
       return {};
     }
     if (route === 'market' || route === 'install' || route === 'coverage') return sun.action(route, data);
-    if (route === 'list') return {themes: await sun.action('pickerThemes', {})};
+    if (route === 'status') return {write:sun.lastWrite()};
+    if (route === 'list') return {themes: await sun.action('pickerThemes', {}),write:sun.lastWrite()};
     if (route === 'apply') {
       if (busy) throw Error('主题正在应用，请稍后重试');
       busy = true;

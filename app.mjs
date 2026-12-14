@@ -89,7 +89,7 @@ const frameOrigins=[process.env.SUNPANEL_WIDGET_ORIGIN,process.env.SUNPANEL_WIDG
 }).join(' ')||"'self'";
 http.createServer(async(req,res)=>{
  let route;try{route=new URL(req.url,'http://localhost').pathname}catch{res.writeHead(400);return res.end()}
- const widgetPage=route==='/widget';
+ const widgetPage=route==='/widget'||route==='/widget-status';
  const send=(status,data,type='application/json',cache='no-store')=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':cache,'X-Content-Type-Options':'nosniff',...(widgetPage?{}:{'X-Frame-Options':'DENY'}),'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors "+(widgetPage?frameOrigins:"'none'")});res.end(type==='application/json'?JSON.stringify(data):data)};
  const token=req.headers.cookie?.match(/(?:^|; )studio=([a-f0-9]{64})(?:;|$)/)?.[1],auth=token&&sessionDb.prepare('SELECT 1 FROM sessions WHERE id=? AND expires>? AND revision=?').get(digest(token),Date.now(),config.ADMIN_SALT);
  try{
@@ -99,9 +99,10 @@ http.createServer(async(req,res)=>{
   }
   if(req.method==='GET'){
    if(route==='/health')return send(200,{ok:true});
+   if(route==='/widget-status')return send(200,'<!doctype html><meta charset="utf-8"><script src="/picker-status.js"></script>',mime['.html']);
    if(widgetPage)return send(200,fs.readFileSync('public/widget.html'),mime['.html']);
    if(route==='/widget-connect')return send(200,fs.readFileSync('public/'+(auth?'widget-connect.html':'signin.html')),mime['.html']);
-   if(['/picker.js','/picker-glass.js','/market.css','/market.js'].includes(route))return send(200,fs.readFileSync('public'+route),mime[path.extname(route)]);
+   if(['/picker.js','/picker-status.js','/picker-glass.js','/market.css','/market.js'].includes(route))return send(200,fs.readFileSync('public'+route),mime[path.extname(route)]);
    const asset=route.match(/^\/market-asset\/([a-f0-9]{64})$/);
    if(asset){const bytes=marketImage(asset[1]);return bytes?send(200,bytes,mime['.png']):send(404,{})}
    if(route==='/')return send(200,fs.readFileSync('public/'+(auth?'studio.html':'signin.html')),mime['.html']);
@@ -120,7 +121,7 @@ http.createServer(async(req,res)=>{
   }
   if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return send(403,{error:'请求来源无效'});
   const data=await payload(req);
-  if(/^\/picker\/(pair|approve|exchange|list|preview|apply|market|install|coverage|unpair)$/.test(route)){
+  if(/^\/picker\/(pair|approve|exchange|list|status|preview|apply|market|install|coverage|unpair)$/.test(route)){
    const result=await picker(route.slice(8),data,auth,(req.headers.authorization||'').replace(/^Bearer /,''));
    return send(result.unauthorized?401:200,result);
   }

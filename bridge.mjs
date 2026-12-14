@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {readIconBinding} from './scripts/catalog-binding.mjs';
+import {readIconBinding,readStudioIcon} from './scripts/catalog-binding.mjs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
@@ -40,7 +40,7 @@ export function sunBridge(conf,history,picture){
       if(bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a')return bytes;
     }catch{} // A missing uploaded file does not prevent listing other links.
   }
-  return function bridge({token,operation,select}){
+  return function bridge({token,operation,select,write=Date.now(),single}){
     if(!token)throw Error('请先在系统设置中连接 SunPanel');
     if(!fs.existsSync(file))throw Error('请先挂载 SunPanel 的 database 和 uploads 目录，详见安装说明');
     const applying=operation==='apply';
@@ -65,7 +65,7 @@ export function sunBridge(conf,history,picture){
         const src=card.icon?.src;
         const iconKey=card.icon?.type===2 ? readIconBinding(src)?.key : undefined;
         return {id:row.id,title:row.title||ref,ref,card,external,lan,iconKey,previous:[],
-          read:()=>readIcon(iconKey ? src.slice(0,src.indexOf('#')) : src)};
+          read:()=>readIcon(readStudioIcon(src) ? src.split('#',1)[0] : src)};
       });
       // Preserve a prior binding after a card is recreated, only for a unique link.
       for(const old of history.prepare('SELECT * FROM icon_link_history WHERE owner=?').all(owner)){
@@ -76,11 +76,14 @@ export function sunBridge(conf,history,picture){
       }
       const result=select(cards);
       if(!applying)return result;
+      if(!Number.isSafeInteger(write)||write<1e12||write>=1e15)throw Error('工作室写入批次无效');
       const changed=[];
       for(const {target,image,ref} of result){
         if(!cards.includes(target))throw Error('SunPanel 卡片已变化，请刷新重试');
         const {card,id,external,lan,iconKey}=target;
-        const src=publish(image)+(iconKey?'#icon-themes-key='+iconKey:'');
+        // Reapplying the same artwork is a new instruction too. Reuse the
+        // content-addressed file and change only its local URL fragment.
+        const src=publish(image)+'#icon-themes-'+(single?'icon':'write')+'='+write+(iconKey?'&key='+iconKey:'');
         if(card.icon?.src===src&&card.icon?.type===2)continue;
         history.prepare('INSERT OR IGNORE INTO original_card_icons VALUES(?,?,?,?)')
           .run(owner,id,hash(external+'|'+lan),JSON.stringify(card.icon??null));

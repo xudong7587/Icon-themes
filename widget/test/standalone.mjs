@@ -323,6 +323,41 @@ try {
     assert.equal(await button('恢复原图').count(),0);
     await button('取消').click();
     assert.equal(page.frames().length,1);
+    // A Studio tab may write while the local overlay is active. An
+    // individual edit unmasks just its card. A new batch retires the skin,
+    // even if it only changes the fragment on an existing PNG.
+    const putImage=src=>{
+      const img=new Image();
+      img.src=src;
+      document.querySelector('#valid .item-icon').replaceChildren(img);
+    };
+    const firstWrite=legacy+'#icon-themes-write=1781111111001&key=lucky';
+    const validSkin=page.locator('#valid ['+marker+']');
+    await button('应用 '+theme.name).click();
+    await applied(theme);
+    await page.evaluate(putImage,legacy+'#icon-themes-icon=1781111111000&key=lucky');
+    await validSkin.waitFor({state:'detached'});
+    assert.equal(await skin.count(),1);
+    await page.evaluate(putImage,firstWrite);
+    await skin.first().waitFor({state:'detached'});
+    assert.equal(await page.locator('#valid img').evaluate(i=>getComputedStyle(i).visibility),'visible');
+    await button('应用 '+other.name).click();
+    await validSkin.waitFor({state:'attached'});
+    assert.equal(await validSkin.getAttribute(marker),'lucky');
+    await page.reload();
+    await page.evaluate(putImage,firstWrite);
+    await page.locator('#valid ['+marker+'=lucky]').waitFor({state:'attached'});
+    assert.equal(await page.locator('#valid img').evaluate(i=>getComputedStyle(i).visibility),'hidden');
+    await page.addInitScript(src=>document.addEventListener('DOMContentLoaded',()=>{
+      const img=new Image();
+      img.src=src;
+      document.querySelector('#valid .item-icon').replaceChildren(img);
+    }),firstWrite.replace('1781111111001','1781111111002'));
+    await page.reload();
+    await page.waitForFunction(()=>localStorage.getItem('mock-builtin-theme-v1')==='""');
+    assert.equal(await skin.count(),0);
+    assert.equal(await page.locator('#valid img').evaluate(i=>getComputedStyle(i).visibility),'visible');
+    assert.equal(page.frames().length,1);
     // Native picture links must also keep their corners with no active skin.
     // Insert after load to catch stale scopes when Sun-Panel rebuilds a group.
     await page.evaluate(()=>{

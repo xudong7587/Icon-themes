@@ -1,6 +1,6 @@
 # Icon-themes 社区市场 · 维护者指南
 
-[工作室 1.2.1 和插件 1.5.4](https://github.com/xudong7587/Icon-themes/releases/tag/v1.2.1) 沿用已有的公开目录格式。Compose 默认配置和 GitHub 发行包均读取 [xudong7587/Icon-themes](https://github.com/xudong7587/Icon-themes) 的目录。独立插件不依赖工作室，浏览市场不需要 GitHub 登录或令牌。
+[工作室 1.2.3 和插件 1.5.5](https://github.com/xudong7587/Icon-themes/releases/tag/v1.2.3) 沿用已有的公开目录格式。Compose 默认配置和 GitHub 发行包均读取 [xudong7587/Icon-themes](https://github.com/xudong7587/Icon-themes) 的目录。独立插件不依赖工作室，浏览市场不需要 GitHub 登录或令牌。
 
 ## 分工
 

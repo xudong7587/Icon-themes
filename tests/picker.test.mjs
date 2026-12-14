@@ -203,7 +203,7 @@ test('补齐提醒按项目原标的收录范围检查，个人服务不误报�
   for(const {id,title} of rows)cards.push({ref:'link-'+id,title,previous:[],read:()=>undefined});
   const original=db.prepare("SELECT theme FROM catalog_installs WHERE slug='sun-original'").get().theme;
   db.prepare("UPDATE themes SET name='改名的原标' WHERE id=?").run(original);
-  const all=db.prepare('SELECT id FROM themes ORDER BY id DESC').all().map(r=>r.id);
+  const all=(await sun.action('list',{})).themes.map(r=>r.id);
   const styles=all.filter(id=>id!==original);
   assert.equal(styles.length,6);
   assert.deepEqual((await inspect()).map(i=>i.name),[]);

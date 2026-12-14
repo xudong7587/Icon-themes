@@ -11,15 +11,17 @@
 | SunPanel | 6 套风格主题各 161 枚，另有「项目原标」136 枚 | 我的主题、主题市场、图标生成、Sun-Panel V2 微应用 |
 | 绿联 NAS | 5 套，每套 62 枚 | 我的主题、图标生成 |
 
-[工作室 1.2.1 和插件 1.5.4](https://github.com/xudong7587/Icon-themes/releases/tag/v1.2.1) 内置七套 SunPanel 主题。[项目原标](docs/originals.md)收录公开项目的标志，覆盖全部 48 个必备应用，略过个人服务和缺少可靠图稿的项目。
+[工作室 1.2.3 和插件 1.5.5](https://github.com/xudong7587/Icon-themes/releases/tag/v1.2.3) 内置七套 SunPanel 主题。[项目原标](docs/originals.md)收录公开项目的标志，覆盖全部 48 个必备应用，略过个人服务和缺少可靠图稿的项目。
 
-只想取用 PNG 时，可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.1/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.1/sun-original-136-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
+只想取用 PNG 时，可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.3/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.3/sun-original-136-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
+
+内置主题依次为 Macos、光感玻璃、iOS4、拟物、磨砂玻璃、新拟态、项目原标。插件保留手动调整过的顺序。升级到本版时，工作室只修正原装 iOS4 中仍与旧文件一致的 19 枚图标，保留自行替换和删除的图标。
 
 ## 只想给导航页换图标
 
 在现有 Sun-Panel V2 中安装 [Icon-themes](docs/plugin.md) 并添加小部件，就能直接选用内置主题。无需另装工作室、提供 Token 或配置图片 API。点主题卡片上的任一预览图标可全屏浏览，点环形箭头应用主题，只改变当前浏览器内的图标外观。需要设计新图、保存自己的主题或批量写入服务器时，再部署下面的工作室。
 
-1.5.4 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
+1.5.5 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
 
 添加或编辑项目时，选择「图标风格 → 图片」，在「本地上传」右侧点「从 Icon-themes 获取」。标题可以稍后填写。比如搜「反代」选中 Lucky，再回到 Sun-Panel 保存。以后切换主题，这张卡片会跟着显示新主题的 Lucky。新主题缺少 Lucky 时，保留卡片已保存的图片。
 
@@ -31,11 +33,11 @@
 
 ## 用 Docker 镜像安装
 
-在 Linux AMD64 主机上，将 [1.2.1 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.1/sunny-icon-studio-1.2.1-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.1/compose.yaml) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.1/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
+在 Linux AMD64 主机上，将 [1.2.3 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.3/sunny-icon-studio-1.2.3-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.3/compose.yaml) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.3/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-docker load -i sunny-icon-studio-1.2.1-linux-amd64.tar
+docker load -i sunny-icon-studio-1.2.3-linux-amd64.tar
 docker compose up -d
 docker compose exec studio cat /data/admin-password
 ```
@@ -87,6 +89,12 @@ docker compose exec studio cat /data/admin-password
 3. 需要生成时，在「系统设置 → 图片服务」填入自己的 OpenAI API Key。浏览市场、安装主题、下载和应用已有图标都不使用图片 API。
 4. 打开「图标生成」。平台和制作方式可独立切换。初始方式为「生成整套主题」。需要给已有主题加图标时，选择「匹配新图标」。
 
+### 添加自己的主题
+
+- 没有图片 API Key 时，在「我的主题」编辑一套已有主题，点「保存为新主题」，取一个新名称。也可以在「主题市场」中找到社区作品，点击「添加到我的主题」。
+- 制作新图时，在「图标生成 → 生成整套主题」选择候选，再从「更多操作 → 保存当前主题」保存。使用新名称即可另存，覆盖同名主题需要确认。本机自用无需连接 Sun-Panel，也没有 48 枚的投稿门槛。
+- 打开「主题参考」，选好主题后点「参考本套主题」，再打开「统一参考现有图标」或逐项开启。未载入时，SunPanel 使用「项目原标」，绿联使用已连接设备的原图。参考主题缺图的项目只用文字生成。切换参考不会改变设备上的图标或已选候选。
+
 ### 自定义图标和参考图
 
 「图标生成 → SunPanel 图标 → 匹配新图标」可以直接输入任意应用名称和功能，选一套或多套自己的主题后生成。在预填页面点「自定义图标」即可清空表单。个人制作和给已有主题补图不受投稿数量限制，也不必先完成清单。
@@ -131,9 +139,11 @@ docker compose -f compose.yaml -f compose.sunpanel.yaml up -d --build
 3. 在「系统设置 → SunPanel」填入同一实例根地址和目标用户的 OpenAPI Token，点击「保存连接」和「刷新应用列表」。即使填了服务地址，也仍需挂载数据库。工作室在挂载的数据库里校验 Token，只更新对应用户已匹配的普通链接卡片。数据库结构变化可能导致不兼容。
 4. 想在导航页直接换主题，请继续阅读[插件安装与配对](docs/plugin.md)。标准版从右上角打开，悬浮版从右下角打开。两版均可拖动左边缘调整宽度。
 
+从「我的主题」写回后，刷新 Sun-Panel 即可显示本次应用的图标。已配对且选择「自己的工作室」时，回到空闲的导航页会自动检查更新。在插件里重新选择主题，仍然可以只切换当前浏览器的外观。
+
 ### 绿联 NAS
 
-将 `UGREEN_ICONS_DIR` 设为实际图标目录的绝对路径，授予容器用户读写权限。只挂载图标目录，支持根目录及 `min`、`normal`、`max` 里的 PNG。确认独立备份可用后执行以下命令，并在「系统设置 → 绿联 NAS」启用本机目录。
+工作室通过本机目录读写图标，无需填写绿联账号。在 `.env` 中将 `UGREEN_ICONS_DIR` 设为宿主机现有图标根目录的绝对路径。[Compose 扩展](compose.ugreen.yaml)将它读写挂载至 `/ugreen/static/icons`。容器默认用户为 UID/GID 1000。可以通过用户、组或 ACL 授权，无需更换整个目录的所有者。该用户必须能读取 PNG，列出并进入根目录及已有的 `min`、`normal`、`max` 子目录，在其中创建临时文件并重命名替换原文件。确认独立备份可用后执行以下命令，并在「系统设置 → 绿联 NAS」启用本机目录。
 
 ```sh
 docker compose -f compose.yaml -f compose.ugreen.yaml up -d --build

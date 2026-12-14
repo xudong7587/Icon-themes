@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {keywords,loadCatalog} from '../../scripts/catalog.mjs';
 import {artworkLookup,writtenTheme,singlePrompt} from '../src/chooser-state.js';
+import {readIconBinding,readStudioIcon} from '../../scripts/catalog-binding.mjs';
 
 const registry=keywords();
 const themes=loadCatalog().filter(t=>t.platform==='sun' && t.builtin).map(({id,name,icons})=>({
@@ -33,6 +34,23 @@ test('从工作室写入的小图识别使用中的主题，排除单卡、重�
   assert.equal(writtenTheme(themes,[a,b,image(ios,1),c]),undefined);
   assert.equal(writtenTheme(themes,[a,b,c,'/uploads/sunny-icons/'+'1'.repeat(64)+'.png']),undefined);
   for(const t of themes)assert.equal(writtenTheme(themes,t.items.map((_,n)=>image(t,n))),t);
+});
+
+test('新主题取最近一次整套写入，单图不覆盖主题，保留用户指定的项目',()=>{
+  const old=[image(mac,0),image(mac,1)].map(src=>src+'#icon-themes-write=1781111111000');
+  const next=image(ios,0)+'#icon-themes-write=1781111111001&key=lucky';
+  const single=image(mac,2)+'#icon-themes-icon=1781111111002&key=brave';
+  assert.equal(writtenTheme(themes,[...old,next,single]),ios);
+  assert.equal(writtenTheme(themes,[next,single,...old]),ios);
+  assert.equal(writtenTheme(themes,[single]),undefined);
+  assert.deepEqual(readIconBinding(next),{key:'lucky'});
+  assert.deepEqual(readIconBinding(single),{key:'brave'});
+  assert.equal(artworkLookup(themes)(old[0]),mac.items[0].key);
+  for(const bad of ['https://example.invalid'+next,next+'&key=emby',next.replace('lucky','-bad'),
+    next.replace('1781111111001','1'),next.replace('write','other'),next.replace('.png','-1.png')]){
+    assert.equal(readStudioIcon(bad),undefined);
+    assert.equal(readIconBinding(bad),undefined);
+  }
 });
 
 test('输入项目名时以搜索目标为准，无结果也能得到完整单枚图标提示词',()=>{

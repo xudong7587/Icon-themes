@@ -1,4 +1,5 @@
 import {lookupService} from './recommend.js';
+import {readStudioIcon} from '../../scripts/catalog-binding.mjs';
 
 // Earlier Studio exports have no service fragment. Recover the service
 // from a bundled image only if every use of those pixels agrees on its key.
@@ -10,21 +11,25 @@ export function artworkLookup(themes) {
     else if(owners.get(file)!==key)owners.set(file,undefined);
   }
   return src=>{
-    const hash=/^\/uploads\/sunny-icons\/([a-f0-9]{64})\.png$/.exec(src)?.[1];
-    return hash && owners.get('icons/'+hash+'.webp');
+    const studio=readStudioIcon(src);
+    if(studio&&!studio.key)return owners.get('icons/'+studio.hash+'.webp');
   };
 }
 
 // Studio writes PNGs under their content hash. The corresponding bundled
 // WebP filename retains that hash. Count distinct pictures, not duplicate
-// cards, and never assume a whole theme from one custom selection.
+// cards. A stamped theme write identifies a batch, even on a dashboard
+// with just one matched item. An individual icon never changes the batch.
 export function writtenTheme(themes,sources) {
   const files=new Set();
+  let latest=0;
   for(const src of sources) {
-    const hash=/^\/uploads\/sunny-icons\/([a-f0-9]{64})\.png(?:[?#]|$)/.exec(src)?.[1];
-    if(hash)files.add('icons/'+hash+'.webp');
+    const studio=readStudioIcon(src);
+    if(!studio||studio.single||studio.write<latest)continue;
+    if(studio.write>latest){latest=studio.write;files.clear()}
+    files.add('icons/'+studio.hash+'.webp');
   }
-  if(files.size<2)return;
+  if(!files.size || (!latest && files.size<2))return;
   const owner=new Map();
   for(const theme of themes)for(const {file} of theme.items) {
     if(!files.has(file))continue;

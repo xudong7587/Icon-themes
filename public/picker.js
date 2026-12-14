@@ -221,6 +221,8 @@ if (approve) {
     if (parentOrigin!=='*' && event.origin!==parentOrigin) return;
     parentOrigin=event.origin;
     const data=event.data;
+    if(data==='picker-check' && paired)
+      call('status').then(({write})=>announce({type:'picker-status',write})).catch(()=>announce({type:'picker-status'}));
     if (data?.type==='picker-supports-local' && !compact && /^https?:\/\//.test(parentOrigin)) {
       supportsLocal=true;
       if (paired) themes.querySelectorAll('.apply-local').forEach(button=>button.hidden=false);
@@ -337,7 +339,7 @@ async function renderThemes() {
   }
   if (!paired) {
     paired=true;
-    announce({type:'picker-ready',paired:true});
+    announce({type:'picker-ready',paired:true,write:result.write});
   }
   const next=JSON.stringify(result.themes);
   notice.textContent=result.themes.length?'':'暂无主题，打开右上角的主题市场安装';

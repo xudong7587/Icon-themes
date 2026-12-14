@@ -2,7 +2,7 @@ export const config = {
   appJsonVersion: '1.1',
   author: 'sunny',
   microAppId: 'sunny-icon-themes',
-  version: '1.5.4',
+  version: '1.5.5',
   entry: 'main.js',
   icon: 'icon.png',
   debug: false,

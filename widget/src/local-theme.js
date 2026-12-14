@@ -3,7 +3,8 @@
 import {restore,registry} from './community.js';
 import {privateTheme} from './private-theme.js';
 import {artworkLookup} from './chooser-state.js';
-import {readIconBinding} from '../../scripts/catalog-binding.mjs';
+import {readIconBinding,readStudioIcon} from '../../scripts/catalog-binding.mjs';
+import {watchStudioWrites} from './studio-writes.js';
 export const themes = __LOCAL_THEMES__;
 const artworkKey=artworkLookup(themes);
 const clients = new Set();
@@ -36,6 +37,7 @@ function showFullIcons() {
   document.head.append(iconStyle);
 }
 let current = '', version = 0, pending = false;
+let afterWrite=0,stopChecking;
 let active;
 let overrides=new Map(), candidates=[];
 const choiceKey=id=>'theme-picks-v1:'+id;
@@ -112,9 +114,24 @@ function* nativeCards() {
     if (icons.length !== 1) continue;
     const raw=icons[0].querySelector('img')?.getAttribute('src');
     const src=raw?.startsWith(location.origin+'/uploads/') ? raw.slice(location.origin.length) : raw;
-    const name=names?.textContent.trim(),binding=readIconBinding(src);
-    yield {box,icon:icons[0],name,src,binding,legacy:binding ? undefined : artworkKey(src)};
+    const name=names?.textContent.trim(),studio=readStudioIcon(src);
+    const binding=studio ? (studio.key ? {key:studio.key} : undefined) : readIconBinding(src);
+    yield {box,icon:icons[0],name,src,binding,studio,legacy:binding ? undefined : artworkKey(src)};
   }
+}
+function latestWrite(wholeOnly=false){
+  let latest=0;
+  for(const {studio} of nativeCards())if(studio&&!(wholeOnly&&studio.single))latest=Math.max(latest,studio.write);
+  return latest;
+}
+// An explicit Studio write supersedes earlier local artwork. Leave service
+// choices intact for the next local switch. Another tab might already have
+// saved a newer choice, so only discard a stale entry.
+async function forgetOlder(cache,write) {
+  try{
+    const saved=await cache?.get(cacheKey);
+    if(saved && !(saved.afterWrite>=write))await cache.set(cacheKey,'');
+  }catch{}
 }
 // Only index titles of cards actually bound on this page. Keep these extra
 // names in the picker, never in the public registry or automatic skin rules.
@@ -125,10 +142,9 @@ export function projectAliases(sources) {
     if(!projects.has(key))projects.set(key,new Set());
     projects.get(key).add(name);
   }
-  for(const {name,binding,src,legacy} of nativeCards()){
+  for(const {name,binding,src,legacy,studio} of nativeCards()){
     add(binding?.key || legacy,name);
-    if(sources && /^\/uploads\/sunny-icons\/[a-f0-9]{64}\.png(?:#icon-themes-key=[a-z0-9-]{1,64})?$/.test(src))
-      sources.push(src);
+    if(studio)sources?.push(src);
   }
   for(const {id,name} of candidates)add(overrides.get(id),name);
   return projects;
@@ -136,7 +152,13 @@ export function projectAliases(sources) {
 function repaint() {
   if (!current || !sheet) return;
   const next = new Set(), gaps=new Map();
-  for(const {box,icon,name,binding,legacy} of nativeCards()){
+  for(const {box,icon,name,binding,legacy,studio} of nativeCards()){
+    if(studio?.write>afterWrite){
+      if(studio.single)continue;
+      install();
+      void forgetOlder(clients.values().next().value?.spCtx?.api?.localCache?.user,studio.write);
+      return;
+    }
     // A native choice survives title changes, hidden labels and duplicate
     // names. When this theme lacks the chosen key, keep the saved picture.
     if(binding?.themeId===current)continue;
@@ -173,13 +195,14 @@ function schedule() {
   pending = true;
   requestAnimationFrame(() => {pending = false; repaint();});
 }
-function install(theme,choices) {
+function install(theme,choices,baseline=0) {
   const serial = ++version;
   reset();
   const client = clients.values().next().value;
   active=client ? theme : undefined;
   available=new Set(active?.items.map(i=>i.key));
   current = active?.id || '';
+  afterWrite=baseline;
   candidates=[];
   overrides=choices?.result || new Map();
   if (current) {
@@ -217,10 +240,12 @@ export async function changeTheme(id,cache,community) {
   const stamp=++version;
   const choices=await readChoices(theme,cache);
   if(stamp!==version)return;
-  install(theme,choices);
+  const baseline=latestWrite();
+  install(theme,choices,baseline);
   try {
     if (!cache) throw Error();
-    await cache.set(cacheKey,theme?.saved || current);
+    const choice=theme?.saved || current;
+    await cache.set(cacheKey,choice && baseline ? {afterWrite:baseline,choice} : choice);
   } catch { throw Error('已在当前页面生效，但浏览器未能保存偏好'); }
 }
 export function attachCard(card) {
@@ -230,15 +255,22 @@ export function attachCard(card) {
   showFullIcons();
   const started = version;
   const cache = card.spCtx?.api?.localCache?.user;
-  cache?.get(cacheKey).then(async id=>{
+  stopChecking=watchStudioWrites(cache,latestWrite);
+  cache?.get(cacheKey).then(async saved=>{
+    if(!saved || version!==started || !clients.has(card))return;
+    const baseline=Number.isSafeInteger(saved.afterWrite)?saved.afterWrite:0;
+    const latest=latestWrite(true);
+    if(latest>baseline)return forgetOlder(cache,latest);
+    const id=baseline?saved.choice:saved;
     const theme=await readTheme(id,cache);
     const choices=await readChoices(theme,cache);
-    if (version === started && clients.has(card) && theme) install(theme,choices);
+    if (version === started && clients.has(card) && theme) install(theme,choices,baseline);
   }).catch(()=>{});
 }
 export function detachCard(card) {
   clients.delete(card);
   if (!clients.size) {
+    stopChecking?.();stopChecking=undefined;
     iconStyle?.remove(); iconStyle = undefined;
     install();
   }

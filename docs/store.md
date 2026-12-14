@@ -1,7 +1,7 @@
 # Icon-themes · 商店发布资料
 
-- 开发者为 Sunny，标识为 `sunny`。应用 ID 为 `sunny-icon-themes`，版本为 `1.5.4`。
-- 只提交[标准版安装包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.1/sunny-icon-themes-1.5.4.zip)审核。分类为美化，免费，无应用内购买。商店版本通过审核后才会上架。
+- 开发者为 Sunny，标识为 `sunny`。应用 ID 为 `sunny-icon-themes`，版本为 `1.5.5`。
+- 只提交[标准版安装包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.3/sunny-icon-themes-1.5.5.zip)审核。分类为美化，免费，无应用内购买。商店版本通过审核后才会上架。
 
 ## 应用简介
 
@@ -30,6 +30,9 @@
 ![主题市场](preview/standard-market.png)
 
 ## 版本说明
+
+- 配合工作室 1.2.3，修复从工作室应用主题后仍显示旧图标的问题。已配对的空闲导航页可在返回时检查写入状态。使用 GitHub 主题库时刷新导航页即可。
+- 调整七套默认主题的顺序，保留手动排序。修正 iOS4 工作室图标的杂边，并统一多枚图标的圆角和边距。
 
 - 添加并保留一个 Icon-themes 小部件，从右上角调色板打开。拖动左边缘调整宽度，拖动十字箭头排序，点环形箭头应用主题。
 - 点击预览直接查看整套图标。普通图片不再裁切四角，未匹配的卡片保留原图。需要时可在设置中调整匹配或恢复原图。

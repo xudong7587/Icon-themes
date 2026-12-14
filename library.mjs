@@ -1,8 +1,9 @@
 // The versioned catalog is read-only. Each installation owns an editable copy.
-import {loadCatalog,assetBytes,normalizeKeyword,keywords,matchSuggestions} from './scripts/catalog.mjs';
+import {sunThemeOrder,loadCatalog,assetBytes,normalizeKeyword,keywords,matchSuggestions} from './scripts/catalog.mjs';
 import {canonical,checkIndex,indexURL,readParts,readPreview} from './scripts/catalog-market.mjs';
 import {hash,readGitHub,validateArtwork} from './scripts/catalog-share.mjs';
 import {PNG} from 'pngjs';
+import {previousIos4} from './scripts/catalog-ios4.mjs';
 
 let cache;
 function catalog(){
@@ -112,6 +113,14 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
     CREATE TABLE IF NOT EXISTS community_sources(
       slug TEXT PRIMARY KEY,theme INTEGER NOT NULL,market TEXT NOT NULL,author TEXT NOT NULL,
       repository TEXT NOT NULL,installed INTEGER NOT NULL,seen INTEGER NOT NULL,artwork TEXT NOT NULL);`);
+  // Match receipts, never names or insertion order. Leave personal themes
+  // newest first, and preserve the NAS shelf's existing order.
+  const receipts=db.prepare('SELECT slug,theme FROM catalog_installs WHERE theme IS NOT NULL');
+  function orderThemes(rows){
+    if(nas)return rows;
+    const ranks=new Map(receipts.all().map(r=>[r.theme,sunThemeOrder.indexOf(r.slug)]));
+    return rows.sort((a,b)=>(ranks.get(a.id)??-1)-(ranks.get(b.id)??-1));
+  }
   const bySlug=db.prepare('SELECT * FROM catalog_installs WHERE slug=?');
   const byKey=db.prepare('SELECT items.* FROM catalog_keys JOIN items ON items.id=catalog_keys.item WHERE key=?');
   const lookup=db.prepare('SELECT * FROM items WHERE ref=?');
@@ -224,11 +233,46 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
       db.exec('COMMIT');
     }catch(err){db.exec('ROLLBACK');throw err}
   }
+  function updateIos4(t,installed){
+    if(t.id!=='sun-ios4'||t.version!==2||![1,2].includes(installed.version)||!installed.theme)return;
+    const row=db.prepare('SELECT id,icons FROM themes WHERE id=?').get(installed.theme);
+    if(!row||receipts.all().some(r=>r.theme===row.id&&r.slug!==t.id))return;
+    const icons=JSON.parse(row.icons);
+    const repairs=[];
+    for(const i of t.icons){
+      const prior=previousIos4.get(i.key);
+      if(!prior)continue;
+      const mapped=byKey.get(i.key);
+      if(mapped&&installed.version===2)continue;
+      // Early installations could bind an app directly to a Sun-Panel card
+      // before a catalog key existed. Recover only a unique known name with
+      // the matching original bytes, never an ambiguous or reassigned card.
+      const item=mapped||resolveItem(i.title);
+      if(!item||!prior.includes(icons[item.id]))continue;
+      if(!mapped&&db.prepare('SELECT 1 FROM catalog_keys WHERE item=?').get(item.id))continue;
+      repairs.push({i,item,mapped});
+    }
+    if(!repairs.length&&installed.version===2)return;
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      for(const {i,item,mapped} of repairs){
+        if(!mapped)db.prepare('INSERT INTO catalog_keys VALUES(?,?)').run(i.key,item.id);
+        storeArtwork(i);
+        icons[item.id]=i.master;
+      }
+      db.prepare('UPDATE themes SET icons=? WHERE id=?').run(JSON.stringify(icons),row.id);
+      db.prepare('UPDATE catalog_installs SET version=? WHERE slug=?').run(t.version,t.id);
+      db.exec('COMMIT');
+    }catch(err){db.exec('ROLLBACK');throw err}
+  }
   // Keep a tombstone on deletion. Reinstallation is always explicit.
   for(const t of available)if(t.builtin){
     const installed=bySlug.get(t.id);
     if(!installed)install(t,true);
-    else extendOriginal(t,installed);
+    else {
+      updateIos4(t,installed);
+      extendOriginal(t,bySlug.get(t.id));
+    }
   }
   function remove(id){
     db.prepare('DELETE FROM community_sources WHERE theme=?').run(id);
@@ -360,5 +404,5 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
     const theme=bySlug.get('sun-original')?.theme;
     if(theme)return {theme,keys:available.find(t=>t.id==='sun-original')?.icons.map(i=>i.key)};
   }
-  return {market,remove,resolveItem,syncCommunity,originalCoverage,byIconKey:key=>byKey.get(key)};
+  return {market,remove,orderThemes,resolveItem,syncCommunity,originalCoverage,byIconKey:key=>byKey.get(key)};
 }

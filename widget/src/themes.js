@@ -4,6 +4,7 @@ import {desktop} from './desktop.js';
 import {subscribe,changeTheme,selectedTheme,themes,appliedTheme} from './local-theme.js';
 import {enabled,catalog,observePreviews,registry} from './community.js';
 import {privateTheme} from './private-theme.js';
+import {rememberPair,observePanel} from './studio-writes.js';
 import {SunPanelPageElement} from '@sun-panel/micro-app';
 import {html, render, css, nothing} from 'lit';
 import * as icons from './icons.js';
@@ -108,6 +109,7 @@ export class StudioPanel {
     }
     window.addEventListener('message', this.onMessage);
     window.addEventListener('resize', this.position);
+    this.releasePanel=observePanel(this);
     this.start();
   }
   async start() {
@@ -134,6 +136,7 @@ export class StudioPanel {
   }
   destroy() {
     this.destroyed = true;
+    this.releasePanel();
     this.order.destroy();
     this.finishDrag();
     this.windowObserver?.disconnect();
@@ -291,6 +294,7 @@ export class StudioPanel {
       clearTimeout(this.connectionTimer);
       this.responded = true;
       this.ready = event.data.paired === true;
+      rememberPair(this.cache,this.studio,this.profile,this.ready?event.data.write:undefined);
       if (!this.ready) this.overview=false;
       this.draw();
       this.sendMode();

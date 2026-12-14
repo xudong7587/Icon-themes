@@ -310,7 +310,11 @@ try {
     } finally {gate.resolve();}
     await card.locator('.theme-label').click();
     await overview.locator('img').nth(total-1).waitFor({timeout:20000});
-    assert.ok(await overview.evaluate(el=>el.clientWidth>=innerWidth-4 && el.clientHeight>=innerHeight-4));
+    await rail.waitFor({state:'hidden'});
+    // scrollbar-gutter:stable reserves space in the root layout on systems
+    // with classic scrollbars. Compare the dialog to that usable width.
+    const bounds=await overview.evaluate(el=>[el.clientWidth,el.clientHeight,document.documentElement.offsetWidth,innerHeight,innerWidth,document.body.clientWidth]);
+    assert.ok(bounds[0]>=bounds[2]-4 && bounds[1]>=bounds[3]-4 && bounds[2]>=bounds[4]-20,JSON.stringify(bounds));
     await overview.locator('img').first().evaluate(img=>{window.__firstPreview=img});
     assert.deepEqual(await summary(),collapsed);
     if (dock) await button('关闭主题面板').click();
@@ -368,7 +372,42 @@ try {
       if(n===320||n===390)await shot('width-'+n);
     }
     if(dock){
+      // A separate Studio tab writes the actual fixture database. An idle,
+      // paired page should refresh once on return and retire the private
+      // skin, without interrupting an edit or requesting every preview.
+      await card.locator('.apply-local').click();
+      await button('查看与匹配').waitFor({timeout:20000});
+      await skin.nth(1).waitFor({state:'attached'});
       await button('关闭主题面板').click();
+      const {changed}=await post('/sun/applyTheme',{theme:id});
+      assert.equal(changed,1);
+      const panelDB=new DatabaseSync(join(conf,'database/database.db'),{readOnly:true});
+      const src=JSON.parse(panelDB.prepare('SELECT card_data FROM item_card WHERE id=1').get().card_data).icon.src;
+      panelDB.close();
+      assert.match(src,/#icon-themes-write=\d{13}$/);
+      await page.route(host+'/uploads/sunny-icons/*',route=>route.fulfill({path:join(conf,src.split('#')[0])}));
+      await page.addInitScript(src=>document.addEventListener('DOMContentLoaded',()=>{
+        if(parent!==window)return;
+        const img=new Image();img.src=src;
+        document.querySelector('#valid .item-icon').replaceChildren(img);
+      }),src);
+      const comeBack=()=>page.evaluate(()=>{
+        window.dispatchEvent(new Event('blur'));
+        window.dispatchEvent(new Event('focus'));
+      });
+      await page.evaluate(()=>document.body.appendChild(document.createElement('dialog')).showModal());
+      await comeBack();
+      assert.equal(await page.locator('iframe').count(),0);
+      await page.locator('dialog').evaluate(el=>el.remove());
+      const [status]=await Promise.all([
+        page.waitForResponse(r=>r.url()===origin+'/picker/status'),page.waitForEvent('load'),comeBack()
+      ]);
+      assert.equal(status.status(),200);
+      await page.waitForFunction(()=>localStorage.getItem('mock-builtin-theme-v1')==='""');
+      assert.equal(await skin.count(),0);
+      assert.equal(await page.locator('#valid img').getAttribute('src'),src);
+      assert.equal(await page.locator('#valid img').evaluate(async img=>{await img.decode();return img.naturalWidth}),256);
+      assert.equal(writes,0);
       await page.evaluate(()=>document.querySelector('test-studio').updateContext({
         api:{localCache:{user:{get:async()=>null,set:async()=>{}}}}
       }));

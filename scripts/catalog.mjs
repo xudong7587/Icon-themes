@@ -8,8 +8,12 @@ import {PNG} from 'pngjs';
 import {checkLogos} from './catalog-logos.mjs';
 
 const root = fileURLToPath(new URL('../catalog/', import.meta.url));
+// Shared by the Studio market, existing installations and both widget builds.
+export const sunThemeOrder = Object.freeze([
+  'sun-macos', 'sun-luminous', 'sun-ios4', 'sun-skeuomorphic', 'sun-frosted', 'sun-neumorphic', 'sun-original'
+]);
 const builtins = new Set([
-  'sun-skeuomorphic', 'sun-macos', 'sun-ios4', 'sun-neumorphic', 'sun-frosted', 'sun-luminous', 'sun-original',
+  ...sunThemeOrder,
   'nas-macos', 'nas-skeuomorphic', 'nas-liquid-rich', 'nas-liquid-fresh', 'nas-luminous'
 ]);
 // Keep legacy imports compatible while the bundled packs cover the full
@@ -280,7 +284,11 @@ function readThemes() {
     return theme;
   });
   for (const id of builtins) check(ids.has(id), '缺少内置主题 ' + id);
-  return themes;
+  const rank = t => {
+    const i = sunThemeOrder.indexOf(t.id);
+    return i < 0 ? sunThemeOrder.length : i;
+  };
+  return themes.sort((a,b) => rank(a) - rank(b));
 }
 
 function directoryFiles(dir, optional = false) {

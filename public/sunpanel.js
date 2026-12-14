@@ -46,15 +46,7 @@ async function fitThemeSelection(call,scope,selected,onProgress){
  }
  return Object.fromEntries(Object.entries(selected).map(([id,image])=>[id,replacements.get(image)]));
 }
-async function prepareThemeLayout(call,scope,images){
- const {missing}=await call('themeSources',images?{images}:{});
- for(const source of missing){
-  const {master,small}=await themeImages('/'+scope+'-asset/'+source);
-  const {image}=await call('stageIcon',{layoutVersion:3,layoutSource:source,png:master.toDataURL('image/png')});
-  await call('stageIcon',{layoutVersion:3,masterId:image,png:small.toDataURL('image/png')});
- }
-}
-async function openIconPage(local,applyThemeId){
+async function openIconPage(local){
  const scope=local==='nas'?'nas':local?'panel':'sun',prefix='/'+scope;
  const sunCall=async(op,data={})=>JSON.parse(await api(prefix+'/'+op,data));
  if(!themePages.has(scope))themePages.set(scope,{drafts:new Map(),checked:new Set()});
@@ -95,16 +87,44 @@ async function openIconPage(local,applyThemeId){
   }),result);tools.append(action('连接设置',()=>dialog('SunPanel 连接设置').append(details)))
  }page.prepend(panel);
  if(!local)tools.append(action('日志',async()=>{const area=dialog('图标应用日志'),list=el('div',undefined,'icon-history');area.append(list);try{const {entries}=await sunCall('applyLog');for(const e of entries){const line=el('p');line.append(el('time',new Date(e.at).toLocaleString()),el('strong',e.title),el('span',e.result));list.append(line)}if(!entries.length)list.textContent='暂无应用记录'}catch(e){list.textContent=e.message}}));
- const bar=el('div',undefined,'sun-bar'),themes=el('select');themes.setAttribute('aria-label','选择主题');const options=rows=>{themes.replaceChildren(new Option('选择主题',''));for(const t of rows)themes.add(new Option(t.name,t.id))};options(state.themes);
- const themeName=field('input','','主题名（同名覆盖）');themeName.placeholder='主题名（同名覆盖）';
+ const bar=el('div',undefined,'sun-bar'),themes=el('select');themes.setAttribute('aria-label','选择参考主题');
  const table=el('div',undefined,'panel sun-table'),rows=new Map();let batch=false,stopCount=0;
  const descriptionOf=d=>d.description.trim().slice(0,300);
- const references=state.references;
- const refFor=id=>references&&(references.rows[id]??references.all)?rows.get(id)?.current.src:'';
+ const references=state.references,workspace=themePages.get(scope);
+ const defaultSource=await sunCall('referenceIcons');
+ if(!page.isConnected)return;
+ if(!state.themes.some(t=>t.id===workspace.referenceTheme))delete workspace.referenceTheme;
+ let source=workspace.referenceTheme?await sunCall('referenceIcons',{theme:workspace.referenceTheme}):defaultSource;
+ if(!page.isConnected)return;
+ const referenceTitle=el('span',source.name);
+ referenceTitle.setAttribute('aria-live','polite');
+ function options(){
+  themes.replaceChildren();
+  if(!defaultSource.theme)themes.add(new Option(defaultSource.name+'（默认）',''));
+  for(const t of state.themes){
+   const isDefault=t.id===defaultSource.theme;
+   themes.add(new Option(t.name+(isDefault?'（默认）':''),isDefault?'':t.id));
+  }
+  themes.value=String(workspace.referenceTheme||'');
+ }
+ options();
+ const refFor=id=>references&&(references.rows[id]??references.all)?source.icons[id]||'':'';
+ const signatureFor=(style,ref)=>ref?JSON.stringify([style,ref]):style;
+ function showReferences(){
+  referenceTitle.textContent=source.name;
+  for(const r of rows.values())r.preview();
+ }
  function switchFor(label,id){
   const wrap=el('label',label,'reference-switch'),input=el('input');input.type='checkbox';input.setAttribute('role','switch');wrap.append(input);
   input.checked=id?(references.rows[id]??references.all):references.all;
-  input.onchange=async()=>{input.disabled=true;try{Object.assign(references,await sunCall('reference',{id,all:!id,enabled:input.checked}));for(const [key,r] of rows)if(r.ref)r.ref.checked=references.rows[key]??references.all}catch(e){input.checked=!input.checked;note.textContent=e.message}finally{input.disabled=false}};
+  input.onchange=async()=>{
+   if(batch){input.checked=!input.checked;note.textContent='请等待当前批次结束后再调整参考';return}
+   input.disabled=true;
+   try{
+    Object.assign(references,await sunCall('reference',{id,all:!id,enabled:input.checked}));
+    showReferences();
+   }catch(e){input.checked=!input.checked;note.textContent=e.message}finally{input.disabled=false}
+  };
   return wrap;
  }
 
@@ -124,16 +144,23 @@ async function openIconPage(local,applyThemeId){
   }
  }
  const run=async(fn,ids)=>{if(batch)return;if(!ids.length)throw Error('请先勾选图标');batch=true;const started=stopCount;let ok=0;try{if(fn==='generate')state.generationId=(await sunCall('generationState')).generationId;const queue=[...ids];const worker=async()=>{while(queue.length&&started===stopCount){const id=queue.shift();try{await rows.get(id)[fn]();ok++}catch(e){rows.get(id).status.textContent=e.message}}};await Promise.all(Array.from({length:fn==='generate'?Math.max(1,state.workers):1},worker));if(started===stopCount)note.textContent='完成 '+ok+' / '+ids.length+' 项'}finally{batch=false}};
- const applyThemeButton=action('应用整套主题',applySelectedTheme);
- bar.append(themes,action('载入主题',async()=>{if(!themes.value)throw Error('请先选择主题');const icons=await sunCall('theme',{theme:Number(themes.value)});for(const [id,img] of Object.entries(icons)){const row=rows.get(+id);if(row){row.draft.theme=img;row.draft.choice=-1;remember(+id,row.draft);row.paint()}}note.textContent='主题已载入，可逐项或整套应用'}),applyThemeButton,themeName,action('保存当前主题',async()=>{
-  const name=(themeName.value.trim()||prompt('保存当前主题的名称')||'').trim();if(!name)return;themeName.value=name;note.textContent='正在保存当前主题…';
+ bar.append(themes,action('参考本套主题',async()=>{
+  if(batch)throw Error('请等待当前批次结束后再切换参考主题');
+  const theme=Number(themes.value)||null;
+  source=await sunCall('referenceIcons',{theme});
+  workspace.referenceTheme=theme;
+  showReferences();
+  note.textContent='已载入「'+source.name+'」，开启「参考现有图标」的项目将使用这套图标。';
+ }));
+ const saveTheme=action('保存当前主题',async()=>{
+  const name=prompt('保存当前主题的名称')?.trim();if(!name)return;note.textContent='正在保存当前主题…';
   const previous=state.themes.find(t=>t.name===name),base=previous?await sunCall('openTheme',{theme:previous.id}):null;
-  if(previous&&!confirm('已存在「'+name+'」。覆盖会替换这套主题的图标，确定覆盖吗？')){note.textContent='已取消覆盖，可修改名称另存';themeName.focus();return}
+  if(previous&&!confirm('已存在「'+name+'」。覆盖会替换这套主题的图标，确定覆盖吗？')){note.textContent='已取消覆盖，可修改名称另存';return}
   const selected={},snapshot=[...rows].map(([id,r])=>[id,{...r.draft}]);
   for(const [id,d] of snapshot){
    if(d.choice==null){
     if(base?.icons[id]){selected[id]=base.icons[id];continue}
-    const current=rows.get(id).current.src.split('/').pop();selected[id]=(state.items.find(i=>i.id===id&&i.image===current)?.master)||current;continue;
+    const item=rows.get(id).item;selected[id]=item.master||item.image;continue;
    }
    if(d.choice===-1){selected[id]=d.theme;continue}
    if(d.choice===-2&&d.picked.startsWith(prefix+'-asset/')){selected[id]=d.picked.split('/').pop();continue}
@@ -142,41 +169,25 @@ async function openIconPage(local,applyThemeId){
   }
   const fitted=await fitThemeSelection(sunCall,scope,selected);
   const saved=await sunCall('save',{selected:fitted,setLayout:1,complete:true,confirmOverwrite:!!previous,version:base?.version||null,name,style:style.value,descriptions:Object.fromEntries(snapshot.map(([id,d])=>[id,d.description]))});
-  state.themes=(await sunCall('list')).themes;options(state.themes);themes.value=String(saved.id);note.textContent=saved.updated?'已覆盖同名主题':'已保存新主题'}));
- async function applySelectedTheme(){if(!themes.value)throw Error('请先选择主题');if(!confirm('将所选主题应用到对应的全部图标？'))return;
- const theme=+themes.value;
- if(scope==='nas'||scope==='sun'){
-  note.textContent='正在切换主题…';
-  const stored=await sunCall('openTheme',{theme});
-  if(stored.setLayout!==1){
-   const fitted=await fitThemeSelection(sunCall,scope,stored.icons);
-   await sunCall('editTheme',{theme,version:stored.version,name:stored.name,style:stored.style,setLayout:1,rows:Object.fromEntries(Object.entries(fitted).map(([id,image])=>[id,{...stored.details[id],image}]))});
-  }
-  let result=await sunCall('applyTheme',{theme});
-  if(result.missing){
-   note.textContent='正在统一图标尺寸…';
-   await prepareThemeLayout(sunCall,scope,result.missing);
-   result=await sunCall('applyTheme',{theme});
-  }
-  if(!result.applied)throw Error('主题已变更，请重试');
-  for(const [id,image] of Object.entries(result.applied)){const row=rows.get(+id);if(row){row.current.src=prefix+'-asset/'+image;row.status.textContent='已应用主题'}}
-  note.textContent='主题已应用 · 更新 '+result.changed+' 个图标';return;
- }
- const icons=await sunCall('theme',{theme});const ids=Object.keys(icons).map(Number).filter(id=>rows.has(id));for(const id of ids){rows.get(id).draft.theme=icons[id];rows.get(id).draft.choice=-1;rows.get(id).paint()}await run('apply',ids)}
+  state.themes=(await sunCall('list')).themes;options();
+  if(saved.id===source.theme){source=await sunCall('referenceIcons',{theme:workspace.referenceTheme});showReferences()}
+  note.textContent=saved.updated?'已覆盖同名主题':'已保存新主题';
+ });
  const bulk=el('div',undefined,'sun-bar'),all=el('input');all.type='checkbox';const label=el('label');label.append(all,' 全选');all.onchange=()=>{for(const [id,r] of rows){r.check.checked=all.checked;all.checked?checked.add(id):checked.delete(id)}};
- bulk.append(label,action('生成所选',()=>{if(!checked.size)throw Error('请先勾选图标');const grouped=new Map();for(const id of checked){const d=rows.get(id).draft,key=JSON.stringify([descriptionOf(d)||id,refFor(id)]);const members=groupFor(id);if(members.some(([,r])=>!r.draft.file||r.draft.generatedDescription!==descriptionOf(r.draft)||r.draft.generatedStyle!==(refFor(r.id)?JSON.stringify([effectiveStyle(),refFor(r.id).split('/').pop()]):effectiveStyle())))grouped.set(key,id)}if(!grouped.size){note.textContent='所选图标已有候选。需要换一组时，点该行刷新。';return}return run('generate',[...grouped.values()])}),action('应用所选',()=>run('apply',[...checked])));
+ bulk.append(label,action('生成所选',()=>{if(!checked.size)throw Error('请先勾选图标');const grouped=new Map();for(const id of checked){const d=rows.get(id).draft,key=JSON.stringify([descriptionOf(d)||id,refFor(id)]);const members=groupFor(id);if(members.some(([,r])=>!r.draft.file||r.draft.generatedDescription!==descriptionOf(r.draft)||r.draft.generatedStyle!==signatureFor(effectiveStyle(),refFor(r.id))))grouped.set(key,id)}if(!grouped.size){note.textContent='所选图标已有候选。需要换一组时，点该行刷新。';return}return run('generate',[...grouped.values()])}),action('应用所选',()=>run('apply',[...checked])));
  bulk.append(action('全部停止',async()=>{stopCount++;const stopped=await sunCall('stop');state.generationId=stopped.generationId;note.textContent='已停止派发任务，并取消当前生成请求'}));
  bulk.append(action('清空全部候选',async()=>{if(!confirm('清空所有图标的候选图？'))return;await sunCall('clear',{all:true});for(const r of rows.values())r.reset()}));
  bulk.append(action('保存补充说明',async()=>{const values=Object.fromEntries([...rows].map(([id,r])=>[id,r.draft.description]));await sunCall('saveDescriptions',{values});for(const [id,r] of rows)r.markSaved(values[id]);note.textContent='全部图标的补充说明已保存'}));
- const commandBar=el('div',undefined,'command-bar');commandBar.append(bulk);if(references){const refBar=el('div',undefined,'reference-bar');refBar.append(switchFor('统一参考现有图标'),el('small','应用到本列表全部图标，仍可逐项调整。'));commandBar.append(refBar)}
- page.append(section('主题管理',bar),commandBar,table);const head=el('div',undefined,'sun-row sun-head');for(const h of ['图标 / 描述','候选图 · 三选一','操作'])head.append(el('strong',h));table.append(head);
+ const commandBar=el('div',undefined,'command-bar');commandBar.append(bulk);if(references){const refBar=el('div',undefined,'reference-bar');refBar.append(switchFor('统一参考现有图标'),el('small','可逐项调整。参考主题未收录的图标仅按文字生成。'));commandBar.append(refBar)}
+ const referenceSection=section('主题参考',bar);
+ referenceSection.firstChild.append(referenceTitle);
+ page.append(referenceSection,commandBar,table);const head=el('div',undefined,'sun-row sun-head');for(const h of ['图标 / 描述','候选图 · 三选一','操作'])head.append(el('strong',h));table.append(head);
  for(const item of state.items)addRow(item);
- arrangeWorkspace({page,table,rows,checked,all,panel,bar,bulk,commandBar,note,scope});
- if(applyThemeId){themes.value=String(applyThemeId);await applySelectedTheme()}
+ arrangeWorkspace({page,table,rows,checked,all,panel,bar,bulk,saveTheme,commandBar,note,scope});
  function addRow(item){
  const draft=drafts.get(item.id)||{description:'',choices:[],choice:null};const saved=state.drafts.find(r=>r.item===item.id);if(draft.file!==saved?.file){draft.choice=null;draft.file=saved?.file}const last=JSON.parse(localStorage.getItem(selectionKey(item.id))||'null');if(last&&(last.generation??last.file??null)===(saved?.file||null))Object.assign(draft,last);const cacheKey='icon-description:'+scope+':'+item.id;
  draft.description=localStorage.getItem(cacheKey)??state.descriptions?.[item.id]??saved?.description??'';draft.generatedDescription=saved?.description||'';draft.generatedStyle=saved?.style||'';drafts.set(item.id,draft);
- const row=el('div',undefined,'sun-row'),identity=el('div',undefined,'sun-identity'),check=el('input'),current=el('img');check.type='checkbox';check.checked=checked.has(item.id);check.setAttribute('aria-label','选择 '+item.title);check.onchange=()=>{check.checked?checked.add(item.id):checked.delete(item.id);all.checked=checked.size===rows.size};current.src=prefix+'-asset/'+item.image;current.alt='';current.loading='lazy';const info=el('div'),description=field('input',draft.description,item.title+' 的描述');description.placeholder='补充图标描述';description.maxLength=300;
+ const row=el('div',undefined,'sun-row'),identity=el('div',undefined,'sun-identity'),check=el('input'),current=el('img');check.type='checkbox';check.checked=checked.has(item.id);check.setAttribute('aria-label','选择 '+item.title);check.onchange=()=>{check.checked?checked.add(item.id):checked.delete(item.id);all.checked=checked.size===rows.size};current.loading='lazy';const info=el('div'),description=field('input',draft.description,item.title+' 的描述');description.placeholder='补充图标描述';description.maxLength=300;
  let committed=state.descriptions?.[item.id]??saved?.description??'';
  const wrap=el('div',undefined,'description-input'),save=button('',async()=>{
   const value=description.value;save.disabled=true;
@@ -192,9 +203,10 @@ async function openIconPage(local,applyThemeId){
  let working=false;
  const work=async(fn)=>{if(working)throw Error('此项正在处理');working=true;try{await fn()}catch(e){status.textContent=e.message;throw e}finally{working=false}};
  const generate=(refresh=false)=>work(async()=>{
+  const referenceImage=refFor(item.id),referenceTheme=workspace.referenceTheme;
   const started=stopCount,generationId=batch?state.generationId:(await sunCall('generationState')).generationId,members=groupFor(item.id),text=descriptionOf(draft),requestedStyle=style.value.trim(),signature=effectiveStyle();status.textContent='正在生成…';
-  await sunCall('style',{style:requestedStyle});updateSaved(requestedStyle);if(started!==stopCount)throw Error('生成已停止');const result=await sunCall('generate',{generationId,id:item.id,ids:members.map(([id])=>id),description:text,refresh});
-  for(const id of result.ids){const r=rows.get(id);Object.assign(r.draft,{file:result.file,choice:null,generatedDescription:text,generatedStyle:refFor(id)?JSON.stringify([signature,refFor(id).split('/').pop()]):signature});delete r.draft.theme;delete r.draft.picked;remember(id,r.draft);r.paint();r.status.textContent='请选择一张'}
+  await sunCall('style',{style:requestedStyle});updateSaved(requestedStyle);if(started!==stopCount)throw Error('生成已停止');const result=await sunCall('generate',{generationId,id:item.id,ids:members.map(([id])=>id),description:text,refresh,referenceTheme,referenceImage});
+  for(const id of result.ids){const r=rows.get(id);Object.assign(r.draft,{file:result.file,choice:null,generatedDescription:text,generatedStyle:signatureFor(signature,referenceImage)});delete r.draft.theme;delete r.draft.picked;remember(id,r.draft);r.paint();r.status.textContent='请选择一张'}
  });
  const pickLibrary=()=>galleryGrid(dialog('从图库选择 · '+item.title),async src=>{const {image}=await sunCall('stageIcon',{png:src});choose(item.id,-2,prefix+'-asset/'+image);$('sheet').close()});
  const apply=()=>work(async()=>{
@@ -203,11 +215,24 @@ async function openIconPage(local,applyThemeId){
   const master=draft.choice===-1?prefix+'-asset/'+draft.theme:draft.choice===-2?draft.picked:(await sheetChoices(prefix+'-draft/'+draft.file))[draft.choice].toDataURL('image/png');
   const {master:img,small}=await themeImages(master);
   const result=await sunCall('apply',{id:item.id,layoutVersion:3,png:small.toDataURL('image/png'),master:img.toDataURL('image/png')});
-  current.src=prefix+'-asset/'+result.image;status.textContent=result.skipped?'已是当前图标，已跳过':'已应用'});
+  item.image=result.image;delete item.master;preview();status.textContent=result.skipped?'已是当前图标，已跳过':scope==='sun'?'已应用，刷新 SunPanel 查看':'已应用'});
  const reset=()=>{draft.file=null;draft.choice=null;delete draft.theme;delete draft.picked;status.textContent='';remember(item.id,draft);paint()};
  const generateButton=action('生成',()=>generate(!!draft.file));
- const refControl=references?switchFor('参考现有图标',item.id):null;if(refControl)info.append(refControl);
- ops.append(generateButton,action('沿用当前',()=>choose(item.id,-1,current.src.split('/').pop())),action('图库',pickLibrary),action('应用',apply),action('清空',async()=>{await sunCall('clear',{id:item.id});reset()}),status);row.append(identity,picks,ops);table.append(row);paint();rows.set(item.id,{id:item.id,ref:refControl?.lastChild,generate,apply,status,check,paint,draft,reset,current,markSaved,title:info.firstChild});
+ const refControl=references?switchFor('参考现有图标',item.id):null;
+ const ref=refControl?.lastChild,missing=el('small','未收录，仅按文字生成','muted');
+ if(refControl)info.append(refControl,missing);
+ function preview(){
+  const image=refFor(item.id);
+  if(ref){
+   ref.checked=references.rows[item.id]??references.all;
+   missing.hidden=!ref.checked||!!image;
+  }
+  const src=prefix+'-asset/'+(image||item.image);
+  if(current.getAttribute('src')!==src)current.src=src;
+  current.alt=image?source.name+' 参考图':'当前图标';
+ }
+ preview();
+ ops.append(generateButton,action('沿用当前',()=>choose(item.id,-1,item.image)),action('图库',pickLibrary),action('应用',apply),action('清空',async()=>{await sunCall('clear',{id:item.id});reset()}),status);row.append(identity,picks,ops);table.append(row);paint();rows.set(item.id,{id:item.id,item,generate,apply,status,check,paint,draft,reset,preview,markSaved,title:info.firstChild});
  }
  }catch(e){note.textContent=e.message}
 };
@@ -261,7 +286,7 @@ async function editGalleryTheme(scope,theme){
 
 // Share the controls across the board and the standalone studio. The existing
 // handlers still own generation, image processing, storage and application.
-function arrangeWorkspace({page,table,rows,checked,all,panel,bar,bulk,commandBar,note,scope}){
+function arrangeWorkspace({page,table,rows,checked,all,panel,bar,bulk,saveTheme,commandBar,note,scope}){
  const title=$('heading'),prompt=panel.querySelector('.prompt-head');
  if($('targets'))title.textContent='图标生成';
  const caption=prompt.querySelector('h2');
@@ -308,7 +333,7 @@ function arrangeWorkspace({page,table,rows,checked,all,panel,bar,bulk,commandBar
  const reset=button('取消选择',()=>{checked.clear();for(const r of rows.values())r.check.checked=false;update()},'inline-link');
  tool.append(lookup,label,selection,reset);
  const more=el('details',undefined,'extra-actions'),menu=el('div',undefined,'sun-bar');
- menu.append(save,clear);more.append(el('summary','更多操作'),menu);
+ menu.append(saveTheme,save,clear);more.append(el('summary','更多操作'),menu);
  bulk.append(more);bulk.prepend(tool);
  commandBar.classList.add('panel');commandBar.append(note);
  const empty=el('p','','blank');table.append(empty);

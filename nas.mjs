@@ -25,6 +25,10 @@ export function nasAdapter(root,data){
  root=fs.existsSync(root)?fs.realpathSync(root):path.resolve(root);
  const settings=path.join(data,'nas.json'),backup=process.env.NAS_BACKUPS||path.join(data,'nas-originals');
  const read=()=>fs.existsSync(settings)?JSON.parse(fs.readFileSync(settings)):{enabled:false,applied:{}};
+ function originalFile(file){
+  const saved=path.join(backup,path.relative(root,file));
+  return fs.existsSync(saved)?saved:file;
+ }
  function scan(cfg=read()){
   if(!cfg.enabled)return [];
   if(!fs.existsSync(root))throw Error('请重新挂载绿联图标目录');
@@ -40,8 +44,7 @@ export function nasAdapter(root,data){
   }
   // Use first-write backups for identity: two independent icons can share theme artwork.
   function originalDigest(file){
-   const saved=path.join(backup,path.relative(root,file));
-   return hash(fs.readFileSync(fs.existsSync(saved)?saved:file));
+   return hash(fs.readFileSync(originalFile(file)));
   }
   for(const [name,files] of entries){
    const full='com.ugreen.'+name,other=entries.get(full);
@@ -84,7 +87,17 @@ export function nasAdapter(root,data){
   }catch(error){for(const row of done.reverse()){fs.writeFileSync(row.tmp,row.original,{mode:row.mode});fs.renameSync(row.tmp,row.file)}throw error}
   finally{applying=false;for(const row of staged)fs.rmSync(row.tmp,{force:true})}
  }
- return {scope:'nas',applyMany,devices(){const cfg=read();return scan().map(d=>({...d,applied:cfg.applied[d.mac]?.digest===hash(d.bytes)?cfg.applied[d.mac].id:undefined}))},
+ return {scope:'nas',applyMany,devices(withOriginals=false){
+   const cfg=read();
+   return scan(cfg).map(d=>{
+    const applied=cfg.applied[d.mac]?.digest===hash(d.bytes)?cfg.applied[d.mac].id:undefined;
+    if(!withOriginals)return {...d,applied};
+    const original=originalFile(d.files[0]);
+    // A missing backup of an already replaced file is not a device original.
+    const originalBytes=original!==d.files[0]?fs.readFileSync(original):!applied?d.bytes:null;
+    return {...d,applied,originalBytes};
+   });
+  },
   settings(){
    const info={enabled:read().enabled,path:root,mounted:fs.existsSync(root),count:0};
    try{info.count=scan().length}catch{info.error='无法读取绿联目录，请检查挂载、权限和符号链接，或停用该目录'}

@@ -245,6 +245,9 @@ details[open].work-section summary::after,details[open].extra-actions summary::a
 .prompt-columns .work-section{margin-top:10px;color:var(--text-2)}
 .work-section .sun-bar{margin-top:12px}
 .theme-manager{border-top:1px solid var(--stroke);padding:14px var(--pad)}
+.theme-manager summary{white-space:nowrap}
+.theme-manager summary span{color:var(--accent);font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.theme-manager summary::after{flex:none}
 .theme-manager .sun-bar .mini-btn{min-height:40px}
 .sun-settings>label :is(input,textarea){font-weight:400}
 .sun-settings:has(>label){padding:var(--pad);display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
@@ -335,7 +338,6 @@ details[open].work-section summary::after,details[open].extra-actions summary::a
  .batch-tools .inline-link{font-size:12px}
  .work-section .sun-bar{display:grid;grid-template-columns:minmax(0,1fr) auto}
  .work-section .sun-bar>:is(input:not([type=checkbox]),select){min-width:0}
- .theme-manager .sun-bar button:nth-child(3){grid-column:1/-1}
  .prompt-head,.prompt-columns,.theme-manager{padding:13px 15px}
  .prompt-head h2{font-size:15px}
  .prompt-tools .mini-btn{padding-inline:9px}
