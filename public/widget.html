@@ -9,7 +9,9 @@
 :root{color-scheme:normal;--surface:#102135;--text:white;--sunny-glass-user-opacity:11%;font:15px system-ui;color:var(--text);
   overflow-y:scroll;scrollbar-gutter:stable;overflow-anchor:none;scrollbar-width:thin}
 body{margin:0;min-height:100dvh;background:transparent}
-#picker{padding:8px 10px 12px}
+#picker{padding:8px 10px 12px;box-sizing:border-box}
+html:has(.overview[open]){overflow:hidden}
+body:has(.overview[open]) #picker{visibility:hidden}
 #themes{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));max-width:1560px;margin:auto}
 #themes article,#themes section{box-sizing:border-box;min-width:0;padding:12px;align-self:start}
 #themes section{max-width:400px;width:100%;margin:auto;text-align:center;overflow-wrap:anywhere}
@@ -17,10 +19,22 @@ body{margin:0;min-height:100dvh;background:transparent}
 #themes section strong{display:block;letter-spacing:.16em;font-size:22px}
 #themes header,.overview header,#marketWindow>header{display:flex;align-items:center;gap:4px;margin-bottom:8px}
 #themes h2,.overview h2,#marketWindow>header h2{flex:1;min-width:0;overflow-wrap:anywhere;font:600 15px system-ui;margin:0}
-#themes header h2{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-#themes small{font-size:12px;opacity:.86;font-variant-numeric:tabular-nums}
+#themes article{container-type:inline-size;backdrop-filter:none;-webkit-backdrop-filter:none}
+#themes .theme-label{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+#themes header h2{flex:0 1 auto;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#themes small{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+  flex:none;min-width:20px;height:20px;padding-inline:6px;border-radius:999px;
+  border:1px solid #ffffff52;background:#ffffff12;font:600 11px/1 system-ui;font-variant-numeric:tabular-nums}
+#themes small:empty{display:none}
 #themes button,.overview button,#marketWindow>header button{font:inherit;color:inherit;cursor:pointer;display:grid;
   place-items:center;width:32px;height:32px;border:0;background:transparent;padding:4px;border-radius:9px}
+#themes header .apply-local{flex:none;width:auto;white-space:nowrap;font:600 13px system-ui;padding-inline:8px;background:#ffffff18}
+#themes header .apply-local:hover,#themes header .apply-local:focus-visible{background:#ffffff32}
+@container(max-width:280px){
+  #themes header:has(.apply-local:not([hidden])){flex-wrap:wrap;row-gap:6px}
+  #themes header:has(.apply-local:not([hidden])) .theme-label{flex-basis:100%}
+  #themes header .apply-local{margin-left:auto}
+}
 #themes button:hover,#themes button:focus-visible,.overview button:hover,#marketWindow>header button:hover{background:#ffffff24}
 #themes button:disabled{opacity:.55}
 #themes [hidden],#notice:empty,#themes output:empty,#gaps:empty,html:not(.names) :is(#themes,.overview) figcaption{display:none}
@@ -29,6 +43,7 @@ body{margin:0;min-height:100dvh;background:transparent}
 #gaps a+a{margin-left:10px}
 #themes output{display:block;margin-top:8px;font-size:13px;overflow-wrap:anywhere}
 .icons{display:grid;grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));gap:5px}
+#themes article:not(.empty) .icons:empty{height:calc((100cqi + 5px) * 3 / var(--columns,4) - 5px)}
 .icons figure,.overview figure{margin:0;min-width:0;text-align:center}
 .icons img,.overview img{display:block;width:100%;aspect-ratio:1;object-fit:contain;margin:auto}
 .icons figcaption,.overview figcaption{font:550 11px/14px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -38,7 +53,9 @@ body{margin:0;min-height:100dvh;background:transparent}
   box-sizing:border-box;border:0;padding:12px;color:var(--text);background:#192738f8}
 .overview[open],#marketWindow[open]{display:flex;flex-direction:column}
 .overview header button,#marketWindow>header button{font-size:22px}
-.overview-grid{min-height:0;flex:1;overflow:auto;display:grid;align-content:start;justify-content:center;gap:4px}
+.overview{background:#192738}
+.overview header output{max-width:50%;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.overview-grid{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;display:grid;align-content:start;justify-content:center;gap:4px}
 #marketWindow{color-scheme:light;--surface:#fff;--text:#182131;--text-2:#455570;--accent:#3465d9;--rule:#dce2ec;
   padding:clamp(10px,2vw,24px);background:#eef1f6}
 #marketWindow>header h2{font-size:20px}

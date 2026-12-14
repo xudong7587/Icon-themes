@@ -1,5 +1,5 @@
 // The versioned catalog is read-only. Each installation owns an editable copy.
-import {loadCatalog,assetBytes,normalizeKeyword,keywords} from './scripts/catalog.mjs';
+import {loadCatalog,assetBytes,normalizeKeyword,keywords,matchSuggestions} from './scripts/catalog.mjs';
 import {canonical,checkIndex,indexURL,readParts,readPreview} from './scripts/catalog-market.mjs';
 import {hash,readGitHub,validateArtwork} from './scripts/catalog-share.mjs';
 import {PNG} from 'pngjs';
@@ -52,6 +52,10 @@ function community(repo,registry,reserved,read){
     const current=approved?.get(entry.id);
     if(!current||(current!==entry&&identity(current)!==identity(entry)))throw Error('市场目录已变更，请刷新后再试');
   }
+  async function currentIndex(){
+    if(!approved||Date.now()>=expires||jobs.has('index'))return index();
+    return [...approved.values()];
+  }
   async function find(slug){
     if(typeof slug!=='string'||!/^sun-[a-z0-9-]{1,60}$/.test(slug))throw Error('主题不存在');
     if(!approved||Date.now()>=expires||jobs.has('index'))await index();
@@ -98,13 +102,16 @@ function community(repo,registry,reserved,read){
       return icons;
     });
   }
-  return {index,find,preview,download,checkCurrent};
+  return {index,currentIndex,find,preview,download,checkCurrent};
 }
 export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=process.env.MARKET_REPO||'',read=readGitHub}){
   const available=bundles.filter(t=>t.platform===(nas?'nas':'sun'));
   db.exec(`CREATE TABLE IF NOT EXISTS catalog_installs(
     slug TEXT PRIMARY KEY,version INTEGER NOT NULL,theme INTEGER);
-    CREATE TABLE IF NOT EXISTS catalog_keys(key TEXT PRIMARY KEY,item INTEGER NOT NULL);`);
+    CREATE TABLE IF NOT EXISTS catalog_keys(key TEXT PRIMARY KEY,item INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS community_sources(
+      slug TEXT PRIMARY KEY,theme INTEGER NOT NULL,market TEXT NOT NULL,author TEXT NOT NULL,
+      repository TEXT NOT NULL,installed INTEGER NOT NULL,seen INTEGER NOT NULL,artwork TEXT NOT NULL);`);
   const bySlug=db.prepare('SELECT * FROM catalog_installs WHERE slug=?');
   const byKey=db.prepare('SELECT items.* FROM catalog_keys JOIN items ON items.id=catalog_keys.item WHERE key=?');
   const lookup=db.prepare('SELECT * FROM items WHERE ref=?');
@@ -134,7 +141,16 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
     const matches=items().filter(i=>fold(i.title)===word||(key&&nameMap.get(fold(i.title))===key));
     if(matches.length===1)return matches[0];
   }
-  function install(t,initial=false){
+  function storeArtwork(i){
+    if(i.master!==i.small)storeFile(assetBytes(i.master,640),'image/png');
+    storeFile(i.bytes??assetBytes(i.small,256),'image/png');
+    db.prepare('INSERT OR IGNORE INTO shape_icons VALUES(?,?)').run(i.master,i.master);
+    db.prepare('INSERT OR IGNORE INTO shape_smalls VALUES(?,?)').run(i.master,i.small);
+    db.prepare('INSERT OR IGNORE INTO icon_masters VALUES(?,?)').run(i.small,i.master);
+  }
+  // URLs here have already passed checkIndex's immutable raw-GitHub URL check.
+  const repository=entry=>new URL(entry.url).pathname.split('/').slice(1,3).join('/').toLowerCase();
+  function install(t,initial=false,reviewed){
     const previous=bySlug.get(t.id);
     const existing=previous?.theme && db.prepare('SELECT id FROM themes WHERE id=?').get(previous.theme);
     if(existing && previous.version===t.version)return {id:existing.id};
@@ -158,11 +174,7 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
           if(sameArt.length===1)item=db.prepare('SELECT * FROM items WHERE id=?').get(sameArt[0][0]);
         }
         if(!legacy){
-          if(i.master!==i.small)storeFile(assetBytes(i.master,640),'image/png');
-          storeFile(i.bytes??assetBytes(i.small,256),'image/png');
-          db.prepare('INSERT OR IGNORE INTO shape_icons VALUES(?,?)').run(i.master,i.master);
-          db.prepare('INSERT OR IGNORE INTO shape_smalls VALUES(?,?)').run(i.master,i.small);
-          db.prepare('INSERT OR IGNORE INTO icon_masters VALUES(?,?)').run(i.small,i.master);
+          storeArtwork(i);
           item??=inserted.get(i.title,ref,i.small);
           if(Object.hasOwn(icons,item.id))throw Error('主题包含重复应用 '+i.title);
           icons[item.id]=i.master;
@@ -173,13 +185,53 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
       const id=legacy?.id??Number(db.prepare('INSERT INTO themes(name,icons,editor) VALUES(?,?,?)')
         .run(name,JSON.stringify(icons),JSON.stringify({style:t.style,setLayout:1,details})).lastInsertRowid);
       db.prepare('INSERT OR REPLACE INTO catalog_installs VALUES(?,?,?)').run(t.id,t.version,id);
+      if(reviewed){
+        // Record the upstream artwork, never infer previous keys from a user's
+        // current drawings. Older installations with no receipt stay manual.
+        const artwork=Object.fromEntries(t.icons.map(i=>[i.key,i.small]));
+        db.prepare('INSERT OR REPLACE INTO community_sources VALUES(?,?,?,?,?,?,?,?)')
+          .run(t.id,id,marketRepo,reviewed.author,repository(reviewed),t.version,t.version,JSON.stringify(artwork));
+      }
       db.exec('COMMIT');
       return {id};
     }catch(err){db.exec('ROLLBACK');throw err}
   }
+  // Add new drawings only to an installation with the complete original set.
+  // Never infer ownership from its title or replace a customized drawing.
+  const original=nas?[]:matchSuggestions().filter(s=>s.batch===0).map(s=>s.key);
+  function extendOriginal(t,installed){
+    if(nas||!installed.theme||installed.version!==t.version||t.icons.length<=original.length)return;
+    const row=db.prepare('SELECT * FROM themes WHERE id=?').get(installed.theme);
+    if(!row||row.name!==t.name)return;
+    const icons=JSON.parse(row.icons),editor=JSON.parse(row.editor||'{}');
+    if(Object.keys(icons).length!==original.length ||
+       !original.every(key=>icons[byKey.get(key)?.id]))return;
+    const added=t.icons.filter(i=>!original.includes(i.key));
+    if(added.length+original.length!==t.icons.length)return;
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      editor.details??={};
+      for(const i of added){
+        const ref='catalog:'+i.key;
+        const item=byKey.get(i.key)||lookup.get(ref)||resolveItem(i.title)||inserted.get(i.title,ref,i.small);
+        if(Object.hasOwn(icons,item.id)){db.exec('ROLLBACK');return}
+        storeArtwork(i);
+        db.prepare('INSERT OR IGNORE INTO catalog_keys VALUES(?,?)').run(i.key,item.id);
+        icons[item.id]=i.master;
+        editor.details[item.id]??={description:'',file:null};
+      }
+      db.prepare('UPDATE themes SET icons=?,editor=? WHERE id=?').run(JSON.stringify(icons),JSON.stringify(editor),row.id);
+      db.exec('COMMIT');
+    }catch(err){db.exec('ROLLBACK');throw err}
+  }
   // Keep a tombstone on deletion. Reinstallation is always explicit.
-  for(const t of available)if(t.builtin&&!bySlug.get(t.id))install(t,true);
+  for(const t of available)if(t.builtin){
+    const installed=bySlug.get(t.id);
+    if(!installed)install(t,true);
+    else extendOriginal(t,installed);
+  }
   function remove(id){
+    db.prepare('DELETE FROM community_sources WHERE theme=?').run(id);
     db.prepare('UPDATE catalog_installs SET theme=NULL WHERE theme=?').run(id);
   }
   const names=db.prepare('SELECT id,name FROM themes WHERE id=?');
@@ -207,7 +259,7 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
     // Complete all requests, validation and decoding before opening SQLite.
     const icons=await online.download(entry);
     online.checkCurrent(entry);
-    if(op==='install')return install({...entry,style:'',icons});
+    if(op==='install')return install({...entry,style:'',icons},false,entry);
     return {entries:icons.map(i=>({...describeIcon(i),src:'data:image/png;base64,'+i.bytes.toString('base64')}))};
   }
   function market(op,data={}){
@@ -226,5 +278,81 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
       return result;
     },error=>({...result,marketWarning:error.message}));
   }
-  return {market,remove,resolveItem};
+  // A local rename is fine. A removed, rebound, shared or untracked copy
+  // is never an automatic update target, even when its name looks familiar.
+  const sources=db.prepare(`SELECT s.* FROM community_sources s
+    JOIN catalog_installs c ON c.slug=s.slug AND c.theme=s.theme AND c.version=s.installed
+    JOIN themes t ON t.id=s.theme
+    WHERE s.market=? AND s.seen>=s.installed
+      AND NOT EXISTS(SELECT 1 FROM catalog_installs other WHERE other.theme=s.theme AND other.slug<>s.slug)`);
+  function append(source,entry,drawings,known){
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      // Re-read the binding and edits after all asynchronous network work.
+      const current=sources.all(marketRepo).find(s=>s.slug===entry.id);
+      if(!current||canonical(current)!==canonical(source)){db.exec('ROLLBACK');return 0}
+      const row=db.prepare('SELECT icons,editor FROM themes WHERE id=?').get(source.theme);
+      const icons=JSON.parse(row.icons),editor=JSON.parse(row.editor||'{}');
+      const added=drawings.filter(i=>!Object.hasOwn(known,i.key));
+      const unchanged=drawings.filter(i=>known[i.key]===i.small).length===Object.keys(known).length;
+      let count=0;
+      for(const i of added){
+        // Remember skipped keys as well. A future edition may remove and
+        // reintroduce one, but it must never resurrect a user's deletion.
+        known[i.key]=i.small;
+        const ref='catalog:'+i.key, bound=db.prepare('SELECT item FROM catalog_keys WHERE key=?').get(i.key);
+        const matches=items().filter(item=>item.ref===ref||nameMap.get(fold(item.title))===i.key);
+        if(matches.length>1||(bound&&matches[0]?.id!==bound.item))continue;
+        const item=matches[0]||inserted.get(i.title,ref,i.small);
+        if(item.ref?.startsWith('catalog:')&&item.ref!==ref)continue;
+        if(Object.hasOwn(icons,item.id)||editor.details?.[item.id])continue;
+        if(db.prepare('SELECT 1 FROM catalog_keys WHERE item=? AND key<>?').get(item.id,i.key))continue;
+        storeArtwork(i);
+        db.prepare('INSERT OR IGNORE INTO catalog_keys VALUES(?,?)').run(i.key,item.id);
+        icons[item.id]=i.master;
+        editor.details??={};
+        editor.details[item.id]={description:'',file:null};
+        count++;
+      }
+      if(count)db.prepare('UPDATE themes SET icons=?,editor=? WHERE id=?')
+        .run(JSON.stringify(icons),JSON.stringify(editor),source.theme);
+      // Only a purely additive upstream version is fully installed. Keep
+      // "另存新版" available for changed drawings or skipped keys.
+      const full=unchanged&&count===added.length&&source.seen===source.installed;
+      if(full)db.prepare('UPDATE catalog_installs SET version=? WHERE slug=?').run(entry.version,entry.id);
+      db.prepare('UPDATE community_sources SET installed=?,seen=?,artwork=? WHERE slug=?')
+        .run(full?entry.version:source.installed,entry.version,JSON.stringify(known),entry.id);
+      db.exec('COMMIT');
+      return count;
+    }catch(err){db.exec('ROLLBACK');throw err}
+  }
+  let syncing,nextSync=0;
+  function syncCommunity(){
+    if(syncing)return syncing;
+    const result={added:0,themes:[],failed:0};
+    if(!online||Date.now()<nextSync)return Promise.resolve(result);
+    syncing=(async()=>{
+      const installed=sources.all(marketRepo);
+      if(!installed.length)return result;
+      nextSync=Date.now()+300000;
+      const approved=new Map((await online.currentIndex()).map(t=>[t.id,t]));
+      for(const source of installed){
+        const entry=approved.get(source.slug);
+        if(!entry||entry.version<=source.seen||entry.author!==source.author||repository(entry)!==source.repository)continue;
+        try{
+          const known=JSON.parse(source.artwork);
+          if(!Object.keys(known).length||!Object.values(known).every(v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v))||
+             !entry.keys.some(k=>!Object.hasOwn(known,k)))continue;
+          const drawings=await online.download(entry);
+          await online.find(entry.id);
+          online.checkCurrent(entry);
+          const count=append(source,entry,drawings,known);
+          if(count){result.added+=count;result.themes.push(source.theme)}
+        }catch{result.failed++}
+      }
+      return result;
+    })().catch(()=>{result.failed++;return result}).finally(()=>{syncing=undefined});
+    return syncing;
+  }
+  return {market,remove,resolveItem,syncCommunity};
 }

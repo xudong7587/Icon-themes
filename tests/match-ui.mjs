@@ -115,8 +115,9 @@ async function test() {
     await button('登录工作室').click();
     await button('先看主题').click();
     await post('/settings/api', {model:'gpt-image-test',keys:'local-fixture-only'});
-    const {themes:before,suggestions} = await post('/sun/matchList'), total = before.length;
-    assert.ok(suggestions.length >= 160);
+    const {themes:fresh,suggestions} = await post('/sun/matchList'), total = fresh.length;
+    assert.equal(suggestions.length,161);
+    assert.ok(fresh.every(t=>t.items.length===suggestions.length));
     assert.equal(suggestions[0].logo.sha256,immich.sha256);
     const asset = await page.request.get(origin+logoPath);
     assert.equal(asset.status(),200);
@@ -131,17 +132,57 @@ async function test() {
     assert.ok(total >= 6);
     await open();
     const name = by('.match-inputs input:not([type=file],[type=checkbox])'), description = by('.match-inputs textarea');
+    await by('.match-suggest small').waitFor();
+    assert.ok((await by('.match-suggest small').innerText()).includes(suggestions.length+' / '+suggestions.length));
+    assert.equal(await button('填入 Immich').count(),0);
     await button('补图清单').click();
-    assert.equal(await by('.match-recipe').count(),93);
+    assert.equal(await by('.match-filters select').last().inputValue(),'all');
+    assert.equal(await by('.match-recipe').count(),suggestions.length);
+    await by('.match-filters select').last().selectOption('missing');
+    assert.equal(await by('.match-recipe').count(),0);
+    await by('.match-filters select').last().selectOption('all');
+    await by('.match-filters select').first().selectOption('4');
+    assert.equal(await by('.match-recipe').count(),suggestions.filter(s=>s.batch===4).length);
+    await by('.match-filters input').fill('图标设计');
+    await button('填入图标 主题工作室').click();
+    assert.equal(await name.inputValue(),'主题工作室');
+    assert.match(await description.inputValue(),/调色板/);
+    assert.equal(await by('.match-option input:disabled').count(),total);
+    assert.equal(requests.length,0);
+
+    // Exercise gap filling against a deliberately incomplete copy in the
+    // temporary database. Keep the production catalog and assets intact.
+    const gaps=suggestions.filter(app=>app.batch!==0);
+    const fixtureDb=new DatabaseSync(join(dir,'sunpanel.db'));
+    try {
+      const item=fixtureDb.prepare('SELECT item FROM catalog_keys WHERE key=?');
+      const remove=gaps.map(app=>item.get(app.key).item);
+      const update=fixtureDb.prepare('UPDATE themes SET icons=?,editor=? WHERE id=?');
+      for (const row of fixtureDb.prepare('SELECT id,icons,editor FROM themes').all()) {
+        const icons=JSON.parse(row.icons),editor=JSON.parse(row.editor);
+        for (const id of remove) {
+          delete icons[id];
+          delete editor.details[id];
+        }
+        update.run(JSON.stringify(icons),JSON.stringify(editor),row.id);
+      }
+    } finally {fixtureDb.close();}
+    const {themes:before}=await post('/sun/matchList');
+    assert.ok(before.every(t=>t.items.length===suggestions.length-gaps.length));
+    await page.reload();
+    await open();
+    await button('填入 Immich').waitFor();
+    await button('补图清单').click();
+    assert.equal(await by('.match-recipe').count(),gaps.length);
     await by('.match-filters select').first().selectOption('required');
-    assert.equal(await by('.match-recipe').count(),24);
+    assert.equal(await by('.match-recipe').count(),gaps.filter(app=>app.required).length);
     await by('.match-filters select').last().selectOption('all');
     assert.equal(await by('.match-recipe').count(),48);
     await by('.match-filters select').last().selectOption('missing');
     await by('.match-filters select').first().selectOption('');
     for (const width of [1440,390,320]) await view('checklist', width);
     await by('.match-filters select').first().selectOption('1');
-    assert.equal(await by('.match-recipe').count(),24);
+    assert.equal(await by('.match-recipe').count(),gaps.filter(app=>app.batch===1).length);
     await by('.match-filters input').fill('Immich Photos');
     assert.equal(await by('.match-recipe').count(),1);
     await button('填入图标 Immich').click();
@@ -398,11 +439,11 @@ async function test() {
     assert.equal(await name.inputValue(),'Home Assistant');
     assert.match(await description.inputValue(),/传感器/);
     assert.match(await logo.getAttribute('src'),/home-assistant/);
-    assert.match(await by('.match-suggest small').innerText(), /68 \/ 160/);
+    assert.ok((await by('.match-suggest small').innerText()).includes((suggestions.length-gaps.length+1)+' / '+suggestions.length));
     await name.fill('Immich Photos');
     assert.equal(await by('.match-option input:disabled').count(),total);
     await button('补图清单').click();
-    assert.equal(await by('.match-recipe').count(),92);
+    assert.equal(await by('.match-recipe').count(),gaps.length-1);
     await page.keyboard.press('Escape');
 
     await by('#targetNas').click();

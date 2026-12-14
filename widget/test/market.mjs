@@ -70,6 +70,7 @@ try{
       return dock?{data:value,status:200}:JSON.stringify(value);
     });
     await page.addInitScript(()=>{
+      if(window.top!==window)return;
       window.testNetwork={request:window.requestMarket};
       const store=new Promise(resolve=>{
         const req=indexedDB.open('mock',1);
@@ -88,7 +89,8 @@ try{
     });
     const button=name=>page.getByRole('button',{name,exact:true});
     const action=button('应用 测试主题');
-    const skin=page.locator(dock?'[data-sunny-dock-icon]':'[data-sunny-icon]');
+    const marker=dock?'data-sunny-dock-icon':'data-sunny-icon';
+    const skin=page.locator('['+marker+']');
     await page.goto(origin+'/'+mode);
     await button('选择图标主题').click();
     await page.locator('.library article').nth(5).waitFor();
@@ -115,14 +117,82 @@ try{
     await page.getByText(/测试主题 · 已替换 2 个图标/).waitFor();
     const applied=()=>skin.first().evaluate(i=>getComputedStyle(i).backgroundImage.startsWith('url("data:image/png;base64,'));
     assert.ok(await applied());
+    const assist=page.getByRole('region',{name:'匹配替代图标'});
+    await assist.getByLabel('按功能或名称推荐图标').fill('音乐播放器');
+    const replacement=page.locator('#unmatched .item-icon['+marker+'="navidrome"]');
+    const chosen=async()=>{
+      await replacement.waitFor({state:'attached'});
+      await skin.nth(2).waitFor({state:'attached'});
+      assert.equal(await skin.count(),3);
+      const png=icons.find(i=>i.key==='navidrome').bytes.toString('base64');
+      assert.ok(await replacement.evaluate((el,bytes)=>
+        getComputedStyle(el).backgroundImage==='url("data:image/png;base64,'+bytes+'")',png));
+    };
+    await assist.getByRole('button',{name:'选用 Navidrome',exact:true}).click();
+    await button('调整匹配').waitFor();
+    await chosen();
+    assert.equal(calls.length,3+manifest.parts.length);
     failure='offline';calls.length=0;
-    await page.reload();await skin.nth(1).waitFor({state:'attached'});
+    await page.reload();await chosen();
     assert.ok(await applied());assert.equal(calls.length,0);
-    await button('选择图标主题').click();await button('主题市场').click();
+    await button('选择图标主题').click();
+    await button('调整匹配').click();
+    await assist.getByLabel('撤销此项匹配').waitFor();
+    await button('完成').click();
+    assert.equal(calls.length,0);
+    await button('主题市场').click();
     await page.getByText(/社区目录暂不可用/).waitFor();
     assert.equal(await page.locator('.library article').count(),6);
-    assert.equal(await skin.count(),2);
+    await chosen();
     await button('恢复原图').click();await skin.first().waitFor({state:'detached'});
+    // An iframe refused by frame-ancestors still fires a load event. It must
+    // stay hidden, offer a live fallback, and retain the user's Studio choice.
+    let attempts=0;
+    await page.route('https://studio.invalid/widget*',route=>{
+      attempts++;
+      return route.fulfill({status:200,contentType:'text/html',headers:{
+        'Content-Security-Policy':"frame-ancestors 'self'"
+      },body:'<p>blocked</p>'});
+    });
+    await button('连接设置').click();
+    assert.equal(await button('GitHub 主题库').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('form .repo').getAttribute('href'),'https://github.com/'+repo);
+    await button('自己的工作室').click();
+    const address=page.locator('input[name=studio]');
+    assert.ok((await page.locator('form code').innerText()).endsWith(origin));
+    await address.fill('https://studio.invalid');
+    await page.setViewportSize({width:320,height:740});
+    if(process.env.WIDGET_ARTIFACTS)await page.locator('section[aria-label=图标主题]').screenshot({path:join(process.env.WIDGET_ARTIFACTS,mode+'-settings-320.png')});
+    assert.ok(await page.locator('form').evaluate(f=>f.scrollWidth<=f.clientWidth+1));
+    await button('连接').click();
+    await page.locator('iframe').waitFor({state:'attached'});
+    assert.ok(await page.locator('iframe').isHidden());
+    await button('重试连接').waitFor();
+    assert.equal(await page.locator('iframe').count(),0);
+    assert.equal(await page.locator('.library article').count(),6);
+    assert.equal(attempts,1);
+    await page.reload();await button('选择图标主题').click();
+    await page.locator('iframe').waitFor({state:'attached'});
+    await button('连接设置').click();
+    assert.equal(await address.inputValue(),'https://studio.invalid');
+    await button('GitHub 主题库').click();
+    failure='';calls.length=0;
+    await button('使用 GitHub 主题库').click();
+    await card.waitFor();
+    assert.equal(await page.locator('iframe').count(),0);
+    assert.equal(calls[0],indexURL(repo));
+    assert.equal(await page.evaluate(async()=> (await window.testUserCache.get('panel-v2')).mode),'local');
+    const before=attempts;
+    await page.reload();await button('选择图标主题').click();
+    await page.locator('.library article').nth(5).waitFor();
+    assert.equal(await page.locator('iframe').count(),0);
+    assert.equal(await page.evaluate(async()=> (await window.testUserCache.get('panel-v2')).mode),'local');
+    assert.equal(attempts,before);
+    await button('连接设置').click();
+    assert.equal(await button('GitHub 主题库').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('form .repo').getAttribute('href'),'https://github.com/'+repo);
+    await button('自己的工作室').click();
+    assert.equal(await address.inputValue(),'https://studio.invalid');
     await context.close();assert.deepEqual(errors,[]);
     console.log(mode,'market passed',icons.length,'icons,',manifest.parts.length,'parts, preview bytes',JSON.stringify(manifest).length);
   }

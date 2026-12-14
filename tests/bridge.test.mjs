@@ -66,11 +66,41 @@ test('旧应用按唯一别名合并，同名自建主题保留且内置设计�
   const bundle=loadCatalog().find(t=>t.name==='Macos');
   const items=()=>db.prepare('SELECT * FROM items').all();
   const lib=library({db,nas:false,storeFile:()=>{},items,bundles:[bundle]});
-  assert.equal(items().length,67);
+  assert.equal(items().length,bundle.icons.length);
   assert.equal(lib.resolveItem('open-wrt').id,7);
   assert.equal(db.prepare('SELECT icons FROM themes WHERE id=9').get().icons,'{}');
   const installed=lib.market('market').themes[0].installed;
   assert.notEqual(installed,9);
   assert.equal(JSON.parse(db.prepare('SELECT icons FROM themes WHERE id=?').get(installed).icons)[7],bundle.icons.find(i=>i.key==='openwrt').master);
+ }finally{db.close()}
+});
+
+test('旧版内置 67 枚补至 161 枚，只补缺项，保留自绘图、提示词和主动删除记录',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec(`CREATE TABLE items(id INTEGER PRIMARY KEY,title TEXT,ref TEXT UNIQUE,image TEXT);
+    CREATE TABLE themes(id INTEGER PRIMARY KEY,name TEXT,icons TEXT,editor TEXT);
+    CREATE TABLE shape_icons(source TEXT PRIMARY KEY,image TEXT);
+    CREATE TABLE shape_smalls(master TEXT PRIMARY KEY,small TEXT);
+    CREATE TABLE icon_masters(small TEXT PRIMARY KEY,master TEXT);`);
+  const bundles=loadCatalog().filter(t=>t.platform==='sun').slice(0,2);
+  const opts={db,nas:false,storeFile:()=>{},items:()=>db.prepare('SELECT * FROM items').all()};
+  const prior=library({...opts,bundles:bundles.map(t=>({...t,icons:t.icons.slice(0,67)}))});
+  const [first,second]=prior.market('market').themes;
+  const row=()=>db.prepare('SELECT * FROM themes WHERE id=?').get(first.installed);
+  const icons=JSON.parse(row().icons),id=Object.keys(icons)[0];
+  icons[id]='custom';
+  const editor={style:'定制提示词',details:{[id]:{description:'私人说明'}}};
+  db.prepare('UPDATE themes SET icons=?,editor=? WHERE id=?').run(JSON.stringify(icons),JSON.stringify(editor),first.installed);
+  prior.remove(second.installed);
+  db.prepare('DELETE FROM themes WHERE id=?').run(second.installed);
+  library({...opts,bundles});
+  const updated=row(),after=JSON.parse(updated.editor);
+  assert.equal(Object.keys(JSON.parse(updated.icons)).length,161);
+  assert.equal(JSON.parse(updated.icons)[id],'custom');
+  assert.equal(after.style,editor.style);assert.deepEqual(after.details[id],editor.details[id]);
+  library({...opts,bundles});
+  assert.deepEqual(row(),updated);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM themes').get().n,1);
  }finally{db.close()}
 });

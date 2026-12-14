@@ -2,7 +2,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHash,randomBytes} from 'node:crypto';
 import {createMatch} from './match.mjs';
 import {library} from './library.mjs';
-import {matchSuggestions,normalizeKeyword} from './scripts/catalog.mjs';
+import {defaultUpdates} from './scripts/catalog-updates.mjs';
+import {loadCatalog,matchSuggestions,normalizeKeyword} from './scripts/catalog.mjs';
 import {copyFileSync,linkSync,mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync,existsSync,statSync} from 'node:fs';
 const defaultStyle='生成三个独立的应用图标，背景完全透明。';
 export function sunPanel(dir,generate,local,bridge,credentials,sheets){
@@ -113,7 +114,6 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
   writeFileSync(manifest+'.tmp',JSON.stringify(entries,null,2),{mode:0o600});renameSync(manifest+'.tmp',manifest);return entries;
  }
  const themes=()=>db.prepare('SELECT * FROM themes ORDER BY id DESC').all();
- for(const theme of themes())themeFiles(theme);
  function picture(id){const f=db.prepare('SELECT * FROM files WHERE id=?').get(id);return f&&{mime:f.mime,bytes:readFileSync(root+'/library/'+f.id+'.'+f.ext)}}
  function references(){return JSON.parse(get('references')||'{"all":false,"rows":{}}')}
  function reference(item){
@@ -121,19 +121,80 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
   const refs=references();return (refs.rows[item.id]??refs.all)?item.image:'';
  }
  let application=null;
- const suggestedDescriptions=new Map();
+ const searchApps=new Map();
  if(!nas)for(const app of matchSuggestions()){
-  for(const word of [app.key,app.title,...app.aliases])suggestedDescriptions.set(normalizeKeyword(word),app.description);
+  for(const word of [app.key,app.title,...app.aliases]){
+   searchApps.set(normalizeKeyword(word),app);
+  }
+ }
+ // Search terms belong to the signed-in library, never to the on-disk
+ // export, the public market or the widget. Send them only once per item.
+ function themeRevision(){
+  const hash=createHash('sha256');
+  for(const {id,name,icons} of db.prepare('SELECT id,name,icons FROM themes ORDER BY id').iterate()){
+   hash.update(JSON.stringify([id,name])).update(icons);
+  }
+  return hash.digest('hex');
+ }
+ function browseFolders(rows){
+  if(nas&&!searchApps.size)for(const t of loadCatalog())if(t.platform==='nas'){
+   for(const app of t.icons)searchApps.set(app.key,app);
+  }
+  const values=descriptions(),metadata={};
+  for(const {id,title,key} of db.prepare('SELECT items.id,title,key FROM items LEFT JOIN catalog_keys ON items.id=catalog_keys.item').all()){
+   const app=nas?searchApps.get(key)||searchApps.get(title):searchApps.get(normalizeKeyword(key))||searchApps.get(normalizeKeyword(title));
+   metadata[id]={aliases:app?[app.title,app.key,...app.aliases]:[],tags:app?.tags||[],description:values[id]||app?.description||''};
+  }
+  const thumb=db.prepare('SELECT small FROM shape_smalls WHERE master=? UNION ALL SELECT small FROM theme_small_cache WHERE master=? UNION ALL SELECT small FROM icon_masters WHERE master=? LIMIT 1');
+  return {revision:themeRevision(),metadata,themes:rows.map(t=>{
+   const ids=Object.keys(JSON.parse(t.icons));
+   const entries=themeFiles(t).map((entry,i)=>{
+    const small=thumb.get(entry.id,entry.id,entry.id)?.small;
+    return {...entry,item:ids[i],thumbnail:small&&small!==entry.id?prefix+'-asset/'+small:undefined};
+   });
+   return {id:t.id,name:t.name,entries};
+  })};
  }
  function descriptions(){
   const values=Object.fromEntries(db.prepare('SELECT item,value FROM descriptions').all().map(r=>[r.item,r.value]));
   if(!nas)for(const item of items()){
-   const suggestion=suggestedDescriptions.get(normalizeKeyword(item.title));
+   const suggestion=searchApps.get(normalizeKeyword(item.title))?.description;
    if(suggestion&&!Object.hasOwn(values,item.id))values[item.id]=suggestion;
   }
   return values;
  }
- async function action(op,d){
+ // Older Studio versions stored 256 px renders in theme_small_cache only.
+ // Keep exact layouts tied to their own master, even if a later edit has
+ // registered a different normalized version of the same source.
+ function pickerSmall(master,title,makeSmall){
+  const ids=[
+   db.prepare('SELECT small FROM shape_smalls WHERE master=?').get(master)?.small,
+   db.prepare('SELECT small FROM theme_small_cache WHERE master=?').get(master)?.small,
+   db.prepare('SELECT small FROM icon_masters WHERE master=? ORDER BY rowid DESC LIMIT 1').get(master)?.small
+  ];
+  for(const id of new Set(ids)){
+   if(!id)continue;
+   let pic;
+   try{pic=picture(id)}catch(e){if(e.code==='ENOENT')continue;throw e}
+   const bytes=pic?.bytes;
+   if(pic?.mime==='image/png'&&bytes.length>=57&&bytes.readUInt32BE(16)===256&&bytes.readUInt32BE(20)===256&&
+      createHash('sha256').update(bytes).digest('hex')===id)return id;
+  }
+  let bytes;
+  try{bytes=makeSmall(picture(master))}
+  catch{throw Error('无法生成「'+title+'」的小图，请在工作室检查这枚图标的 PNG 原图')}
+  const small=storeFile(bytes,'image/png');
+  db.prepare('INSERT OR REPLACE INTO shape_smalls VALUES(?,?)').run(master,small);
+  db.prepare('INSERT OR REPLACE INTO theme_small_cache VALUES(?,?)').run(master,small);
+  return small;
+ }
+ async function action(op,d,makeSmall){
+  if(op==='themeChanges'){
+   checkUpdates();
+   const revision=themeRevision();
+   return {revision,changed:revision!==d.revision};
+  }
+  if(op==='pickerThemes'||(op==='folders'&&d?.browse))checkUpdates();
   if(op==='market'||op==='install')return market(op,d);
   if(op==='coverage'){
    const connected=nas?local.settings().enabled:!!get('token');
@@ -151,7 +212,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
   if(op==='applyProgress')return application?.key===d.key?application:{};
   if(local&&['list','save','folders'].includes(op))syncLocal();
   if(local&&op==='settings')throw Error('此页面使用面板图片服务');
-  if(op==='folders')return themes().map(t=>({id:t.id,name:t.name,entries:themeFiles(t)}));
+  if(op==='folders')return d?.browse===true?browseFolders(themes()):themes().map(t=>({id:t.id,name:t.name,entries:themeFiles(t)}));
   if(op==='applyLog')return {entries:db.prepare('SELECT * FROM icon_apply_log ORDER BY rowid DESC LIMIT 100').all()};
   if(op==='files'){
    const library=db.prepare('SELECT id,mime,ext FROM files ORDER BY rowid DESC').all().map(f=>({name:f.id+'.'+f.ext,url:prefix+'-asset/'+f.id,bytes:statSync(root+'/library/'+f.id+'.'+f.ext).size}));
@@ -273,7 +334,11 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
    const active=new Set(nas?syncLocal():activeRefs());
    const targets=items().filter(i=>icons[i.id]&&active.has(i.ref));
    const exact=JSON.parse(theme.editor||'{}').setLayout===1;
-   const changes=targets.map(i=>({id:i.id,ref:i.ref,title:i.title,image:exact?db.prepare('SELECT small FROM shape_smalls WHERE master=?').get(icons[i.id])?.small:fullSmall(icons[i.id])}));
+   const changes=targets.map(({id,ref,title})=>{
+    const master=exact?icons[id]:normalized(icons[id])||icons[id];
+    const image=makeSmall?pickerSmall(master,title,makeSmall):db.prepare('SELECT small FROM shape_smalls WHERE master=?').get(master)?.small;
+    return {id,ref,title,image};
+   });
    const missing=[...new Set(changes.filter(i=>!i.image).map(i=>icons[i.id]))];
    if(missing.length)return {missing};
    if(!changes.length)throw Error('没有匹配的应用，请检查连接并同步应用列表');
@@ -360,7 +425,14 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
  const normalized=id=>db.prepare('SELECT image FROM shape_icons WHERE source=?').get(id)?.image;
  const masterFor=id=>db.prepare('SELECT master FROM theme_small_cache WHERE small=? ORDER BY rowid DESC LIMIT 1').get(id)?.master||db.prepare('SELECT master FROM icon_masters WHERE small=?').get(id)?.master||id;
  const smallFor=master=>fullSmall(master)||db.prepare('SELECT small FROM theme_small_cache WHERE master=?').get(master)?.small||db.prepare('SELECT small FROM icon_masters WHERE master=? ORDER BY rowid DESC LIMIT 1').get(master)?.small;
- const {market,remove,resolveItem}=library({db,nas,items,storeFile});
+ const {market,remove,resolveItem,syncCommunity}=library({db,nas,items,storeFile});
+ const syncDefaults=nas?null:defaultUpdates({db,storeFile,resolveItem,searchApps});
+ function checkUpdates(){
+  if(nas)return;
+  void syncDefaults?.();
+  void syncCommunity?.();
+ }
+ for(const theme of themes())themeFiles(theme);
  const match=createMatch({db,generate,sheets,storeFile,themeFiles,compose,smallFor,nas,resolveItem});
 
  // Keep library IDs stable. Built-ins and unbound additions never supply a
@@ -412,5 +484,6 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
    });
   }});
  }
- return {action,picture,draftImage,smallFor,close:()=>{if(styles!==db)styles.close();db.close()}};
+ const pickerItems=()=>db.prepare('SELECT id,title FROM items ORDER BY id').all();
+ return {action,picture,draftImage,smallFor,pickerItems,close:()=>{if(styles!==db)styles.close();db.close()}};
 }

@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+import {crc32} from 'node:zlib';
+import test from 'node:test';
+import {PNG} from 'pngjs';
+import {createPicker} from '../picker.mjs';
+import {imageBytes} from '../scripts/catalog-market.mjs';
+
+function artwork(width=256,height=256) {
+  const data=Buffer.alloc(width*height*4);
+  for (let i=0;i<data.length;i+=4) {
+    const visible=i%8===0;
+    data[i]=visible?255:0;
+    data[i+2]=visible?0:255;
+    data[i+3]=visible?255:0;
+  }
+  return PNG.sync.write({width,height,data});
+}
+
+async function fixture(t,count=1) {
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  const items=Array.from({length:count},(_,i)=>({id:i+1,title:'图标 '+(i+1),ref:'private'}));
+  const icons=Object.fromEntries(items.map(row=>[row.id,'master'+row.id]));
+  const revision=createHash('sha256').update(JSON.stringify(icons)).digest('hex');
+  const photo={mime:'image/png',bytes:artwork()};
+  const reads=[];
+  const service={
+    pickerItems:()=>items,
+    action(op) {
+      if (op==='list') return {items,descriptions:{1:'private'}};
+      if (op==='openTheme') return {icons,style:'private'};
+      assert.fail('意外调用 '+op);
+    },
+    smallFor(master) {return master==='master1'?'small1':undefined;},
+    picture(file) {reads.push(file);return photo;}
+  };
+  const picker=createPicker(service,db,()=>1,()=>7);
+  const credentials=await picker('pair',{});
+  await picker('approve',credentials,true);
+  const {token}=await picker('exchange',credentials);
+  const preview=(params={},bearer=token)=>picker('preview',{theme:1,revision,...params},false,bearer);
+  return {reads,icons,items,photo,revision,preview};
+}
+
+test('仅已配对的用户可按版本分页读取一套主题，保留旧版预览协议',async t=>{
+  const {preview,revision,reads,icons}=await fixture(t,9);
+  assert.deepEqual(await preview({},'wrong'),{unauthorized:true});
+  assert.equal(reads.length,0);
+  const first=await preview();
+  assert.equal(first.total,9);
+  assert.equal(first.revision,revision);
+  assert.deepEqual(reads,['small1','master2','master3','master4','master5','master6','master7','master8']);
+  assert.equal(first.icons.length,8);
+  assert.deepEqual(Object.keys(first.icons[0]),['name','src']);
+  assert.equal(JSON.stringify(first).includes('private'),false);
+  const end=await preview({offset:8});
+  assert.deepEqual(end.icons.map(i=>i.name),['图标 9']);
+  icons[9]='updated';
+  await assert.rejects(preview({offset:8}),/已更新/);
+  const legacy=await preview({revision:undefined,offset:8});
+  assert.deepEqual(Object.keys(legacy),['total','icons']);
+});
+
+test('本机预览只返回 256 静态 PNG，保留纵横比和透明边缘并去掉元数据',async t=>{
+  const {preview,photo}=await fixture(t);
+  for (const [width,height] of [[256,256],[512,256],[640,640],[128,128]]) {
+    const source=artwork(width,height);
+    // A private text field in the source must not be forwarded.
+    const metadata=Buffer.from('00000007744558746b00707269766500000000','hex');
+    metadata.writeUInt32BE(crc32(metadata.subarray(4,-4)),metadata.length-4);
+    photo.bytes=Buffer.concat([source.subarray(0,33),metadata,source.subarray(33)]);
+    const {icons:[{src}]}=await preview();
+    assert.ok(src.startsWith('data:image/png;base64,'));
+    const bytes=Buffer.from(imageBytes(src.split(',')[1],256));
+    assert.ok(!bytes.includes('prive'));
+    const result=PNG.sync.read(bytes);
+    if (width===512) {
+      assert.equal(result.data[3],0);
+      const center=(128*256+128)*4;
+      assert.deepEqual([...result.data.subarray(center,center+4)],[255,0,0,128]);
+    }
+  }
+});
+
+test('拒绝非静态、损坏、超限图片，缺图或超过数目限制时不传部分主题',async t=>{
+  const {preview,photo,items}=await fixture(t,2);
+  const tooWide=artwork();
+  tooWide.writeUInt32BE(65536,16);
+  const png=artwork();
+  const animation=Buffer.concat([png.subarray(0,33),Buffer.from('000000006163544c00000000','hex'),png.subarray(33)]);
+  for (const bytes of [tooWide,animation,png.subarray(0,-12),png.subarray(0,96),Buffer.alloc(3*1024*1024+1)]) {
+    photo.bytes=bytes;
+    await assert.rejects(preview(),/静态 PNG/);
+  }
+  photo.bytes=png;
+  photo.mime='image/svg+xml';
+  await assert.rejects(preview(),/静态 PNG/);
+  items.pop();
+  await assert.rejects(preview(),/缺少图标/);
+  for (const count of [0,513]) {
+    const data=await fixture(t,count);
+    await assert.rejects(data.preview(),/1–512/);
+    assert.equal(data.reads.length,0);
+  }
+});
+
+test('配对写入兼容旧小图，保留原布局，缺图时自动生成，坏图不部分写入',async t=>{
+  const {mkdtempSync,rmSync,unlinkSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {sunPanel}=await import('../sunpanel.mjs');
+  const dir=mkdtempSync(tmpdir()+'/picker-apply-');
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const cards=['甲','乙'].map(title=>({title,ref:'linked-'+title,previous:[]}));
+  const writes=[];
+  const sun=sunPanel(dir,null,null,({operation,select})=>{
+    const selected=select(cards);
+    if(operation==='read')return selected;
+    assert.equal(operation,'apply');
+    writes.push(selected.map(c=>c.image));
+    return selected.map(c=>c.ref);
+  });
+  t.after(()=>sun.close());
+  const db=new DatabaseSync(dir+'/sunpanel.db');
+  t.after(()=>db.close());
+  const stage=async(bytes,params={})=>(await sun.action('stageIcon',{...params,png:'data:image/png;base64,'+bytes.toString('base64')})).image;
+  const a=await stage(artwork(320,256)),b=await stage(artwork(512,256));
+  const old=await stage(artwork(),{masterId:a});
+  const put=db.prepare('INSERT INTO items(title,ref,image) VALUES(?,?,?) RETURNING id');
+  const [one,two]=cards.map(c=>put.get(c.title,c.ref,old).id);
+  const mapping=JSON.stringify({[one]:a,[two]:b});
+  const theme=db.prepare("INSERT INTO themes(name,icons,editor) VALUES('legacy',?,'{}') RETURNING id").get(mapping).id;
+  const picker=createPicker(sun,db,()=>1,()=>7);
+  const credentials=await picker('pair',{});
+  await picker('approve',credentials,true);
+  const {token}=await picker('exchange',credentials);
+  const apply=()=>picker('apply',{theme},false,token);
+  assert.deepEqual(await apply(),{applied:2,changed:2});
+  const small=sun.smallFor(b);
+  assert.deepEqual(writes[0],[old,small]);
+  const generated=PNG.sync.read(sun.picture(small).bytes);
+  assert.equal(generated.width,256);assert.equal(generated.height,256);
+  assert.equal(generated.data[3],0);
+  db.prepare('INSERT INTO shape_icons VALUES(?,?)').run(a,b);
+  await apply();
+  assert.deepEqual(writes[1],[small,small]);
+  db.prepare('UPDATE themes SET editor=? WHERE id=?').run('{"setLayout":1}',theme);
+  unlinkSync(dir+'/images/sunpanel/library/'+small+'.png');
+  await apply();
+  assert.deepEqual(writes[2],[old,small]);
+  assert.equal(db.prepare('SELECT icons FROM themes WHERE id=?').get(theme).icons,mapping);
+  db.prepare('UPDATE themes SET icons=? WHERE id=?').run(JSON.stringify({[one]:a,[two]:'unavailable'}),theme);
+  await assert.rejects(apply(),/乙.*PNG/);
+  assert.equal(writes.length,3);
+});
+
+test('161 枚图标用 7 页缩略图预览，复用缓存且不影响本机 256 图标',async t=>{
+  const {preview,reads}=await fixture(t,161);
+  const query={revision:undefined,compact:true};
+  assert.deepEqual(await preview(query,'denied'),{unauthorized:true});
+  let total=0;
+  for(let offset=0;offset<161;offset+=24){
+    const page=await preview({...query,offset});
+    assert.equal(page.total,161);
+    assert.equal(page.icons.length,Math.min(24,161-offset));
+    const img=PNG.sync.read(Buffer.from(page.icons[0].src.split(',')[1],'base64'));
+    assert.equal(img.width,96);assert.equal(img.height,96);
+    total+=page.icons.length;
+  }
+  assert.equal(total,161);
+  await preview(query);
+  assert.equal(reads.length,161);
+  const local=await preview({compact:true});
+  assert.equal(local.icons.length,8);
+  assert.equal(PNG.sync.read(Buffer.from(local.icons[0].src.split(',')[1],'base64')).width,256);
+});

@@ -2,11 +2,11 @@ export const config = {
   appJsonVersion: '1.1',
   author: 'sunny',
   microAppId: 'sunny-icon-themes',
-  version: '1.3.0',
+  version: '1.4.0',
   entry: 'main.js',
   icon: 'icon.png',
   debug: false,
-  appInfo: {appName: 'Icon-themes', description: '内置六套图标主题，直接在此浏览器切换，也可连接工作室制作新图标'},
+  appInfo: {appName: 'Icon-themes', description: '内置六套主题，按名称或功能挑选图标，也可连接自己的工作室'},
   permissions: ['iframe'],
   networkDomains: [],
   dataNodes: {}

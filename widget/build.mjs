@@ -15,6 +15,9 @@ const destination=process.env.WIDGET_OUTPUT || (repo?'packages/online':'packages
 mkdirSync(destination, {recursive: true});
 // Package only SunPanel artwork. Never include the prompts, private Studio
 // configuration, admin session, or any copy of the NAS asset catalog.
+// The offline package also needs the full vocabulary. A missing application
+// may be described by a known name even if its drawing isn't in this theme.
+const registry=[...keywords()];
 const assets = new Map();
 const bundled = loadCatalog().filter(t=>t.platform==='sun' && t.builtin).map(t=>({
   id:t.id, name:t.name, author:t.author, category:t.category,
@@ -28,7 +31,7 @@ const queue=[...assets];
 await Promise.all(Array.from({length:4}, async()=>{
   while(queue.length){
     const [name,id]=queue.pop(),bytes=assetBytes(id,256);
-    assets.set(name, await sharp(bytes).webp({quality:81,alphaQuality:96,effort:4}).toBuffer());
+    assets.set(name, await sharp(bytes).webp({quality:54,alphaQuality:69,effort:6}).toBuffer());
   }
 }));
 for (const dock of [false, true]) {
@@ -37,7 +40,7 @@ for (const dock of [false, true]) {
     configFile: false, publicDir: false,
     resolve: {alias: {'@launcher': resolve(dock ? 'src/dock.js' : 'src/card.js')}},
     define: {__DOCK__: String(dock),__LOCAL_THEMES__:JSON.stringify(bundled),
-      __MARKET_REPO__:JSON.stringify(repo),__MARKET_KEYS__:JSON.stringify(repo?[...keywords()]:[])},
+      __MARKET_REPO__:JSON.stringify(repo),__MARKET_KEYS__:JSON.stringify(registry)},
     build: {
       write: false, target: 'es2020',
       lib: {entry: 'src/main.js', formats: ['es'], fileName: () => 'main.js'}

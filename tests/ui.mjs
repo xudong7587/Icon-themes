@@ -11,7 +11,9 @@ import {once} from 'node:events';
 import {spawn} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
+import {loadCatalog} from '../scripts/catalog.mjs';
 
+const bundled=loadCatalog().filter(t=>t.platform==='sun'&&t.builtin);
 const dir=mkdtempSync(join(realpathSync(tmpdir()),'sunny-ui-test-'));
 const bind='127.0.0.1', portServer=createServer().listen(0,bind);
 await once(portServer,'listening');
@@ -65,8 +67,118 @@ try{
   assert.equal(await by('dialog[open]').count(),0);
   assert.equal(await by('.theme-card').count(),6);
   await capture('gallery');
+  const browseSearch=by('.theme-browse-tools input'),gallerySearch=by('#themeSearch');
+  await gallerySearch.fill('Emby Server');
+  await by('.theme-open').first().click();
+  assert.equal(await browseSearch.inputValue(),'Emby Server');
+  await button('放大 Emby').waitFor();
+  await browseSearch.press('Escape');
+  const titleInSheet=await by('#sheetTitle').innerText();
+  const total=bundled.find(t=>t.name===titleInSheet).icons.length;
+  assert.equal(await by('.theme-icons li').count(),total);
+  assert.equal(await by('.theme-icons').getAttribute('data-mode'),'large');
+  await by('.icon-zoom img').first().evaluate(img=>img.decode());
+  assert.equal(await by('.icon-zoom img').first().evaluate(img=>img.naturalWidth),256);
+  await capture('icons-large');
+  await button('小图标').click();await button('显示图标名称').click();
+  assert.equal(await by('.theme-icons').getAttribute('data-mode'),'small');
+  await capture('icons-small');
+  await browseSearch.fill('ＥＭＢＹ-Ｓｅｒｖｅｒ');
+  await button('放大 Emby').waitFor();
+  await browseSearch.fill('Emyb');await button('放大 Emby').waitFor();
+  await browseSearch.fill('视频播放器');await button('放大 Emby').waitFor();
+  const filtered=await by('.icon-zoom').count();
+  assert.ok(filtered>=2&&filtered<total);
+  await button('列表').click();
+  assert.equal(await by('.theme-icons').getAttribute('data-mode'),'list');
+  assert.match(await button('放大 Emby').innerText(),/视频播放器/);
+  await capture('icons-list');
+  await by('.icon-zoom').first().click();
+  assert.equal(await by('.icon-viewer footer span').innerText(),'1 / '+filtered);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await by('.icon-viewer footer span').innerText(),'2 / '+filtered);
+  await page.keyboard.press('Escape');
+  for(const width of [390,320]){
+    await page.setViewportSize({width,height:844});
+    for(const mode of ['列表','大图标','小图标']){
+      await button(mode).click();
+      assert.equal(await browseSearch.inputValue(),'视频播放器');
+      assert.ok(await by('#content,.theme-icons,.theme-browse-tools').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth)));
+      if(width===390)await capture('icons-mobile-'+mode);
+    }
+  }
+  await browseSearch.fill('no-match-unknown');
+  await by('#sheet').getByRole('button',{name:'清除搜索'}).click();
+  assert.equal(await by('.theme-icons li').count(),total);
+  await by('#closeSheet').click();
+  await page.setViewportSize({width:1440,height:920});
+  await by('.theme-open').first().click();
+  assert.equal(await by('.theme-icons').getAttribute('data-mode'),'small');
+  assert.equal(await button('显示图标名称').getAttribute('aria-pressed'),'true');
+  // A second session adds a drawing and replaces a preview. Keep the open
+  // sheet, scroll, search and all unchanged image elements in this session.
+  const studio=new DatabaseSync(join(dir,'sunpanel.db'));
+  let checks=0,folders=0;
+  const traffic=req=>{
+    if(req.url()===origin+'/sun/themeChanges')checks++;
+    if(req.url()===origin+'/sun/folders')folders++;
+  };
+  const focus=()=>page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  page.on('request',traffic);
+  try{
+    const original=studio.prepare('SELECT id,icons FROM themes WHERE name=?').get(titleInSheet);
+    const icons=JSON.parse(original.icons),ids=Object.keys(icons);
+    const update=studio.prepare('UPDATE themes SET icons=? WHERE id=?');
+    const added=studio.prepare('INSERT INTO items(title,ref,image) VALUES(?,?,?) RETURNING id')
+      .get('自动更新测试','custom:live-test',icons[ids.at(-1)]);
+    icons[added.id]=icons[ids.at(-1)];
+    icons[ids[0]]=icons[ids[1]];
+    await button('列表').click();
+    await browseSearch.fill('');
+    await by('.theme-icons').evaluate(node=>{node.scrollTop=420});
+    const scroll=await by('.theme-icons').evaluate(node=>node.scrollTop);
+    assert.ok(scroll>0);
+    const preview=by('.theme-card').first().locator('.theme-preview img');
+    const oldSrc=await preview.first().getAttribute('src');
+    const unchanged=await preview.nth(2).elementHandle();
+    const tile=await by('.icon-zoom img').nth(5).elementHandle();
+    update.run(JSON.stringify(icons),original.id);
+    await page.waitForFunction(n=>document.querySelectorAll('.theme-icons li').length===n,total+1,{timeout:9500});
+    assert.equal(await by('.theme-card .theme-meta p').first().innerText(),(total+1)+' 个图标');
+    assert.notEqual(await preview.first().getAttribute('src'),oldSrc);
+    assert.ok(await unchanged.evaluate(img=>img.isConnected));
+    assert.ok(await tile.evaluate(img=>img.isConnected));
+    assert.equal(await by('.theme-icons').evaluate(node=>node.scrollTop),scroll);
+    assert.equal(await by('.theme-icons').getAttribute('data-mode'),'list');
+    assert.equal(await gallerySearch.inputValue(),'Emby Server');
+    await browseSearch.fill('自动更新测试');
+    await button('放大 自动更新测试').waitFor();
+    const [stable]=await Promise.all([page.waitForResponse(origin+'/sun/themeChanges'),focus()]);
+    assert.equal((await stable.json()).changed,false);
+    assert.equal(folders,1);
+    await button('放大 自动更新测试').click();
+    update.run(original.icons,original.id);
+    studio.prepare('DELETE FROM items WHERE id=?').run(added.id);
+    const paused=checks;
+    await focus();
+    await by('.icon-viewer[open]').waitFor();
+    assert.equal(checks,paused);
+    await button('关闭大图').click();
+    await focus();
+    await by('#sheet').getByText('没有匹配的图标',{exact:true}).waitFor();
+    assert.equal(await browseSearch.inputValue(),'自动更新测试');
+    assert.equal(await preview.first().getAttribute('src'),oldSrc);
+    assert.equal(await by('.theme-card .theme-meta p').first().innerText(),total+' 个图标');
+    assert.equal(folders,2);
+  }finally{studio.close()}
+  await by('#closeSheet').click();
   await by('#marketPage').click();
   await by('.market-item').first().waitFor();
+  const leftGallery=checks;
+  await focus();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
+  assert.equal(checks,leftGallery);
+  page.off('request',traffic);
   await capture('market');
   assert.deepEqual(await by('.market-preview').evaluateAll(cards=>cards.map(c=>c.querySelectorAll('img').length)),Array(6).fill(4));
   assert.equal(await by('.market-info p').count(),0);
@@ -159,8 +271,10 @@ try{
   await button('玻璃').click();
   assert.equal(await by('.market-item:visible').count(),2);
   await by('.market-preview:visible').first().click();
-  assert.equal(await by('.market-icons figure').count(),67);
-  assert.match(await by('.market-detail .market-count').innerText(),/Sunny · 玻璃 · 67 个图标/);
+  const glassName=await by('.market-detail h2').innerText();
+  const glassCount=bundled.find(t=>t.name===glassName).icons.length;
+  assert.equal(await by('.market-icons figure').count(),glassCount);
+  assert.equal(await by('.market-detail .market-count').innerText(),'Sunny · 玻璃 · '+glassCount+' 个图标');
   await page.keyboard.press('Escape');
   assert.equal(await search.inputValue(),'Emby Server');
   await search.fill('no-results-here');await button('清除筛选').click();
@@ -176,6 +290,9 @@ try{
   await by('#gallery').click();await by('#targetNas').click();
   await by('.theme-card').first().waitFor();
   assert.equal(await by('.theme-card').count(),5);
+  await by('.theme-open').first().click();
+  await browseSearch.fill('音乐播放器');await button('放大 com.ugreen.music').waitFor();
+  await by('#closeSheet').click();
   assert.equal((await post('/nas/market')).status(),400);
   await by('#targetSun').click();
   await by('#generatePage').click();await by('.sun-row').first().waitFor();
@@ -245,7 +362,7 @@ try{
   await by('#marketPage').click();await by('.market-preview').first().click();
   await button('‹ 返回市场').click();
   assert.deepEqual(errors,[]);
-  console.log('Chromium OK: login, guide, market, restore, alias, coverage, apply isolation, 7 widths, appearance and forced colors');
+  console.log('Chromium OK: login, guide, theme views, live updates, fuzzy search, market, restore, alias, coverage, apply isolation, 7 widths, appearance and forced colors');
 }finally{
   await browser?.close();
   const exited=once(app,'exit');

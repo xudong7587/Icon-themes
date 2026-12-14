@@ -343,6 +343,476 @@
       "key": "webctrl",
       "master": "aa6172f9033594a7228f5938d3ddf8e3496692dace843b09978cffedcc5ef8fa",
       "small": "b2817f5686affa76041eadc8ddd9897bb081630cfcea6cfb22ded1a47446361a"
+    },
+    {
+      "key": "immich",
+      "master": "fa06bb4669febdef82ed2e9b2800205aaf200fa5477b6a1140e1e1a426a9fceb",
+      "small": "d3936b28565c78b71c5868e68f7101c43438939b904f0880981914eff39ca28a"
+    },
+    {
+      "key": "home-assistant",
+      "master": "4c09f506649fe8b0656c1b657d409ac1b7e72f8dce1a902dd215ab49d0fae8a2",
+      "small": "3c9f48a614b9b8cd6141e12ee2a022d6b6d0b3072e881d48d802557ebc357d91"
+    },
+    {
+      "key": "qbittorrent",
+      "master": "4190075264ceba3e20b62503fdf790003d0c55d502882dc556b16fff34a2f297",
+      "small": "9f35cba068dbb780aeb361b51f16a146503647cf8fbd268945605900243e18a0"
+    },
+    {
+      "key": "plex",
+      "master": "181b1f236eb723a80955ec67a37c6d71bbebb806925a7c2202ab64a829831bfb",
+      "small": "1c21bc72f376475daa7aacff65c75f855fa1aeaa01974f22c5b4919b2b23ce2a"
+    },
+    {
+      "key": "nextcloud",
+      "master": "14f96517b5715f036480b8887ac2711f4ca2694aaee0359a0b0ee7a1dc6e32b2",
+      "small": "811e6df980a22ed620db355c2c1df103ac3e4931108ebc24c632d91c6fc85147"
+    },
+    {
+      "key": "vaultwarden",
+      "master": "aa99f9d5c94f4d2a27fbbc65b74719944cc19555800391dd32fbd434ffd80ca4",
+      "small": "aa701399ff2aec350a946203b3c69bc251bb2ff386e19a215ed196da035cad88"
+    },
+    {
+      "key": "syncthing",
+      "master": "4fe3369f0713ce8b4a7ccec61e0845f74675a37ad23bc92f97192cd8b6f6fa23",
+      "small": "d357724b9737c71c9db24d6ddee9fbf394282534c349d09fa735424235f38cf1"
+    },
+    {
+      "key": "audiobookshelf",
+      "master": "f42c361f3273af95ae243f936eab42c0a34e50d5134927861fa90e5d4985bbbe",
+      "small": "a720e5e69dc59f3b978cf1964d3fececc0abe80ff30fca8f9d77e9a778b7dba0"
+    },
+    {
+      "key": "paperless-ngx",
+      "master": "391402c2c22ee0c4a996e0eba6ce4707086c0de195336b791fa9faa1af6e4e18",
+      "small": "afbc152cf2a6bdc21f4bd458b37d0f69b7467d96b765ef98d21dc4ab7812eec0"
+    },
+    {
+      "key": "transmission",
+      "master": "69acd670bf9233e82eb881bc704aef2a8089d528e364663e7c8fb9ffcf7a8da1",
+      "small": "dd512d74024099526f9d02054dfac6b5ad37a424553966a445b8142d74c30774"
+    },
+    {
+      "key": "sonarr",
+      "master": "b77eec893032b8272e7635c8a559c074075fda3cf41e51d14250fda9c81a9f11",
+      "small": "9dce3dc6a06666765ee7f8ed1329357755b31863556731853ae3f91f0083fc75"
+    },
+    {
+      "key": "radarr",
+      "master": "448bf7a20b1a0b75040e273abb084ff9f15a983f0594b5771d7e700c0c2937b1",
+      "small": "4056c52cdace000f4d631a9c06cf1b7013a546fc55370c67f12b979ab95d27b3"
+    },
+    {
+      "key": "prowlarr",
+      "master": "bf404a108aae91dc22956c591bfbb024fa1c01d434d3dcc5ba5158cad71a1f7b",
+      "small": "fae1e0653a5f298e718f85f88ebb3f29e0b4706f454a2f71607eb4c1b52e645e"
+    },
+    {
+      "key": "seerr",
+      "master": "d1dfcf486de0f4146e4b504bb7141ffc6e96478abc406c8973cc83ae9cf41b14",
+      "small": "60574743ba5dfeb432f77e0404a71535632d80fff663bdd3788ce6870b166bd5"
+    },
+    {
+      "key": "docker",
+      "master": "acc805c4b89af7e927ce369a489e12727349d23275bc7a6bea31c3dc02fef90d",
+      "small": "2c2c880ac184c0c709e975405289407c0190e3f8ebe69445dfe284a0e62782a8"
+    },
+    {
+      "key": "sun-panel",
+      "master": "8dd473b1f0324bcd2698602265a3966039f5c3951c2c315488ca4d0a0b04e9b3",
+      "small": "4ab98ade6284167169917673f836da1e9fb19f71e6e522f77d642479fe4b4322"
+    },
+    {
+      "key": "portainer",
+      "master": "118e57bc4323b21dcd5d1839ba72616dc152483cd320d39a470e7b7b77c2ddb7",
+      "small": "427b26deebf1a732073fa0d2f9d40023b776dd34915d90b40009f267abd4e9b2"
+    },
+    {
+      "key": "ddns-go",
+      "master": "06e819c475874a4d6e8cf325fbdbbabfe0850c4455c0406ad65dca3a0595f7be",
+      "small": "e9784d0f8bd172df19c4bb9259630fc15485adc6e45aea682f87baa4f2130b0f"
+    },
+    {
+      "key": "nginx-proxy-manager",
+      "master": "a054ca0b45b04b6c4521c204e152783cedf84d12d70c9817cedf11641e1b89a5",
+      "small": "8a20c14bb68afef6a2cff2cd953a0fd9970e5158cd9b03c437be059afb5dec8d"
+    },
+    {
+      "key": "adguard-home",
+      "master": "9e2bdbb79d2ad3d95a8881564bf7dd8a281ea3997a7d0dccfc231ac886aad6ed",
+      "small": "493a2b5123679a293b174f8125184c6b8014360ba87c772fc103d886326213c2"
+    },
+    {
+      "key": "uptime-kuma",
+      "master": "c8c6dfca8331912e70b49217e55ef54f50aebb40f745056250dcb07d070320c5",
+      "small": "f2ecacbb7f05e6481d9fab6cfad4312e6772bca3e421e9576758597badb4ece1"
+    },
+    {
+      "key": "115-drive",
+      "master": "4f70f136afa6d4ad00987eeb35bce8ccceaeda2fe58c8d365772661ed7a88790",
+      "small": "00948af399141487db1eb8eb761bb92b4753abefdd6d958bcc398ad3140fcaab"
+    },
+    {
+      "key": "aliyun-drive",
+      "master": "f885b0c91db1daac9c8481cdd3377f66213409fb5e47f5a1685170d121dd6bd4",
+      "small": "f6b2a98aa47756ef4f860f800972078ed0445bd561ab563b25f48796b48c4928"
+    },
+    {
+      "key": "synology-dsm",
+      "master": "281679617bbed5fc65d0003bea48d025006367302926ac29acae81ed64532267",
+      "small": "ee4624bf9f9e1605a08e0492d24ae58e86c79dea17b68fdc9d5ccbf3bbf3747f"
+    },
+    {
+      "key": "ugos-pro",
+      "master": "42456da1e7873e1e58acf41007203109d787bf8da2b98967a8ca21ac88404c3c",
+      "small": "4b2f3ed348dc3fbde3200aff504759c9aa6ebfa5e03ee5e17e22d642bc24a512"
+    },
+    {
+      "key": "proxmox-ve",
+      "master": "a5c2db53eb372f8ee3712d6e2432ad4da317623694d381531f024aead3d5a187",
+      "small": "3620c371d65e92ac06f9fe0ac9599b9e9dc1a24e4833870ae16434bf62baa4a6"
+    },
+    {
+      "key": "truenas",
+      "master": "4f59b3d3a174744914c2b34fb6e58d96dc728d9d38a86e7d4c08e6710b9cd4a2",
+      "small": "a620eb75a3ffd76f972b70d1acde892089f984e6fb6776ee4add4330406667ae"
+    },
+    {
+      "key": "alist",
+      "master": "21b77dd614ad639638168b7b69ba06cf07ba1f37a6819bd033d91bef37631418",
+      "small": "3ac9ae6e31bc20031aa9fe2bec82ae2459e8924188cbce3eecafd029cbfb8417"
+    },
+    {
+      "key": "fnos-video",
+      "master": "5007a8720fac62fc77ec4df56525767deb8c62c7724ffe8376f0cf4692667969",
+      "small": "6b2bc58c96de8a7da8f6485c3cd910b07d611ce6abbe35f648d7e25f61812885"
+    },
+    {
+      "key": "dockhand",
+      "master": "a775505198682e8db2079b0e8313d3ed20d1243879635893beccaaf2ec07672f",
+      "small": "58a5bdbe583ecb56378384376931466576bd5306cb61500019f94e626d145f7b"
+    },
+    {
+      "key": "pi-hole",
+      "master": "229b83aef9d7f492edec6801c773d2d358a2dd32df3145f237878aade3a0b0cd",
+      "small": "89fc63698b85dd6a66ead14bdb8e3ebeb9d4c602f126c86c70eca955295c44d9"
+    },
+    {
+      "key": "grafana",
+      "master": "6e2bcc9b6819f7a790453ddf8f4fe66072711a90838a3e7c0c6ebbe789d96275",
+      "small": "8b836ac4a6c130ed1a62858a39ffdf8ff749fcb2a9028fce8bd0ec1406125d32"
+    },
+    {
+      "key": "n8n",
+      "master": "b5c56275c43cca566307ced8f01f07bc2cd2123a73a775d226cae6abd304daf5",
+      "small": "2b89ba049d2e35f9d4ebfc3b19df4fdedb438d7c1af861aee5096eae17981ff4"
+    },
+    {
+      "key": "tailscale",
+      "master": "4f90c989feb2616ca7b6545b568629f647ebdbb2c5fa2322329acd783b2e5e30",
+      "small": "01f975d33a9f3e0ef3116e10f107d00defde8d2caa679c0a68271f4bc46bf226"
+    },
+    {
+      "key": "forgejo",
+      "master": "e89af46ebc3ba29019d3f9db02613ab21b5708301ca97f43d65c3136dce7a0d4",
+      "small": "aa2fe72eb89caa2a44c0af58b979f6c7b32ea38cacbcbe0095e9b0b8c399a9ad"
+    },
+    {
+      "key": "gitea",
+      "master": "a17d537d9275e37d350af431a8a668ca31a3d8b36ccf97689c388a73286a7af8",
+      "small": "368176a778174d7496d37e63b80687cbaf5d06336fd5ee9893a505195925f748"
+    },
+    {
+      "key": "open-webui",
+      "master": "ea5ead79173948d5c06f3e2e37619d179505fe7941f610cd70d694024532a7c1",
+      "small": "290f1fb06182102f6fdaddb1c41f459ec3062b51db79fee8fdd7d725776baf7e"
+    },
+    {
+      "key": "photoprism",
+      "master": "1784130c89c49a89f5e45dde9eb7d493ca19483e09d90e75a69c2ddbd7045683",
+      "small": "0f0bc224814cea1158c9375e49ddecb3456a59cbc327eb9893d60a1919a38e29"
+    },
+    {
+      "key": "qinglong",
+      "master": "af03cee6884369174740253db4409fd2e826fb72b07305f21c3465a37478d279",
+      "small": "6e6fb78d1eeaff8493fa4f50460bd37bb977bec69538e9a24c17dbfd130109ad"
+    },
+    {
+      "key": "dpanel",
+      "master": "a6dd5908beb12b816b0c265047d5a9171161c88b315679ed5bf88e27b08e4fcf",
+      "small": "05455bc5e047ea0d14c0db81c1f654d7e3273aad9ceb20a692067811e003407c"
+    },
+    {
+      "key": "dockge",
+      "master": "acd7f8b3df6cae8f5dc5c5856d563d5471e3147aa16408c55b0983d3095175d7",
+      "small": "eade409d32aad2741e91782b3501b37ff8d0dd19d46a776efe5d07e65f8adedb"
+    },
+    {
+      "key": "homepage",
+      "master": "b9818f8023eef2da0342cd25f35729b748c3231753326e8ef60da912f80225ee",
+      "small": "a928ff36fd60830ea3ad49c5c804842da5b9071cd0603c248362f73839e0a57b"
+    },
+    {
+      "key": "fnos-photos",
+      "master": "09cb082b2ff13b30f2ef7cf3082bd4487a17a822470aa21e03c48ab34a2df85c",
+      "small": "424ec496048dc8187fc00756b9a83b3d0cf8f47c8ee3fcfc48accb25c3a1e835"
+    },
+    {
+      "key": "ariang",
+      "master": "54300602032642386c8cbc014bf522ad50d6f4d0190def6ff9753cc1b92f60ae",
+      "small": "f4e37ca4abb212dfd0bc84759d4d2b9ae0d7311a9f93ea8e2515f9f26b5663b3"
+    },
+    {
+      "key": "cloudreve",
+      "master": "56bdc0a3f998b9abc536e1222181c44a5440a5e7a355fd36d4ef8703c570abee",
+      "small": "ff62502a98f5e6f67c18d262013e121befa6990922c19851713d4935f089bf04"
+    },
+    {
+      "key": "siyuan",
+      "master": "8352de73b257b8a56ba3bd0e1553b3e6c2c2785afd30a5dde21cc9d952ca229f",
+      "small": "5eeb9f13fcfb0f5c9f93845089f3150aabfc22ba9c74434b8c04d7654701ff8f"
+    },
+    {
+      "key": "123-drive",
+      "master": "2b2822e83ac18a52ba71365c6e4c35946e7a53bafd79506f1646c2b8c5e68644",
+      "small": "44b2a6133a3d05f15e3abda1baebe43173a9f33201544fd44a82b00e4e62e288"
+    },
+    {
+      "key": "freshrss",
+      "master": "698d9d593b5297a251a2a2492f8771faff7bc96b2fd25ce963c933294e0ffd14",
+      "small": "9757f84002b2350cb4e7e37066f0d0cef28840d1b313c5e7b2c560246f10ba72"
+    },
+    {
+      "key": "bazarr",
+      "master": "23e50abf48943ed21dfe9bb3f96ff90c2f8de7748a95c104632648efa4935e2a",
+      "small": "92bd167622d4be4b3f2b9e50a4e6cdf7da8b5ede105b1c900ef6194386c25998"
+    },
+    {
+      "key": "tautulli",
+      "master": "afce2ab2d93ea301fa26219302a8060a1c66b5543f3abf0d9612b3757343af5c",
+      "small": "1037e730fbe46e827351c57f033efc0afa7c36bf2add2e25b945637595f4445c"
+    },
+    {
+      "key": "calibre-web",
+      "master": "11eca9a64b4d2d9b581810361a93201757941a76bdf4db3a177423446e7c9706",
+      "small": "3fb7de5ca09cc23543bb3b02f4c20551b5ff1824826d3705dd7b808aaa4e156a"
+    },
+    {
+      "key": "kavita",
+      "master": "8baf91a8fa3915c5dfb73be11aa1eb10370586be76fee476555064e45d67d76a",
+      "small": "7568daf4bff593fe8908e8d06b798c05a6dfa7c7f568ed100aa371b22334d4b6"
+    },
+    {
+      "key": "frigate",
+      "master": "4f82af1361a70a385f2b0df0e576db9a7fe44fc49c3c84a3094c59c9bffdac54",
+      "small": "901728a7d3ec8a35732e31ed1a22ffca8b9d86f4ba31d2603c26b62a1d700cf9"
+    },
+    {
+      "key": "unraid",
+      "master": "2caee70846373d01e85c2c78f06a8c4f3ff3d88acd33fcce4024bc1a6ce07480",
+      "small": "669d120cb69d080a51df47eb8a06e68922c2049fa645ac5587c7f09a7d73ad95"
+    },
+    {
+      "key": "qnap-qts",
+      "master": "be991790f8708d92c1a506cf5155a5f3711c03cbc52bee778c6fc2b89d7d928b",
+      "small": "45277e7ad26038b2d82e728ccac964f25b7b4f841979d2a6055205f0a6bd6212"
+    },
+    {
+      "key": "beszel",
+      "master": "cda282c834ce720c89a0ca27b003a588147bd37da630e2e387572be080ab9a01",
+      "small": "4549355e450194ef417c02c85ec5868b092c538c2ab122959905ce053e522380"
+    },
+    {
+      "key": "traefik",
+      "master": "2c0af91b63712b27ef771ad39aee407d3c939f45f201e3f1011a7c0a0ccf296c",
+      "small": "874435964da1ecdef0ce0a4ccac9452876d17b5c4d826c5495c16caba575d4e9"
+    },
+    {
+      "key": "cloudflare",
+      "master": "e7200e202db90157aba3f6f557da69f9292397b1882409aa07134ab2da82f16a",
+      "small": "ec4144c160d56692dc7dcc1701a76787d4dae546b00242f2ed7b97d6dc340d4f"
+    },
+    {
+      "key": "jellystat",
+      "master": "4507bfcb3ffdd13c8c9c9f1f7503731bd29aa988a6f41004da2d1e627eecc916",
+      "small": "687ca3d51e90fa065672013e97d590e213cd6d1ec9042ca582d8d3695e043489"
+    },
+    {
+      "key": "synology-photos",
+      "master": "a4867b93b5df90be5f2a545c72bd6430beaa756c0511d0a10a9cb6ed96dbae1d",
+      "small": "48a500477a7cb923e19e846c699c4834bae2aa0be426acfe58d04b7a650675b3"
+    },
+    {
+      "key": "memos",
+      "master": "5bc34d869332dfee2e02962145207ef95badade4aeb0cbb412304c68c19cf029",
+      "small": "d21bcd613efd79722dd4616092b81ab484bd58f3fbfd6ee387e2f3c8ebcdcccd"
+    },
+    {
+      "key": "tianyi-drive",
+      "master": "c97a51340e034d28a1e82a5b94e1fb121f2bfa8fa2ca498c526047b02bd832dc",
+      "small": "57f1b0edae4588199e065a29ac71b63e789e7b0c4af7af90607c9dca9ae30dc1"
+    },
+    {
+      "key": "cmcc-drive",
+      "master": "0f727503ec0124fd7a78ad9ec7079d9563f4b74e8de287b20e57fdad8ccae972",
+      "small": "d5ae064ca5bdaad3370788917f966d5f152d7ae48dc4e33d34dd037002575ac4"
+    },
+    {
+      "key": "weiyun",
+      "master": "409b5b2068821c2b7b0a0b684c5c1bea3e0d375fbc8ac3fc8fdef5c7cd2780e9",
+      "small": "75047fb12142ecc9cf5d7457d29c12ac41e478ed18d155fa3b501895c55efaa6"
+    },
+    {
+      "key": "xunlei",
+      "master": "69918157af647214bff8f1339ac2db09725bfb2a3e747ec40d40312399d2ff1b",
+      "small": "a9c734b574804043002625d09fa2959ad242b887fb17ef013d1ee3d440aa8456"
+    },
+    {
+      "key": "bilibili",
+      "master": "d25f05c8699011401d56a5b82b031efe3455a70ec82489edf5a5b47289b45e3e",
+      "small": "1af571b91c9c36ad4f7aab3d8221d07aa42cbbcc1c326083218e5038ba3ce85f"
+    },
+    {
+      "key": "netease-music",
+      "master": "c924160bb335e9e0ebb4ac5f339f1a8f4ce11dfbc29ee30fd0cff18857b19f88",
+      "small": "4b90ba61e6aa36ad18c80f7de835bcd2f7dfdc750087dab3a5f482bda4027ecf"
+    },
+    {
+      "key": "claude",
+      "master": "3fa2d51e62d21e805a73648559ae9ca91b7433b44c16b1a800c21527fac33942",
+      "small": "dbb1625dede09a23f45c96bf81ee93432505894ba1e29fc8c81c804a2b5eb577"
+    },
+    {
+      "key": "doubao",
+      "master": "2c2f686baf0b5fd31cf27b0b0ee42bb17e3f66875876a6b697451f961728a9fb",
+      "small": "71990f5678a5b2de8e54db50b5fe39ee4dc367dacc082a185645a7f88f2c8d3f"
+    },
+    {
+      "key": "qwen",
+      "master": "f59f22dac47974ecf90ff68f789f30dd0a715abb77a6c387a8c298a8e7f8d588",
+      "small": "fe851b9db12f7d6dd192bf1476a9defaad96536b13a3fa877e5dc0c7f2bf9452"
+    },
+    {
+      "key": "dify",
+      "master": "f5d5a231644b5808fcf01b5c36c2a29f88763b235cf40741fd31fe21108cbe47",
+      "small": "3b2ab08609e385f407a2134f7c30e2a9b60432dfdba70833801c7e118d7c81a8"
+    },
+    {
+      "key": "coze",
+      "master": "726fd63f71960f2d255168878fd809dd8a70b3422563bd1155674d555024dd04",
+      "small": "a3c1f32040284c72d0f243a8875503c4978f3d6e92359c0cf7f31ca7d7db2127"
+    },
+    {
+      "key": "node-red",
+      "master": "99f5423883042f308cb7f9eed9346f028046fa436315b4b1f4b3e330da5ee79a",
+      "small": "439939fcb377e11221df410ba70b6e42dc8fbfd24c9ca27264b677f263c42348"
+    },
+    {
+      "key": "code-server",
+      "master": "0e5fb2aa104778213a1d4ef0d217329b250034ec2e6ea0164009de9f24372c8d",
+      "small": "a6b9cf781fd00cc04c64432e9654f20ecbc84ed923380ceab3412a83f1310b1c"
+    },
+    {
+      "key": "gitlab",
+      "master": "afa3a29e3f877054df661ac49da887d4e6b674585d8c6e5cbf546fe08b2b493a",
+      "small": "aec32742f5fa75b498d2b21d573f3feee784d2f0069f807643b5d986bce1b5ed"
+    },
+    {
+      "key": "phpmyadmin",
+      "master": "68385c88fcf9b9ecfe9a2a40ff14a001aa7b940f5c246adcf6065ad7e3b3e972",
+      "small": "917df561d1f99beef87934ddd54549b961a9757a1787fb344575674bd9866182"
+    },
+    {
+      "key": "pgadmin",
+      "master": "a0ef75604d7388e5b18eae264d8c9a9a28e6de4649d5ec58fba4689e6e2493c7",
+      "small": "e7956987f70ee3f3c7122b65fb58e1fd258c26313e5a328303bb2c0eb868abad"
+    },
+    {
+      "key": "jenkins",
+      "master": "fa617ff72df347c3719ed6abc08fef6f525e50896a7986253952c2e2397bf769",
+      "small": "6954bf3dae467e98328e1caa6e74978badb87cf98726fa1eadff1b2c0ed36f92"
+    },
+    {
+      "key": "seafile",
+      "master": "c3fe9e24f37bdb920a0ce71b693dfb4aa4603ca7b150ecb792a0a93399df554e",
+      "small": "5ea9fd52f93190e21b636c79f6f17b901fbadd6b8d6aa15bfba276581e18ecbd"
+    },
+    {
+      "key": "duplicati",
+      "master": "332c133786b6749ec9f6734b11f3cac533242fa6d3dc080236ade19cecb890ba",
+      "small": "ccd4d91f4808f0eb989c6d9def0a8208de93fe73b30cc73a3e2eee8f02a94a56"
+    },
+    {
+      "key": "zerotier",
+      "master": "67c4827b61eaebb7adc061abf011c90d4df8a00d5670eddf169b90e834e5c316",
+      "small": "5e793205418b89baf5b44e9579daa5c465014632c44be62fcb0a580e2708fe20"
+    },
+    {
+      "key": "wg-easy",
+      "master": "6722a0e98807f1c3fe4e110d46460f040707a755dc2eb4746f602a085e852433",
+      "small": "5d4da3dbe4dda22d836b1abcfbb1e368f843bb3130cefc14e5a5bc77fde1b627"
+    },
+    {
+      "key": "homarr",
+      "master": "c745d0c407ec304a3d50e67d2971e9fa26354e67a119bfcde6b734468ef48005",
+      "small": "41e40c021db2417343445442641b7a26e0d83296ca8c07c979bea4c16e6a89ed"
+    },
+    {
+      "key": "dashy",
+      "master": "9887a5e66d456d6c91a3fa8bfb931f9f7dc573749f18261687286f2c4c507bc6",
+      "small": "e59e568e3aa1172ba59cc43ad2b656f3608f23ab10d98876b6c1faf54d587403"
+    },
+    {
+      "key": "lidarr",
+      "master": "0070b9756909ed4f8a9369154ba73d42b954b0a69f9c2b602b00d2f46729da99",
+      "small": "c8d14ead382ec266b1ea56c8689c74caf1cbff9e7cc98ef925d68fbc28f89536"
+    },
+    {
+      "key": "sabnzbd",
+      "master": "066a92508e4e54c4affa423d9e7c5549cb2dfdac74221fe8506b05bd0076820f",
+      "small": "ab9f949226b4014e7037cd6e6a6db41fee5b1702a4c6e27e815ffe44838dd99e"
+    },
+    {
+      "key": "jackett",
+      "master": "439144cc26d43e7690d375a67ce5203aba22f20a5f891240f6357585c3b80c86",
+      "small": "e31770c5b087f917ea74cf370e5d3eb59482a78c3bd37a6552b960f2d0312cc6"
+    },
+    {
+      "key": "music-assistant",
+      "master": "34e9ca1309bf1f0330c309f9da5cd7d0ad75bb088122622b1d56a9e94423681e",
+      "small": "56086a50e9bfe8c6f9fb652abdd1626717c6ff52e77f1b714b0fca788fd08e92"
+    },
+    {
+      "key": "homebridge",
+      "master": "7461e6eb80725ea799346c93d8db65c44c3d18bc3e2fd616d63bdcc0c7046190",
+      "small": "cd005ee287bf3dec8c0b5db64a017e61ab71b17a8bf3ded3dfa504faa2607205"
+    },
+    {
+      "key": "zigbee2mqtt",
+      "master": "dbf5cb30af3a6ef208e87391aee74376516ed1c6074165e16af4970ee20fe72b",
+      "small": "35c5cf0d494a27379f459c09ef51776f80fdbc70e2ae6c71d7711f93de4f6f7b"
+    },
+    {
+      "key": "esphome",
+      "master": "09691d09b23bf684ffa3d67cffba803776a71e4a18c62c5fc7d8bba289a287ce",
+      "small": "5c0f1297d33447325d9fb4d761b0667454c91b002606222693de467cac3871cb"
+    },
+    {
+      "key": "prometheus",
+      "master": "489a0e2c77a5b7120540b9c1cc36ec67c56da6d96772a577aad753c9ba95c4da",
+      "small": "72d0ad76c7433d2ec7b99bd4e10709aa9845e3c76f775596ea06e1ec756ceb32"
+    },
+    {
+      "key": "ntfy",
+      "master": "ca6db1a6197a8736f1b0bbba23cacba0c2324c349208a7b9154e5b740af9a0bb",
+      "small": "a26622890ab864b8b7043fdbef910b40915f469d9e1205f99ae9cdd4b888198c"
+    },
+    {
+      "key": "icon-themes",
+      "master": "04cbca82f774c17db4f3d5d41e8e05fde3b7007dcd5041b6d58efbc5a76d4e60",
+      "small": "c558f7e887e36b00588ebf2110eb7b0fdaae401c7e27a95131e21caa61cd229f"
     }
   ]
 }

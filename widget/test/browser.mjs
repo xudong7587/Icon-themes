@@ -10,6 +10,7 @@ import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createHost} from './host.mjs';
+import {loadCatalog} from '../../scripts/catalog.mjs';
 
 const tmp=mkdtempSync(join(realpathSync(tmpdir()),'studio-widget-'));
 const token=randomBytes(12).toString('hex'), password=randomBytes(14).toString('hex');
@@ -20,7 +21,8 @@ const listen=async server=>{
   await once(server,'listening');
   return 'http://127.0.0.1:'+server.address().port;
 };
-const {mock}=createHost();
+const {mock}=createHost(process.env.WIDGET_OUTPUT);
+const bundled=loadCatalog().find(t=>t.platform==='sun' && t.name==='磨砂玻璃');
 let studio,browser;
 try {
   const host=await listen(mock), reservation=createServer(), origin=await listen(reservation);
@@ -73,7 +75,25 @@ try {
     assert.equal(await launcher.evaluate(async i=>{await i.decode();return i.naturalWidth;}),256);
     await button('选择图标主题').click();
     const local=page.locator('.library');
+    const rail=page.getByRole('separator',{name:'调整主题面板宽度'});
+    const panel=page.locator('section[aria-label="图标主题"]');
+    const width=async()=>Math.round((await panel.boundingBox()).width);
+    const resize=async (delta,offset=9)=>{
+      const before=await panel.boundingBox(),r=await rail.boundingBox();
+      const x=r.x+offset,y=r.y+r.height/2;
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x-delta,y,{steps:4});
+      await page.mouse.up();
+      const after=await panel.boundingBox();
+      assert.equal(Math.round(after.width-before.width),delta);
+      assert.equal(Math.round(before.x+before.width-after.x-after.width),0);
+      assert.equal(await rail.getAttribute('aria-valuenow'),String(Math.round(after.width)));
+      assert.equal(await panel.evaluate(e=>e.classList.contains('drag')),false);
+    };
     await local.locator('article').nth(5).waitFor();
+    await resize(dock?137:-137);
+    await resize(dock?-137:137,2);
     assert.equal(await page.locator('iframe').count(),0);
     await local.locator('.pieces img').first().evaluate(i=>i.decode());
     await button('应用 磨砂玻璃').click();
@@ -98,7 +118,7 @@ try {
     await button('预览 磨砂玻璃').click();
     assert.equal(await local.locator('a[download]').count(),1);
     await query.fill('');
-    assert.equal(await local.locator('a[download]').count(),67);
+    assert.equal(await local.locator('a[download]').count(),bundled.icons.length);
     const [file]=await Promise.all([page.waitForEvent('download'),local.locator('a[download]').first().click()]);
     assert.ok(file.suggestedFilename().endsWith('.webp'));
     await button('主题市场').click();
@@ -110,6 +130,7 @@ try {
     }
     await page.setViewportSize({width:1440,height:940});
     await button('连接设置').click();
+    await button('自己的工作室').click();
     const url=page.locator('input[name=studio]');
     await url.fill('https://user@example.com/private');
     await button('连接').click();assert.match(await page.locator('form output').innerText(),/根地址/);
@@ -124,10 +145,35 @@ try {
     const card=picker.locator('#themes article').first();
     const shown=card.locator('figure:visible');
     await shown.nth(11).waitFor();
+    const badge=card.locator('.theme-label small');
+    const id=Number(await card.getAttribute('data-theme'));
+    const total=Object.keys((await post('/sun/openTheme',{theme:id})).icons).length;
+    assert.equal(await badge.innerText(),String(total));
+    assert.ok(await badge.evaluate(el=>{
+      const box=el.getBoundingClientRect(), name=el.previousElementSibling.getBoundingClientRect();
+      return box.left>=name.right && box.left-name.right<=8 && parseFloat(getComputedStyle(el).borderRadius)>=box.height/2;
+    }));
     await picker.getByText('补齐 Mock Gateway').waitFor();
-    const rail=page.getByRole('separator');
-    const panel=page.locator('section[aria-label="图标主题"]');
-    const width=async()=>Math.round((await panel.boundingBox()).width);
+    let writes=0;
+    page.on('request',req=>{if(req.url()===origin+'/picker/apply')writes++});
+    await card.locator('.apply-local').click();
+    const suggest=page.getByRole('region',{name:'匹配替代图标'});
+    await suggest.waitFor({timeout:20000}).catch(async error=>{
+      console.error(await page.locator('aside').allTextContents(),await card.locator('output').allTextContents());
+      throw error;
+    });
+    await button('音乐播放器').click();
+    await button('选用 Navidrome').click();
+    await skin.nth(2).waitFor({state:'attached'});
+    assert.ok(await skin.first().evaluate(i=>getComputedStyle(i).backgroundImage.startsWith('url("data:image/png;base64,')));
+    assert.equal(writes,0);
+    await local.locator('.back').click();
+    await button('查看与匹配').click();
+    await button('调整匹配').waitFor();
+    await button('恢复原图').click();
+    await shown.nth(11).waitFor();
+    assert.equal(await skin.count(),0);
+    assert.equal(writes,0);
     if(dock){
       assert.equal(await width(),340);
       const anchor=await button('选择图标主题').boundingBox();
@@ -135,10 +181,7 @@ try {
       assert.ok(anchor.x>1350 && anchor.y>850);
       assert.ok(bounds.y+bounds.height < anchor.y);
       await shot('initial');
-      const r=await rail.boundingBox();
-      await page.mouse.move(r.x+4,r.y+50);await page.mouse.down();
-      await page.mouse.move(r.x-162,r.y+50,{steps:8});await page.mouse.up();
-      assert.ok(await width()>490);
+      await resize(166);
       await shown.nth(17).waitFor();
       await shot('wide');
       await rail.press('ArrowLeft');
@@ -146,15 +189,67 @@ try {
       await button('关闭主题面板').click();await button('选择图标主题').click();
       await shown.nth(17).waitFor();
       assert.equal(await width(),resized);
-      await button('全屏').click();
-      await card.locator('button[title="查看更多图标"]').click();
-      await picker.locator('dialog.overview[open]').waitFor();
-      await picker.getByRole('button',{name:'返回主题列表'}).click();
-      await button('还原').click();assert.equal(await width(),resized);
     } else {
+      await resize(-200);
+      await resize(200,3);
       await rail.press('Home');assert.equal(await width(),280);
       await rail.press('End');assert.ok(await width()>880);
     }
+    if (!dock) await resize(-222);
+    const beforeFull=await panel.boundingBox();
+    const overview=picker.locator('dialog.overview[open]');
+    const more=card.locator('button[title="查看更多图标"]');
+    const back=picker.getByRole('button',{name:'返回主题列表'});
+    const summary=()=>card.evaluate(el=>[el.offsetHeight,el.querySelectorAll('figure').length]);
+    const collapsed=await summary();
+    const routeURL=origin+'/picker/preview';
+    const requests=[];
+    const gate=Promise.withResolvers();
+    // Hold the next page. Opening and closing must work on cached tiles alone.
+    await page.route(routeURL,async route=>{
+      const data=route.request().postDataJSON();
+      if (data.theme===id) {
+        requests.push(data);
+        if (requests.length===1) {
+          await gate.promise;
+          return route.fulfill({json:{total,icons:[]}});
+        }
+      }
+      await route.continue();
+    });
+    try {
+      await more.click();
+      await overview.locator('figure').first().waitFor();
+      await rail.waitFor({state:'hidden'});
+      assert.ok(await width()>beforeFull.width);
+      assert.deepEqual(await summary(),collapsed);
+      assert.equal(requests.length,1);
+      assert.equal(requests[0].compact,true);
+      await back.click();
+      await picker.locator('dialog.overview').waitFor({state:'detached'});
+      await rail.waitFor();
+      assert.deepEqual(await panel.boundingBox(),beforeFull);
+    } finally {gate.resolve();}
+    await more.click();
+    await overview.locator('img').nth(total-1).waitFor({timeout:20000});
+    assert.deepEqual(await summary(),collapsed);
+    if (dock) await button('关闭主题面板').click();
+    else await back.click();
+    await rail.waitFor();
+    assert.deepEqual(await panel.boundingBox(),beforeFull);
+    const loaded=requests.length;
+    await button(dock?'全屏':'铺满窗口').click();
+    await card.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+    const fullSummary=await summary();
+    await more.click();
+    await overview.locator('img').nth(total-1).waitFor();
+    assert.deepEqual(await summary(),fullSummary);
+    assert.equal(requests.length,loaded);
+    await back.click();
+    await page.unroute(routeURL);
+    await button('还原').click();
+    await rail.waitFor();
+    assert.deepEqual(await panel.boundingBox(),beforeFull);
     await page.getByRole('switch').click();
     await card.locator('figcaption').first().waitFor();
     await button('主题市场').click();
@@ -186,9 +281,17 @@ try {
         api:{localCache:{user:{get:async()=>null,set:async()=>{}}}}
       }));
       await button('选择图标主题').click();
-      await button('连接设置').click();await url.fill(origin);await button('连接').click();
+      await button('连接设置').click();await button('自己的工作室').click();await url.fill(origin);await button('连接').click();
       await picker.locator('#themes strong').waitFor();
     } else {
+      // Simulate a Studio installation whose older themes have only legacy renders.
+      const legacy=new DatabaseSync(join(tmp,'studio/sunpanel.db'));
+      try{
+        legacy.exec(`INSERT OR REPLACE INTO theme_small_cache SELECT master,small FROM shape_smalls;
+          DELETE FROM shape_smalls;
+          DELETE FROM icon_masters;
+          UPDATE themes SET editor=json_set(editor,'$.setLayout',0)`);
+      }finally{legacy.close()}
       const [response]=await Promise.all([page.waitForResponse(r=>r.url()===origin+'/picker/apply'),card.locator('.apply').click()]);
       assert.ok(response.ok(),await response.text());
       await card.locator('output').filter({hasText:'已应用 1 个图标'}).waitFor();

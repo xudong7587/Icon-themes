@@ -1,6 +1,6 @@
 # Icon-themes 社区市场 · 维护者指南
 
-工作室 1.1.6 与插件 1.3.0 支持同一份公开目录。Compose 默认配置和 [GitHub 发行包](https://github.com/xudong7587/Icon-themes/releases/latest) 均读取 [xudong7587/Icon-themes](https://github.com/xudong7587/Icon-themes) 的目录。独立插件不依赖工作室，浏览市场不需要 GitHub 登录或令牌。
+工作室 1.1.9 与插件 1.4.0 支持同一份公开目录。Compose 默认配置和 [GitHub 发行包](https://github.com/xudong7587/Icon-themes/releases/latest) 均读取 [xudong7587/Icon-themes](https://github.com/xudong7587/Icon-themes) 的目录。独立插件不依赖工作室，浏览市场不需要 GitHub 登录或令牌。
 
 ## 分工
 
@@ -51,7 +51,7 @@ node scripts/catalog-share.mjs --review 'https://github.com/OWNER/REPO/blob/COMM
 
 ## 防止高清原图进入公开包
 
-工作室发布用的小图在 `catalog/icons256/`。六套 SunPanel 共 402 个条目，去重后为 391 张。另有 296 张绿联小图。`catalog/assets/` 是保留在本机的旧双尺寸图库，Git 和 Docker 构建均排除。旧版已生成的源码归档与镜像可能仍含高清图，应使用新目录重建。请勿直接压缩整个工作目录或强行加入忽略的文件。
+工作室发布用的小图在 `catalog/icons256/`。六套 SunPanel 主题各有 161 个条目，共 966 个，去重后为 955 张。另有 296 张绿联小图。`catalog/assets/` 是保留在本机的旧双尺寸图库，Git 和 Docker 构建均排除。旧版已生成的源码归档与镜像可能仍含高清图，应使用新目录重建。请勿直接压缩整个工作目录或强行加入忽略的文件。
 
 维护者有新图时可运行 `node scripts/catalog-sync.mjs` 补齐登记过的 256 副本，再运行 `node scripts/catalog.mjs`。在准备公开的干净源码副本中运行 `node scripts/catalog.mjs --public`，检查缺图、大小、哈希和私有目录。详细投稿方法见仓库根目录的 `CONTRIBUTING.md`。
 

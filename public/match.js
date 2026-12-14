@@ -384,7 +384,8 @@ function createMatchPage(scope) {
       const shown = suggestions.filter(app =>
         (batch.value === 'required' ? app.required : !batch.value || app.batch === Number(batch.value)) &&
         (status.value === 'all' || Boolean(app.missing) === (status.value === 'missing')) &&
-        (!q || app.names.some(n=>n.includes(q)) || sameName(app.description+app.category).includes(q)));
+        (!q || app.names.some(n=>n.includes(q)) || app.tags?.some(tag=>sameName(tag).includes(q)) ||
+          sameName(app.description+app.category).includes(q)));
       const required = suggestions.filter(app=>app.required);
       count.textContent = '共 '+shown.length+' 项 · 投稿必备已齐全 '+
         required.filter(app=>!app.missing).length+' / '+required.length;

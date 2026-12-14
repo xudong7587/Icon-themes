@@ -14,12 +14,12 @@ const path = fileURLToPath(new URL('../catalog/', import.meta.url));
 const source = readManifest(join(path, 'themes/sun-macos.json'));
 const registry = keywords();
 const baseline = 'emby openwrt lucky navidrome jellyfin webdav filebrowser openlist moviepilot komga fnos deepseek kimi zhihu 1panel halo quark baidu bitwarden photoview brave gemini chatgpt github'.split(' ');
-const firstBatch = matchSuggestions(registry).filter(i => i.batch === 1).map(i => i.key);
+const suggestions = matchSuggestions(registry);
+const firstBatch = suggestions.filter(i => i.batch === 1).map(i => i.key);
+const legacyKeys = new Set(suggestions.filter(i=>i.batch===0).map(i=>i.key));
+const legacyIcons = source.icons.filter(i=>legacyKeys.has(i.key));
 const original = source.icons.filter(i => baseline.includes(i.key));
-// Stand-in art for the temporary test directory only. Keep the six installed
-// packs untouched until the author has drawn and approved their new icons.
-const samples = readManifest(join(path, 'themes/sun-ios4.json')).icons;
-const additions = firstBatch.map((key, i) => ({...samples[i], key}));
+const additions = firstBatch.map(key=>source.icons.find(icon=>icon.key===key));
 const required = [...original, ...additions];
 const contribution = {
   id: 'sun-example', name: '本地示例', author: 'Example', category: '玻璃', version: 1, style: '图标使用蓝色透明玻璃，四周留白。'
@@ -46,18 +46,22 @@ function writeFixturePair(dir, icon, includeSmall=true) {
 
 test('补图顺序与已发布图稿分开，公共关键词、说明和别名可用于新主题',()=>{
   const plan=matchSuggestions(registry);
-  assert.deepEqual([0,1,2,3,4].map(batch=>plan.filter(i=>i.batch===batch).length),[67,24,9,28,32]);
-  assert.equal(new Set(plan.map(i=>i.key)).size,160);
-  assert.equal(registry.size,160);
+  assert.deepEqual([0,1,2,3,4].map(batch=>plan.filter(i=>i.batch===batch).length),[67,24,9,28,33]);
+  assert.deepEqual(new Set(plan.map(i=>i.key)),new Set(registry.keys()));
+  assert.equal(registry.size,161);
   assert.equal(required.length,48);
   assert.deepEqual(new Set(plan.filter(i=>i.required).map(i=>i.key)), new Set([...baseline, ...firstBatch]));
-  const first67 = plan.filter(i=>i.batch===0);
-  assert.equal(first67.filter(i=>!i.required).length,43);
-  assert.equal(new Set([...first67.map(i=>i.key), ...required.map(i=>i.key)]).size,91);
+  assert.equal(legacyIcons.filter(i=>!registry.get(i.key).required).length,43);
+  assert.equal(new Set([...legacyKeys, ...required.map(i=>i.key)]).size,91);
   assert.ok(plan.every(i=>i.description.trim() && i.description.length<=300));
   assert.equal(plan[0].title,'Immich');
   assert.ok(plan[0].aliases.includes('Immich Photos'));
-  const row=readManifest(join(path,'suggestions.json'))[0];
+  const studio=plan.find(i=>i.key==='icon-themes');
+  assert.equal(studio.title,'主题工作室');
+  assert.ok(studio.tags.includes('图标设计') && studio.aliases.includes('Icon-themes'));
+  assert.ok(!studio.required && studio.batch===4 && studio.description.includes('调色板'));
+  const rows=readManifest(join(path,'suggestions.json')), row=rows[0];
+  assert.throws(()=>matchSuggestions(registry,rows.filter(i=>i.key!=='icon-themes')),/缺少补图建议 icon-themes/);
   assert.throws(()=>matchSuggestions(registry,[row,row]),/重复/);
   assert.throws(()=>matchSuggestions(registry,[{...row,key:'non-existent'}]),/未知/);
   assert.throws(()=>matchSuggestions(registry,[{...row,description:''}]),/补充说明/);
@@ -69,10 +73,57 @@ test('内置清单完整，绿联单独提供且保留真实文件标识', () =>
   assert.equal(themes.filter(t => t.platform === 'nas' && t.builtin).length, 5);
   for (const app of baseline) assert.ok(registry.get(app)?.required, '缺少基线关键词 ' + app);
   for (const t of themes) {
-    if (t.builtin) assert.ok(t.icons.length >= (t.platform === 'sun' ? 67 : 62));
-    if (t.platform === 'nas') assert.ok(t.icons.some(i => i.title === 'com.ugreen.filemgr'));
-    if (t.platform === 'sun') assert.ok(t.icons.find(i => i.key === 'zhihu').aliases.includes('Zhihu'));
+    if (t.builtin && t.platform==='sun') {
+      assert.deepEqual(new Set(t.icons.map(i=>i.key)),new Set(registry.keys()),t.id);
+      assert.deepEqual(requiredCoverage(t.icons),{total:48,covered:48,missing:[]});
+    }
+    assert.ok(t.icons.every(i=>i.tags.length),t.id);
+    if (t.platform === 'nas') {
+      assert.ok(t.icons.length>=62);
+      const manager=t.icons.find(i=>i.title==='com.ugreen.filemgr');
+      assert.ok(manager.tags.includes('文件管理'));
+      assert.deepEqual(manager.aliases,[]);
+      assert.deepEqual(t.icons.find(i=>i.key==='com.ugreen.docker.qbittorrent').tags,registry.get('qbittorrent').tags);
+    } else {
+      assert.ok(t.icons.find(i => i.key === 'zhihu').aliases.includes('Zhihu'));
+      if (t.builtin) for (const tag of ['音乐播放器','搜索','视频播放器','数据库管理','网络服务']) {
+        assert.ok(t.icons.some(i=>i.tags.includes(tag)),t.id+' 缺少 '+tag);
+      }
+    }
   }
+});
+
+test('功能标签用于推荐，可跨应用共享，不能作为自动匹配名称',()=>{
+  const plan=matchSuggestions(registry);
+  assert.ok(plan.every(i=>i.tags.some(t=>/\p{Script=Han}/u.test(t)) && i.tags.some(t=>/[a-z]/i.test(t))));
+  for (const key of ['emby','jellyfin','plex']) {
+    const row=registry.get(key);
+    assert.ok(row.tags.includes('视频播放器'));
+    assert.ok(!row.aliases.includes('视频播放器'));
+  }
+  assert.ok(registry.get('navidrome').tags.includes('music player'));
+  assert.ok(registry.get('phpmyadmin').tags.includes('数据库管理'));
+  assert.ok(registry.get('pgadmin').tags.includes('数据库管理'));
+  assert.ok(validateTheme(draft).icons.every(i=>i.tags.length));
+});
+
+test('必备、内置、待补应用都须有功能标签，拒绝空值、重复、超长与疑似私有内容',()=>{
+  const rows=readManifest(join(path,'keywords.json'));
+  for (const key of ['emby','immich','metaso','ntfy']) {
+    const row=rows.find(i=>i.key===key), saved=row.tags;
+    delete row.tags;
+    assert.throws(()=>keywords(rows),/tags/);
+    for (const invalid of [[], '搜索', [null], ['  '], ['-'], ['音乐',' 音乐'], ['SQL','ＳＱＬ'],
+      ['a'.repeat(33)], Array.from({length:17},(_,i)=>'功能'+i), ['音\u200B乐'], ['搜索\u202E'],
+      ['https://example.org'], ['ｈｔｔｐｓ：／／example.org']]) {
+      row.tags=invalid;
+      assert.throws(()=>keywords(rows),/功能标签/);
+    }
+    row.tags=saved;
+  }
+  const broken=new Map(registry);
+  broken.set('emby',{...registry.get('emby'),tags:[]});
+  assert.throws(()=>validateTheme(draft,broken),/emby.*功能标签/);
 });
 
 test('名称兼容全角和普通分隔符，拒绝不同应用抢占同一别名', () => {
@@ -83,12 +134,31 @@ test('名称兼容全角和普通分隔符，拒绝不同应用抢占同一别�
   assert.throws(() => keywords(rows), /冲突/);
 });
 
-test('必备目录至少 48 项，仍须保留原有 24 个应用', () => {
+test('48 个必备标识不可删减、降级或用其他应用顶替', () => {
   const rows = readManifest(join(path, 'keywords.json'));
-  rows.find(i => i.key === 'emby').required = false;
-  assert.throws(() => keywords(rows), /48 项/);
+  assert.throws(() => keywords(rows.filter(i=>i.key!=='immich')), /48 项/);
   rows.find(i => i.key === 'nas').required = true;
-  assert.throws(() => keywords(rows), /必须保留 emby/);
+  for (const key of [...baseline, ...firstBatch]) {
+    const message = new RegExp('必须保留 '+key+'$');
+    assert.throws(() => keywords(rows.filter(i => i.key !== key)), message);
+    assert.throws(() => keywords(rows.map(i => i.key === key ? {...i, required:false} : i)), message);
+  }
+  const swapped = new Map(registry);
+  swapped.set('immich', {...swapped.get('immich'),required:false});
+  swapped.set('nas', {...swapped.get('nas'),required:true});
+  assert.throws(() => requiredCoverage(required,swapped), /必须保留 immich/);
+});
+
+test('允许增加必备图标，新投稿按扩展清单校验，原内置包仍兼容最初的 24 项', () => {
+  const rows = readManifest(join(path, 'keywords.json')).reverse();
+  rows.find(i => i.key === 'nas').required = true;
+  const extended = keywords(rows);
+  assert.deepEqual(requiredCoverage(required,extended), {total:49,covered:48,missing:['nas']});
+  assert.throws(()=>validateTheme(draft,extended), /缺少必备图标 nas/);
+  const extra=source.icons.find(i=>i.key==='nas');
+  assert.equal(validateTheme({...draft,icons:[...required,extra]},extended).icons.length,49);
+  assert.equal(validateTheme({...source,icons:original},extended).icons.length,24);
+  assert.throws(()=>validateTheme({...source,icons:original.slice(1)},extended), /缺少必备图标/);
 });
 
 test('真实清单首次导入、重启幂等性与市场升级后的本地修改保留', () => {
@@ -116,6 +186,9 @@ test('真实清单首次导入、重启幂等性与市场升级后的本地修�
       }
       assert.equal(first.resolveItem('Ｅｍｂｙ 影视').title, 'Emby');
       assert.equal(second.resolveItem('Zhihu').title, '知乎');
+      assert.equal(second.resolveItem('Icon-themes').title, '主题工作室');
+      assert.equal(second.resolveItem('Studio').title, '开发工作室');
+      assert.equal(config.items().length,registry.size);
       const old = second.market('market').themes.find(t => t.builtin);
       db.prepare('UPDATE themes SET name=? WHERE id=?').run('我的定制版', old.installed);
       const updated = library({...config, bundles: bundles.map(t =>
@@ -132,9 +205,8 @@ test('真实清单首次导入、重启幂等性与市场升级后的本地修�
 
 test('社区新增可以只含必备项，可再加应用，不能少项或复制必备图标凑数', () => {
   assert.equal(validateTheme(draft).icons.length, 48);
-  const old = source.icons.filter(icon => !firstBatch.includes(icon.key));
-  assert.equal(validateTheme({...draft, icons: [...old, ...additions]}).icons.length, 91);
-  assert.throws(() => validateTheme({...draft, icons: old}), /缺少必备图标 immich/);
+  assert.equal(validateTheme({...draft, icons: [...legacyIcons, ...additions]}).icons.length, 91);
+  assert.throws(() => validateTheme({...draft, icons: legacyIcons}), /缺少必备图标 immich/);
   assert.throws(() => validateTheme({...draft, icons: required.filter(i=>i.key!=='immich')}), /缺少必备图标 immich/);
   const other = source.icons.find(i => !registry.get(i.key).required);
   assert.throws(() => validateTheme({...draft, icons: [...required.slice(1), other]}), /缺少必备图标 emby/);
@@ -145,8 +217,8 @@ test('社区新增可以只含必备项，可再加应用，不能少项或复�
 });
 
 test('旧内置主题保留原要求，可以单独补一枚新增必备图标', t => {
-  const legacy = {...source, icons: source.icons.filter(i => !firstBatch.includes(i.key))};
-  assert.equal(validateTheme(legacy).icons.length,67);
+  const legacy = {...source, icons:legacyIcons};
+  assert.equal(validateTheme(legacy).icons.length,legacyKeys.size);
   assert.throws(() => validateTheme({...legacy, icons:legacy.icons.slice(1)}), /缺少必备图标 emby/);
   assert.throws(() => validateTheme({...legacy, id:'sun-forged'}), /非内置/);
   const tmp = mkdtempSync(join(tmpdir(), 'studio-legacy-'));

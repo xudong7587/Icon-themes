@@ -1,10 +1,23 @@
 import {attachCard,detachCard} from './local-theme.js';
+import {watchEditor} from './editor.js';
+import {openEditorPicker} from './chooser.js';
 import {SunPanelWidgetElement} from '@sun-panel/micro-app';
 import {css, html} from 'lit';
 
+const cards=new Set();
+let stopEditor;
 export class ThemeCard extends SunPanelWidgetElement {
-  onInitialized() { attachCard(this); }
-  disconnectedCallback() { detachCard(this); super.disconnectedCallback(); }
+  onInitialized() {
+    attachCard(this);
+    cards.add(this);
+    stopEditor??=watchEditor(options=>openEditorPicker(options,file=>cards.values().next().value.getAssetPath(file)));
+  }
+  disconnectedCallback() {
+    cards.delete(this);
+    if(!cards.size){stopEditor?.();stopEditor=undefined}
+    detachCard(this);
+    super.disconnectedCallback();
+  }
   static styles = css`
     :host {display:block;height:100%}
     button {display:block;width:100%;height:100%;padding:0;border:0;border-radius:18%;

@@ -2,7 +2,7 @@
 // immutable author manifests and numbered data files via the Sun-Panel SDK.
 import {checkIndex,indexURL,readParts,readPreview} from '../../scripts/catalog-market.mjs';
 export const enabled=Boolean(__MARKET_REPO__);
-const registry=new Map(__MARKET_KEYS__);
+export const registry=new Map(__MARKET_KEYS__);
 const hash=async text=>{
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
   return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');

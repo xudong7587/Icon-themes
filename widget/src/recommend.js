@@ -1,0 +1,105 @@
+// Suggestions stay separate from automatic name matching. Neither the query
+// nor a guessed replacement is written to a card here.
+const fold = text => text.normalize('NFKC').toLowerCase().replace(/[\s._·‐‑–—-]/gu,'');
+const terms = text => fold(text).replace(/網絡|網路|网路/g,'网络').replace(/服務/g,'服务')
+  .replace(/音樂/g,'音乐').replace(/視頻|影片/g,'视频').replace(/資料庫/g,'数据库')
+  .replace(/搜尋/g,'搜索').replace(/雲盤/g,'云盘').replace(/備份/g,'备份');
+
+// One insertion, deletion, replacement or transposed pair in a Latin word.
+// Short abbreviations and numbers must not drift to an unrelated service.
+function typo(a,b) {
+  if (Math.abs(a.length-b.length)>1 || !/^[a-z]{4,32}$/.test(a) || !/^[a-z]{4,32}$/.test(b)) return false;
+  if (a.length>b.length) [a,b]=[b,a];
+  let i=0;
+  while(i<a.length && a[i]===b[i]) i++;
+  if (a.length!==b.length) return a.slice(i)===b.slice(i+1);
+  return a.slice(i+1)===b.slice(i+1) ||
+    (a[i]===b[i+1] && a[i+1]===b[i] && a.slice(i+2)===b.slice(i+2));
+}
+
+function relevance(value,word) {
+  if (value===word) return 90;
+  if (value.startsWith(word)) return 75;
+  if (value.includes(word) && !/^[a-z0-9]{1,2}$/.test(word)) return 65;
+  if (value.length>=2 && /[\u3400-\u9fff]/.test(value) && word.includes(value)) return 60;
+  return typo(value,word)?50:0;
+}
+
+// A known service need not have artwork in this theme. For example, use
+// Plex's tags to find Emby and Jellyfin even in an older, smaller pack.
+export function lookupService(registry,name,words=[]) {
+  const query=fold(name||'');
+  if (!query) return;
+  let fallback;
+  for (const [key,row] of registry) {
+    const names=[key,row.title,...(row.aliases||[])].filter(Boolean).map(fold);
+    if (names.includes(query)) return row;
+    if (!fallback && words.length>1 && names.some(name=>name.length>=4 && words.includes(name)))
+      fallback=row;
+  }
+  return fallback;
+}
+
+function sharedTags(tags,related) {
+  if (!related.size) return [];
+  const shared=tags.filter(tag=>related.has(terms(tag)));
+  // "image" may be a photo or a Docker image, "album" can be music or
+  // pictures. A single English term alone is weak evidence across services.
+  return shared.length===1 && !/[\u3400-\u9fff]/.test(shared[0]) ? [] : shared;
+}
+
+export function rankIcons(items,query,registry) {
+  const text=String(query??'').trim();
+  if (!text) return items.map(item=>({item,reason:'',exact:false}));
+  const phrase=fold(text.slice(0,256));
+  const words=[...new Set(text.slice(0,256).split(/[\s,，、;；/|]+/u).map(terms).filter(Boolean))].slice(0,8);
+  if (!words.length) return [];
+  const whole=words.length===1 ? words[0] : terms(phrase);
+  const related=new Set((lookupService(registry,phrase,words)?.tags||[]).map(terms));
+  const hits=[];
+  for (const item of items) {
+    const row=registry.get(item.key);
+    const names=[item.key,item.name,...(item.aliases||[])].filter(Boolean).map(fold);
+    const exact=names.includes(phrase);
+    const tags=row?.tags || item.tags || [];
+    const fields=[...tags.map((tag,i)=>({value:terms(tag),reason:tag,primary:i===0})),
+      ...names.map(value=>({value:terms(value),reason:'名称相似'}))];
+    let reason='',best=0;
+    function match(word) {
+      let top=0;
+      for (const field of fields) {
+        let score=relevance(field.value,word);
+        if (field.primary && score>=75) score+=16;
+        if (score>best) { best=score; reason=field.reason; }
+        top=Math.max(top,score);
+      }
+      return top;
+    }
+    const direct=match(whole);
+    // Avoid interpreting "Server" in a known alias as a second search.
+    const parts=words.length>1 && !related.size ? words.map(match) : [];
+    const split=parts.reduce((sum,value)=>sum+value,0)/words.length;
+    const shared=sharedTags(tags,related);
+    // Prefer a whole phrase or multiple matching words over just one word.
+    const similar=shared.length ? Math.min(85,30+shared.length*6+(shared[0]===tags[0]?15:0)) : 0;
+    const score=exact?1000:Math.max(direct,split,similar);
+    if (similar>best) reason=shared[0];
+    if (score) hits.push({item,score,exact,partial:parts.includes(0),reason:exact?'名称匹配':reason||shared[0]});
+  }
+  // A term may only exist on a missing service (e.g. a database engine).
+  // Use that service's other tags only when there was no direct result.
+  if (!hits.length && !related.size) {
+    for (const row of registry.values()) {
+      if (row.tags?.some(tag=>terms(tag)===whole)) for (const tag of row.tags) related.add(terms(tag));
+    }
+    for (const item of items) {
+      const shared=sharedTags(registry.get(item.key)?.tags||item.tags||[],related);
+      if (shared.length) hits.push({item,score:shared.length,exact:false,reason:shared[0]});
+    }
+  }
+  // A generic word like "player" should not mix music and video when a
+  // complete match exists, but can still be useful in a limited collection.
+  const complete=hits.filter(hit=>!hit.partial);
+  return (complete.length?complete:hits).sort((a,b)=>b.score-a.score)
+    .map(({item,reason,exact})=>({item,reason,exact}));
+}

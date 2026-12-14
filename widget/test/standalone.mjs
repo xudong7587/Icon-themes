@@ -51,12 +51,23 @@ try {
       errors.push(req.method()+' '+req.url());
       return route.abort();
     });
+    // Exercise both clipboard paths without touching the user's clipboard.
+    await context.addInitScript(()=>{
+      Object.defineProperty(navigator,'clipboard',{value:{
+        writeText:async text=>{
+          if(window.denyCopy) throw Error('clipboard unavailable');
+          window.copiedPrompt=text;
+        }
+      }});
+    });
     const page=await context.newPage();
     page.setDefaultTimeout(7000);
     const button=name=>page.getByRole('button',{name,exact:true});
     const library=page.locator('.library');
     const cards=library.locator('article');
-    const skin=page.locator(dock?'[data-sunny-dock-icon]':'[data-sunny-icon]');
+    const marker=dock?'data-sunny-dock-icon':'data-sunny-icon';
+    const skin=page.locator('['+marker+']');
+    const assist=library.getByRole('region',{name:'匹配替代图标'});
     const applied=async theme=>{
       await skin.nth(1).waitFor({state:'attached'});
       assert.equal(await skin.count(),2);
@@ -74,7 +85,11 @@ try {
     await cards.first().waitFor();
     assert.equal(await library.locator('h2').innerText(),'内置主题');
     assert.deepEqual((await cards.locator('.title').allTextContents()).map(s=>s.replace(/\s+/g,' ').trim()),
-      expected.map(t=>t.name+' '+t.icons.length+' 枚 ›'));
+      expected.map(t=>t.name+' '+t.icons.length));
+    assert.ok(await cards.locator('.title small').evaluateAll(badges=>badges.length>0 && badges.every(el=>{
+      const r=el.getBoundingClientRect(), name=el.previousElementSibling.getBoundingClientRect();
+      return r.x-name.right<=8 && r.x>=name.right && parseFloat(getComputedStyle(el).borderRadius)>=r.height/2;
+    })));
     await button('主题市场').click();
     assert.equal(await library.locator('h2').innerText(),'主题市场');
     assert.deepEqual((await cards.locator('.title').allTextContents()).map(s=>s.trim()),expected.map(t=>t.name));
@@ -118,6 +133,70 @@ try {
     await page.reload();
     await applied(expected.at(-1));
     await button('选择图标主题').click();
+
+    // A guess must stay a suggestion until explicitly chosen.
+    const theme=expected.find(t=>t.id==='sun-ios4');
+    const pick=theme.icons.find(item=>item.key==='navidrome');
+    const replacement=page.locator('#unmatched .item-icon['+marker+'="navidrome"]');
+    const chosen=async()=>{
+      await replacement.waitFor({state:'attached'});
+      await skin.nth(2).waitFor({state:'attached'});
+      assert.equal(await skin.count(),3);
+      assert.equal(await replacement.evaluate(el=>getComputedStyle(el).backgroundImage),
+        'url("'+origin+base+'/'+fileFor(pick)+'")');
+      assert.equal(await replacement.textContent(),'?');
+    };
+    await button('恢复原图').click();
+    await skin.first().waitFor({state:'detached'});
+    await button('应用 '+theme.name).click();
+    await assist.waitFor();
+    assert.deepEqual(await assist.getByLabel('选择待匹配卡片').locator('option').allTextContents(),['unmatched']);
+    const install=assist.getByRole('link',{name:/不想凑合.*安装 Docker 自己设计/});
+    assert.equal(await install.getAttribute('href'),'https://github.com/xudong7587/Icon-themes#从源码安装');
+    assert.equal(await install.getAttribute('target'),'_blank');
+    assert.match(await install.getAttribute('rel'),/\bnoopener\b/);
+    const keyword=assist.getByLabel('按功能或名称推荐图标');
+    const firstPick=assist.getByRole('button',{name:/^选用 /}).first();
+    await keyword.fill('navidrmoe');
+    assert.equal(await firstPick.getAttribute('aria-label'),'选用 Navidrome');
+    await button('音乐播放器').click();
+    assert.equal(await keyword.inputValue(),'音乐播放器');
+    assert.equal(await firstPick.getAttribute('aria-label'),'选用 Navidrome');
+    await button('复制提示词').click();
+    await button('已复制提示词').waitFor();
+    const prompt=await page.evaluate(()=>window.copiedPrompt);
+    for(const part of ['unmatched','音乐播放器','iOS 4','256 × 256 PNG'])assert.ok(prompt.includes(part));
+    if(dock){
+      await page.evaluate(()=>{window.denyCopy=true});
+      await button('已复制提示词').click();
+      assert.equal(await assist.getByLabel('单枚图标提示词').inputValue(),prompt);
+    }
+    await applied(theme);
+    await button('选用 Navidrome').click();
+    await assist.waitFor({state:'detached'});
+    await chosen();
+    await page.reload();
+    await chosen();
+    await button('选择图标主题').click();
+    await button('调整匹配').click();
+    await button('撤销此项匹配').click();
+    await replacement.waitFor({state:'detached'});
+    await applied(theme);
+    await button('稍后').click();
+    await button('1 个待匹配').waitFor();
+    await page.reload();
+    await applied(theme);
+    await button('选择图标主题').click();
+    // "Later" survives reapplication to this theme. Other themes still offer help.
+    const other=expected.find(t=>t!==theme);
+    await button('应用 '+other.name).click();
+    await assist.waitFor();
+    await button('应用 '+theme.name).click();
+    await button('1 个待匹配').waitFor();
+    assert.equal(await assist.count(),0);
+    await button('1 个待匹配').click();
+    await assist.waitFor();
+    await applied(theme);
     await button('恢复原图').click();
     await skin.first().waitFor({state:'detached'});
     await page.reload();

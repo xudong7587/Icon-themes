@@ -1,0 +1,122 @@
+import {imageBytes} from '../../scripts/catalog-market.mjs';
+import {lookupService} from './recommend.js';
+
+const prefix='data:image/png;base64,';
+const encoder=new TextEncoder();
+const fold=text=>text.normalize('NFKC').toLowerCase().replace(/[\s._·‐‑–—-]/gu,'');
+const slug=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+function check(ok,message='工作室主题数据无效') {
+  if(!ok)throw Error(message);
+}
+function exact(value,fields) {
+  check(value && typeof value==='object' && !Array.isArray(value) &&
+    Object.keys(value).length===fields.length && fields.every(key=>Object.hasOwn(value,key)));
+}
+function label(value,max) {
+  check(typeof value==='string' && value.length<=max && value.trim() &&
+    !/[<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(value) &&
+    !/\/\/|(?:data|blob|file):|(?:github_pat_|gh[pousr]_|sk-[\w-]{10,})|(?:api[ _-]?key|password|token|secret)\s*[:=]/i.test(value),
+    '工作室主题或图标名称无效');
+  return value.trim();
+}
+
+// FNV-1a 128 is only a stable local identifier, never an authorization check.
+// Use the same algorithm on HTTP LANs where crypto.subtle isn't available.
+function identifier(value) {
+  let hash=0x6c62272e07bb014262b821756295c58dn;
+  for(const byte of encoder.encode(value))
+    hash=BigInt.asUintN(128,(hash^BigInt(byte))*0x1000000000000000000013bn);
+  return hash.toString(16).padStart(32,'0');
+}
+
+const crcTable=Uint32Array.from({length:256},(_,n)=>{
+  for(let b=0;b<8;b++)n=(n>>>1)^((n&1)?0xedb88320:0);
+  return n;
+});
+async function decode({src}) {
+  try {
+    const base64=src.slice(prefix.length);
+    const bytes=imageBytes(base64,256);
+    // Some decoders ignore bad checksums or accept noncanonical padding.
+    if(base64.endsWith('='))check(btoa(atob(base64.slice(-4)))===base64.slice(-4));
+    const view=new DataView(bytes.buffer);
+    for(let i=8;i<bytes.length;){
+      const end=i+8+view.getUint32(i);
+      let crc=0xffffffff;
+      for(let j=i+4;j<end;j++)crc=(crc>>>8)^crcTable[(crc^bytes[j])&255];
+      check((~crc>>>0)===view.getUint32(end));
+      i=end+4;
+    }
+    if(typeof createImageBitmap==='function'){
+      const image=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
+      try { check(image.width===256 && image.height===256); }
+      finally { image.close(); }
+    }else{
+      const image=new Image();
+      try {
+        image.src=src;
+        await image.decode();
+        check(image.naturalWidth===256 && image.naturalHeight===256);
+      }finally{image.removeAttribute('src');}
+    }
+  }catch{throw Error('工作室图标必须是完整的 256×256 PNG');}
+}
+
+function mapItems(input,registry) {
+  const owners=new Map(),names=new Set();
+  let total=0;
+  const rows=[];
+  for(const item of input){
+    exact(item,['name','src']);
+    const name=label(item.name,100),token=fold(name),src=item.src;
+    check(token && !names.has(token),'请先在工作室中区分重名图标');
+    names.add(token);
+    check(typeof src==='string' && src.startsWith(prefix) && src.length<=prefix.length+393216,'工作室图标地址或大小无效');
+    total+=src.length+encoder.encode(item.name).length;
+    check(total<=64*1024*1024,'工作室主题超过 64 MiB');
+    const service=lookupService(registry,name);
+    rows.push({name,src,token,service});
+    // Keep a separate drawing for each explicit alias. Assign the standard
+    // key to its own name first, then its title, then a stable alias.
+    if(service){
+      const key=fold(service.key),owner=owners.get(key);
+      const priority=token===key?2:token===fold(service.title)?1:0;
+      if(!owner || priority>owner.priority || (priority===owner.priority && token<owner.token))
+        owners.set(key,{token,priority});
+    }
+  }
+  const reserved=new Set([...names,...owners.keys()]);
+  return rows.map(({name,src,token,service})=>{
+    const standard=service && owners.get(fold(service.key)).token===token;
+    const key=standard?service.key:'custom-'+identifier(token);
+    check(slug.test(key) && key.length<=64);
+    if(!standard){
+      check(!reserved.has(fold(key)) && !registry.has(key),'工作室图标标识冲突');
+      reserved.add(fold(key));
+    }
+    const aliases=[];
+    if(standard)for(const text of [service.title,...(service.aliases||[])]){
+      const alias=fold(text);
+      if(!reserved.has(alias)){
+        reserved.add(alias);
+        aliases.push(text);
+      }
+    }
+    return {name,key,aliases,src};
+  });
+}
+
+export async function privateTheme(raw,studio,profile,registry) {
+  exact(raw,['id','name','revision','items']);
+  const {id,revision}=raw,name=label(raw.name,80);
+  check(Number.isSafeInteger(id) && id>0 && typeof revision==='string' && /^[a-f0-9]{64}$/i.test(revision));
+  check(typeof studio==='string' && studio.length<=2048 && /^https?:\/\//.test(studio) &&
+    typeof profile==='string' && /^[a-f0-9]{32}$/.test(profile));
+  let origin;
+  try{origin=new URL(studio).origin;}catch{throw Error('工作室来源无效');}
+  check(studio===origin || studio===origin+'/','工作室来源无效');
+  check(Array.isArray(raw.items) && raw.items.length>0 && raw.items.length<=512,'工作室主题需要 1–512 个图标');
+  const items=mapItems(raw.items,registry);
+  for(let i=0;i<items.length;i+=4)await Promise.all(items.slice(i,i+4).map(decode));
+  return {id:'sun-private-'+identifier(JSON.stringify([origin,profile,id])),name,private:true,revision,items};
+}

@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {defaultUpdates} from '../scripts/catalog-updates.mjs';
+import {assetBytes,loadCatalog} from '../scripts/catalog.mjs';
+import {library} from '../library.mjs';
+
+test('仅跟随官方已发布的内置图稿，校验图片后追加，重试和再次发布都不覆盖用户修改',async t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  db.exec(`CREATE TABLE items(id INTEGER PRIMARY KEY,title TEXT,ref TEXT UNIQUE,image TEXT);
+    CREATE TABLE themes(id INTEGER PRIMARY KEY,name TEXT,icons TEXT,editor TEXT);
+    CREATE TABLE shape_icons(source TEXT PRIMARY KEY,image TEXT);
+    CREATE TABLE shape_smalls(master TEXT PRIMARY KEY,small TEXT);
+    CREATE TABLE icon_masters(small TEXT PRIMARY KEY,master TEXT);`);
+  const repo='xudong7587/Icon-themes', searchApps=new Map();
+  const bundle=loadCatalog().find(t=>t.id==='sun-ios4');
+  const items=()=>db.prepare('SELECT * FROM items').all();
+  const storeFile=()=>{};
+  const {resolveItem}=library({db,nas:false,bundles:[bundle],storeFile,items});
+  const registry=JSON.parse(readFileSync('catalog/keywords.json'));
+  const key='new-station';
+  registry.push({key,title:'新电台',required:false,aliases:['New Station'],tags:['网络电台','音乐播放器','音频播放']});
+  const remote=JSON.parse(readFileSync('catalog/themes/sun-ios4.json'));
+  const fresh=loadCatalog().find(t=>t.id==='sun-macos').icons[0].small;
+  remote.icons.push({key,small:fresh,master:'f'.repeat(64)});
+  const urls=[];
+  let clock=1,bad=true;
+  const opts={db,repo,storeFile,resolveItem,searchApps,now:()=>clock,read:async url=>{
+    urls.push(url);return url.endsWith('keywords.json')?registry:remote;
+  },download:async url=>{
+    urls.push(url);return assetBytes(bad?bundle.icons[1].small:fresh,256);
+  }};
+  assert.equal(defaultUpdates({...opts,repo:'untrusted/catalog'}),undefined);
+  const sync=defaultUpdates(opts);
+  const row=()=>JSON.parse(db.prepare('SELECT icons FROM themes').get().icons);
+  const initial=row();
+  assert.equal(await sync(),0);
+  assert.deepEqual(row(),initial);
+  assert.equal(urls.length,3);
+  assert.equal(await sync(),0);
+  assert.equal(urls.length,3);
+  bad=false;clock+=300001;
+  const inflight=sync();assert.equal(inflight,sync());
+  assert.equal(await inflight,1);
+  assert.equal(searchApps.get('newstation').title,'新电台');
+  const id=resolveItem('新电台').id;
+  assert.deepEqual(row(),{...initial,[id]:fresh});
+  db.prepare('UPDATE themes SET icons=?').run(JSON.stringify({...initial,[id]:'mine'}));
+  clock+=300001;assert.equal(await sync(),0);
+  assert.equal(row()[id],'mine');
+  db.prepare('UPDATE themes SET icons=?').run(JSON.stringify(initial));
+  clock+=300001;assert.equal(await sync(),0);assert.deepEqual(row(),initial);
+  assert.ok(urls.every(s=>s.startsWith('https://raw.githubusercontent.com/xudong7587/Icon-themes/main/catalog/')));
+});

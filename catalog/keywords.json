@@ -7,7 +7,22 @@
       "Emby Server",
       "Emby 服务器"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "视频播放器",
+      "影视库",
+      "媒体服务器",
+      "电影",
+      "电视剧",
+      "串流播放",
+      "家庭影院",
+      "影音",
+      "video player",
+      "media server",
+      "streaming",
+      "movie",
+      "TV"
+    ]
   },
   {
     "key": "openwrt",
@@ -16,7 +31,21 @@
       "软路由",
       "OpenWrt 路由器"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "路由器",
+      "网络服务",
+      "软路由",
+      "网关",
+      "无线网络",
+      "网络管理",
+      "局域网",
+      "router",
+      "gateway",
+      "Wi-Fi",
+      "LAN",
+      "network"
+    ]
   },
   {
     "key": "lucky",
@@ -24,7 +53,19 @@
     "aliases": [
       "Lucky 反向代理"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "反向代理",
+      "网络服务",
+      "域名转发",
+      "端口转发",
+      "动态域名",
+      "证书管理",
+      "reverse proxy",
+      "port forwarding",
+      "DDNS",
+      "network"
+    ]
   },
   {
     "key": "navidrome",
@@ -33,7 +74,20 @@
       "Navidrome 音乐",
       "Navidrome Music"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "音乐播放器",
+      "音乐库",
+      "在线听歌",
+      "音频播放",
+      "歌曲",
+      "专辑",
+      "音乐串流",
+      "music player",
+      "audio",
+      "album",
+      "streaming"
+    ]
   },
   {
     "key": "jellyfin",
@@ -42,7 +96,22 @@
       "Jellyfin 影视",
       "Jellyfin Server"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "视频播放器",
+      "影视库",
+      "媒体服务器",
+      "电影",
+      "剧集",
+      "音乐",
+      "串流播放",
+      "影音",
+      "video player",
+      "media server",
+      "streaming",
+      "movie",
+      "TV"
+    ]
   },
   {
     "key": "webdav",
@@ -50,7 +119,19 @@
     "aliases": [
       "WebDAV 文件服务"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "文件服务",
+      "网络服务",
+      "文件共享",
+      "远程目录",
+      "网盘挂载",
+      "远程访问",
+      "file sharing",
+      "remote files",
+      "mount",
+      "network"
+    ]
   },
   {
     "key": "filebrowser",
@@ -58,7 +139,19 @@
     "aliases": [
       "File Browser 文件管理"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "文件管理",
+      "文件浏览器",
+      "上传",
+      "下载",
+      "目录",
+      "文件共享",
+      "file manager",
+      "file browser",
+      "upload",
+      "download"
+    ]
   },
   {
     "key": "openlist",
@@ -66,7 +159,19 @@
     "aliases": [
       "OpenList 网盘"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "网盘聚合",
+      "文件列表",
+      "云盘",
+      "文件管理",
+      "网盘挂载",
+      "文件共享",
+      "cloud drive",
+      "file manager",
+      "mount",
+      "file listing"
+    ]
   },
   {
     "key": "moviepilot",
@@ -75,7 +180,20 @@
       "MoviePilot 媒体管理",
       "MoviePilot v2"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "影视订阅",
+      "媒体库管理",
+      "自动追剧",
+      "电影",
+      "下载",
+      "自动整理",
+      "media manager",
+      "movie",
+      "TV series",
+      "automation",
+      "download"
+    ]
   },
   {
     "key": "komga",
@@ -83,7 +201,19 @@
     "aliases": [
       "Komga 漫画"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "漫画阅读器",
+      "电子书",
+      "书库",
+      "图书管理",
+      "漫画收藏",
+      "comics",
+      "manga",
+      "ebook",
+      "reader",
+      "library"
+    ]
   },
   {
     "key": "fnos",
@@ -93,7 +223,19 @@
       "飞牛 OS",
       "飞牛 NAS"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "网络存储",
+      "NAS管理",
+      "磁盘管理",
+      "文件共享",
+      "应用管理",
+      "操作系统",
+      "NAS",
+      "storage",
+      "file sharing",
+      "disk"
+    ]
   },
   {
     "key": "deepseek",
@@ -101,7 +243,20 @@
     "aliases": [
       "深度求索"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "AI助手",
+      "智能问答",
+      "大模型",
+      "对话",
+      "推理",
+      "编程",
+      "AI",
+      "chat",
+      "LLM",
+      "reasoning",
+      "coding"
+    ]
   },
   {
     "key": "kimi",
@@ -110,7 +265,20 @@
       "Kimi AI",
       "Kimi 智能助手"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "AI助手",
+      "智能问答",
+      "大模型",
+      "对话",
+      "长文档",
+      "文档分析",
+      "阅读",
+      "AI",
+      "chat",
+      "LLM",
+      "document"
+    ]
   },
   {
     "key": "zhihu",
@@ -118,7 +286,18 @@
     "aliases": [
       "Zhihu"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "问答社区",
+      "知识分享",
+      "讨论",
+      "文章",
+      "社交",
+      "Q&A",
+      "community",
+      "knowledge",
+      "forum"
+    ]
   },
   {
     "key": "1panel",
@@ -126,7 +305,23 @@
     "aliases": [
       "1Panel 面板"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "服务器管理",
+      "运维面板",
+      "网站管理",
+      "容器管理",
+      "数据库管理",
+      "应用部署",
+      "server panel",
+      "hosting",
+      "Docker",
+      "database",
+      "SQL",
+      "MySQL",
+      "PostgreSQL",
+      "DB"
+    ]
   },
   {
     "key": "halo",
@@ -134,7 +329,18 @@
     "aliases": [
       "Halo 博客"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "博客",
+      "网站管理",
+      "内容管理",
+      "文章发布",
+      "写作",
+      "blog",
+      "CMS",
+      "publishing",
+      "website"
+    ]
   },
   {
     "key": "quark",
@@ -144,7 +350,17 @@
       "夸克",
       "Quark Drive"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "网盘",
+      "云存储",
+      "文件分享",
+      "文件搜索",
+      "转存",
+      "cloud drive",
+      "cloud storage",
+      "file sharing"
+    ]
   },
   {
     "key": "baidu",
@@ -154,7 +370,18 @@
       "百度云",
       "Baidu Netdisk"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "网盘",
+      "云存储",
+      "文件备份",
+      "文件分享",
+      "跨设备同步",
+      "cloud drive",
+      "cloud storage",
+      "backup",
+      "file sharing"
+    ]
   },
   {
     "key": "bitwarden",
@@ -162,7 +389,18 @@
     "aliases": [
       "Bitwarden 密码管理"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "密码管理",
+      "密码库",
+      "自动填充",
+      "账号安全",
+      "登录凭据",
+      "password manager",
+      "vault",
+      "autofill",
+      "security"
+    ]
   },
   {
     "key": "photoview",
@@ -170,7 +408,18 @@
     "aliases": [
       "Photoview 相册"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "相册",
+      "照片管理",
+      "图片浏览",
+      "照片分享",
+      "图库",
+      "photos",
+      "photo gallery",
+      "album",
+      "image"
+    ]
   },
   {
     "key": "brave",
@@ -179,7 +428,17 @@
       "Brave Browser",
       "Brave 浏览器"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "浏览器",
+      "网页浏览",
+      "广告拦截",
+      "隐私保护",
+      "browser",
+      "web",
+      "ad blocker",
+      "privacy"
+    ]
   },
   {
     "key": "gemini",
@@ -187,7 +446,20 @@
     "aliases": [
       "Google Gemini"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "AI助手",
+      "智能问答",
+      "大模型",
+      "对话",
+      "图像理解",
+      "多模态",
+      "内容创作",
+      "AI",
+      "chat",
+      "LLM",
+      "multimodal"
+    ]
   },
   {
     "key": "chatgpt",
@@ -195,7 +467,20 @@
     "aliases": [
       "ChatGPT 网页版"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "AI助手",
+      "智能问答",
+      "大模型",
+      "对话",
+      "写作",
+      "编程",
+      "AI",
+      "chat",
+      "LLM",
+      "writing",
+      "coding"
+    ]
   },
   {
     "key": "github",
@@ -203,7 +488,19 @@
     "aliases": [
       "GitHub 代码仓库"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "代码托管",
+      "代码仓库",
+      "版本控制",
+      "团队协作",
+      "代码评审",
+      "问题跟踪",
+      "Git",
+      "repository",
+      "code hosting",
+      "issues"
+    ]
   },
   {
     "key": "nas",
@@ -212,7 +509,18 @@
       "网络存储",
       "四盘位 NAS"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网络存储",
+      "文件共享",
+      "家庭存储",
+      "文件服务器",
+      "硬盘",
+      "storage",
+      "disk",
+      "file sharing",
+      "file server"
+    ]
   },
   {
     "key": "zte",
@@ -221,7 +529,19 @@
       "ZTE",
       "ZTE Router"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "路由器",
+      "网络服务",
+      "网络管理",
+      "无线网络",
+      "联网状态",
+      "家庭网络",
+      "router",
+      "Wi-Fi",
+      "network",
+      "gateway"
+    ]
   },
   {
     "key": "mihome",
@@ -230,7 +550,19 @@
       "Mi 极客版",
       "米家"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "智能家居",
+      "家庭自动化",
+      "智能设备",
+      "设备联动",
+      "网关",
+      "物联网",
+      "smart home",
+      "home automation",
+      "IoT",
+      "hub"
+    ]
   },
   {
     "key": "access-point",
@@ -239,7 +571,19 @@
       "无线接入点",
       "Access Point"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "无线接入点",
+      "网络服务",
+      "无线网络",
+      "局域网",
+      "网络覆盖",
+      "Wi-Fi",
+      "wireless",
+      "LAN",
+      "access point",
+      "network"
+    ]
   },
   {
     "key": "pansou",
@@ -247,7 +591,17 @@
     "aliases": [
       "盘搜"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网盘搜索",
+      "搜索",
+      "资源检索",
+      "分享链接",
+      "文件搜索",
+      "search",
+      "cloud drive",
+      "file search"
+    ]
   },
   {
     "key": "reader",
@@ -256,7 +610,18 @@
       "阅读",
       "阅读服务器"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "电子书阅读器",
+      "在线阅读",
+      "小说",
+      "书架",
+      "章节",
+      "ebook reader",
+      "books",
+      "reading",
+      "novel"
+    ]
   },
   {
     "key": "speedtest",
@@ -264,7 +629,18 @@
     "aliases": [
       "Speedtest"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网络测速",
+      "内网测速",
+      "局域网",
+      "带宽",
+      "传输速度",
+      "speed test",
+      "LAN",
+      "bandwidth",
+      "network"
+    ]
   },
   {
     "key": "dockercopilot",
@@ -272,7 +648,17 @@
     "aliases": [
       "容器管理"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "容器管理",
+      "容器更新",
+      "运行状态",
+      "运维面板",
+      "Docker",
+      "container",
+      "update",
+      "monitoring"
+    ]
   },
   {
     "key": "audiobook",
@@ -280,7 +666,17 @@
     "aliases": [
       "有声书"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "有声书",
+      "听书",
+      "音频播放器",
+      "朗读",
+      "章节播放",
+      "audiobook",
+      "audio player",
+      "book"
+    ]
   },
   {
     "key": "tunescout",
@@ -288,7 +684,16 @@
     "aliases": [
       "音乐搜索"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "音乐搜索",
+      "找歌",
+      "歌手",
+      "歌曲检索",
+      "music search",
+      "artist",
+      "song"
+    ]
   },
   {
     "key": "siliconflow",
@@ -296,7 +701,17 @@
     "aliases": [
       "SiliconFlow"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "模型服务",
+      "大模型",
+      "接口平台",
+      "模型推理",
+      "AI",
+      "LLM",
+      "API",
+      "inference"
+    ]
   },
   {
     "key": "metaso",
@@ -304,13 +719,37 @@
     "aliases": [
       "秘塔 AI 搜索"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "搜索",
+      "搜索引擎",
+      "智能检索",
+      "AI搜索",
+      "资料查询",
+      "答案汇总",
+      "search",
+      "search engine",
+      "AI",
+      "research"
+    ]
   },
   {
     "key": "mdc-ng",
     "title": "MDC-NG",
     "aliases": [],
-    "required": false
+    "required": false,
+    "tags": [
+      "影视刮削",
+      "媒体库管理",
+      "文件整理",
+      "海报",
+      "封面",
+      "元数据",
+      "media scraper",
+      "metadata",
+      "poster",
+      "movie"
+    ]
   },
   {
     "key": "ports",
@@ -318,7 +757,18 @@
     "aliases": [
       "Ports used"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "端口管理",
+      "网络服务",
+      "端口占用",
+      "服务端口",
+      "网络管理",
+      "port",
+      "network",
+      "TCP",
+      "UDP"
+    ]
   },
   {
     "key": "txt2epub",
@@ -326,7 +776,16 @@
     "aliases": [
       "TXT 转 EPUB"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "电子书转换",
+      "格式转换",
+      "纯文本",
+      "章节排版",
+      "ebook converter",
+      "TXT",
+      "EPUB"
+    ]
   },
   {
     "key": "bilisync",
@@ -334,7 +793,16 @@
     "aliases": [
       "哔哩哔哩同步"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "视频同步",
+      "视频下载",
+      "影视备份",
+      "媒体库",
+      "video download",
+      "sync",
+      "media library"
+    ]
   },
   {
     "key": "morphos",
@@ -342,19 +810,45 @@
     "aliases": [
       "格式转换"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "文件转换",
+      "格式转换",
+      "在线转换",
+      "file converter",
+      "convert",
+      "format"
+    ]
   },
   {
     "key": "smartstrm",
     "title": "SmartSTRM",
     "aliases": [],
-    "required": false
+    "required": false,
+    "tags": [
+      "串流链接",
+      "影视串流",
+      "媒体库",
+      "串流文件",
+      "streaming",
+      "STRM",
+      "media library"
+    ]
   },
   {
     "key": "cloudsaver",
     "title": "CloudSaver",
     "aliases": [],
-    "required": false
+    "required": false,
+    "tags": [
+      "网盘转存",
+      "网盘搜索",
+      "分享链接",
+      "云盘",
+      "cloud drive",
+      "cloud transfer",
+      "file search"
+    ]
   },
   {
     "key": "music-download",
@@ -362,7 +856,16 @@
     "aliases": [
       "Music Download"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "音乐下载",
+      "歌曲下载",
+      "音频文件",
+      "本地音乐",
+      "music download",
+      "audio",
+      "song"
+    ]
   },
   {
     "key": "fastnet",
@@ -370,7 +873,17 @@
     "aliases": [
       "网络测试"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网络测速",
+      "宽带测速",
+      "网络测试",
+      "带宽",
+      "连接速度",
+      "speed test",
+      "bandwidth",
+      "network"
+    ]
   },
   {
     "key": "emby-pulse",
@@ -378,7 +891,17 @@
     "aliases": [
       "Emby Pluse"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "播放统计",
+      "影视监控",
+      "观看记录",
+      "媒体服务器",
+      "播放动态",
+      "media statistics",
+      "playback",
+      "monitoring"
+    ]
   },
   {
     "key": "brave-download",
@@ -386,7 +909,16 @@
     "aliases": [
       "Brave Download"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "下载管理",
+      "浏览器下载",
+      "下载记录",
+      "文件下载",
+      "download manager",
+      "browser",
+      "files"
+    ]
   },
   {
     "key": "notebooklm",
@@ -394,13 +926,34 @@
     "aliases": [
       "Google NotebookLM"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "AI笔记",
+      "知识库",
+      "文档分析",
+      "资料整理",
+      "智能问答",
+      "AI",
+      "notebook",
+      "research",
+      "document",
+      "knowledge base"
+    ]
   },
   {
     "key": "2048",
     "title": "2048",
     "aliases": [],
-    "required": false
+    "required": false,
+    "tags": [
+      "益智游戏",
+      "数字方块",
+      "数字合并",
+      "休闲游戏",
+      "puzzle",
+      "game",
+      "numbers"
+    ]
   },
   {
     "key": "hermes",
@@ -408,13 +961,34 @@
     "aliases": [
       "Hermes Agent"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "智能体",
+      "AI助手",
+      "任务分派",
+      "自动化",
+      "对话",
+      "AI agent",
+      "chat",
+      "automation",
+      "assistant"
+    ]
   },
   {
     "key": "songloft",
     "title": "SongLoft",
     "aliases": [],
-    "required": false
+    "required": false,
+    "tags": [
+      "音乐库",
+      "歌曲收藏",
+      "音乐管理",
+      "音乐专辑",
+      "music library",
+      "songs",
+      "collection",
+      "album"
+    ]
   },
   {
     "key": "mediaindex",
@@ -422,7 +996,18 @@
     "aliases": [
       "媒体索引"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "媒体索引",
+      "搜索",
+      "媒体库",
+      "影视搜索",
+      "音乐搜索",
+      "图片搜索",
+      "media index",
+      "search",
+      "media library"
+    ]
   },
   {
     "key": "nas-storage",
@@ -430,7 +1015,18 @@
     "aliases": [
       "NAS Storage"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "媒体存储",
+      "网络存储",
+      "影音库",
+      "家庭存储",
+      "照片存储",
+      "NAS",
+      "storage",
+      "media library",
+      "disk"
+    ]
   },
   {
     "key": "easy-notify",
@@ -438,13 +1034,31 @@
     "aliases": [
       "Easy Notify"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "消息通知",
+      "提醒",
+      "消息推送",
+      "服务通知",
+      "notification",
+      "push",
+      "alert"
+    ]
   },
   {
     "key": "vivohub",
     "title": "VivoHub",
     "aliases": [],
-    "required": false
+    "required": false,
+    "tags": [
+      "智能手表",
+      "消息通知",
+      "可穿戴设备",
+      "消息同步",
+      "smartwatch",
+      "notification",
+      "wearable"
+    ]
   },
   {
     "key": "cd2",
@@ -453,13 +1067,33 @@
       "CD2",
       "CloudDrive"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网盘挂载",
+      "云盘",
+      "本地磁盘",
+      "文件管理",
+      "云存储",
+      "cloud drive",
+      "mount",
+      "file manager"
+    ]
   },
   {
     "key": "ds-api",
     "title": "DS-API",
     "aliases": [],
-    "required": false
+    "required": false,
+    "tags": [
+      "模型接口",
+      "智能问答",
+      "AI助手",
+      "接口服务",
+      "API",
+      "AI",
+      "chat",
+      "LLM"
+    ]
   },
   {
     "key": "booklore",
@@ -467,7 +1101,17 @@
     "aliases": [
       "BookLore 电子书"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "电子书管理",
+      "书库",
+      "阅读器",
+      "书架",
+      "图书收藏",
+      "books",
+      "ebook reader",
+      "library"
+    ]
   },
   {
     "key": "codex-cloud",
@@ -475,13 +1119,34 @@
     "aliases": [
       "Codex"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "AI编程",
+      "云端开发",
+      "代码生成",
+      "代码评审",
+      "编程助手",
+      "AI",
+      "coding",
+      "cloud IDE",
+      "code review"
+    ]
   },
   {
     "key": "tinypanel",
     "title": "TinyPanel",
     "aliases": [],
-    "required": false
+    "required": false,
+    "tags": [
+      "运维面板",
+      "设备监控",
+      "系统监控",
+      "服务状态",
+      "仪表盘",
+      "dashboard",
+      "monitoring",
+      "server panel"
+    ]
   },
   {
     "key": "ktv",
@@ -489,19 +1154,51 @@
     "aliases": [
       "卡拉 OK"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "卡拉OK",
+      "点歌",
+      "唱歌",
+      "伴奏",
+      "歌词",
+      "音乐播放",
+      "karaoke",
+      "music",
+      "lyrics"
+    ]
   },
   {
     "key": "sunnytv",
     "title": "SunnyTV",
     "aliases": [],
-    "required": false
+    "required": false,
+    "tags": [
+      "视频播放器",
+      "电视",
+      "影音播放",
+      "家庭影院",
+      "影视",
+      "TV",
+      "video player",
+      "media player"
+    ]
   },
   {
     "key": "nashub",
     "title": "NAS Hub",
     "aliases": [],
-    "required": false
+    "required": false,
+    "tags": [
+      "NAS管理",
+      "网络存储",
+      "设备管理",
+      "状态监控",
+      "运维面板",
+      "NAS",
+      "storage",
+      "dashboard",
+      "monitoring"
+    ]
   },
   {
     "key": "tingshu",
@@ -510,7 +1207,17 @@
       "Tingshu",
       "小爱听书"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "听书",
+      "有声书",
+      "朗读",
+      "智能音箱",
+      "音频播放",
+      "audiobook",
+      "smart speaker",
+      "audio"
+    ]
   },
   {
     "key": "studio",
@@ -518,7 +1225,18 @@
     "aliases": [
       "Developer Studio"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "开发工具",
+      "代码编辑器",
+      "编程",
+      "项目管理",
+      "开发环境",
+      "IDE",
+      "coding",
+      "code editor",
+      "development"
+    ]
   },
   {
     "key": "learning",
@@ -526,7 +1244,16 @@
     "aliases": [
       "学习游戏"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "学习游戏",
+      "知识学习",
+      "教育",
+      "益智游戏",
+      "learning",
+      "education",
+      "game"
+    ]
   },
   {
     "key": "webctrl",
@@ -534,7 +1261,17 @@
     "aliases": [
       "网络控制面板"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网络管理",
+      "网络服务",
+      "家庭网络",
+      "运维面板",
+      "网络控制",
+      "network",
+      "control panel",
+      "LAN"
+    ]
   },
   {
     "key": "immich",
@@ -543,7 +1280,21 @@
       "Immich Photos",
       "Immich 相册"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "相册",
+      "照片备份",
+      "照片管理",
+      "视频备份",
+      "图库",
+      "人脸识别",
+      "图片搜索",
+      "photos",
+      "album",
+      "gallery",
+      "photo backup",
+      "face recognition"
+    ]
   },
   {
     "key": "home-assistant",
@@ -552,7 +1303,19 @@
       "Home Assistant 智能家居",
       "Home Assistant 家庭助理"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "智能家居",
+      "家庭自动化",
+      "设备控制",
+      "传感器",
+      "灯光",
+      "物联网",
+      "smart home",
+      "home automation",
+      "IoT",
+      "sensor"
+    ]
   },
   {
     "key": "qbittorrent",
@@ -562,7 +1325,18 @@
       "qBittorrent 下载",
       "qBittorrent-nox"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "种子下载",
+      "下载管理",
+      "磁力链接",
+      "做种",
+      "BT下载",
+      "torrent",
+      "magnet",
+      "download manager",
+      "P2P"
+    ]
   },
   {
     "key": "plex",
@@ -571,7 +1345,20 @@
       "Plex Media Server",
       "Plex 影音"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "视频播放器",
+      "影视库",
+      "媒体服务器",
+      "家庭影院",
+      "电影",
+      "串流播放",
+      "video player",
+      "media server",
+      "movie",
+      "streaming",
+      "TV"
+    ]
   },
   {
     "key": "nextcloud",
@@ -581,7 +1368,18 @@
       "Nextcloud AIO",
       "Nextcloud 网盘"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "私有云",
+      "网盘",
+      "文件同步",
+      "文件共享",
+      "文档协作",
+      "cloud drive",
+      "file sync",
+      "file sharing",
+      "collaboration"
+    ]
   },
   {
     "key": "vaultwarden",
@@ -590,7 +1388,17 @@
       "Bitwarden_RS",
       "Vaultwarden 密码库"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "密码管理",
+      "密码库",
+      "自托管",
+      "账号安全",
+      "登录凭据",
+      "password manager",
+      "vault",
+      "security"
+    ]
   },
   {
     "key": "syncthing",
@@ -599,7 +1407,18 @@
       "Syncthing 同步",
       "Syncthing 文件同步"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "文件同步",
+      "双向同步",
+      "跨设备传输",
+      "文件夹",
+      "点对点",
+      "file sync",
+      "folder",
+      "P2P",
+      "transfer"
+    ]
   },
   {
     "key": "audiobookshelf",
@@ -608,7 +1427,17 @@
       "Audiobookshelf 有声书",
       "Audiobookshelf 播客"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "有声书",
+      "播客",
+      "听书",
+      "音频播放器",
+      "跨设备续播",
+      "audiobook",
+      "podcast",
+      "audio player"
+    ]
   },
   {
     "key": "paperless-ngx",
@@ -617,7 +1446,19 @@
       "Paperless 文档",
       "Paperless-ngx 文档管理"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "文档管理",
+      "文档归档",
+      "扫描件",
+      "文字识别",
+      "票据",
+      "合同",
+      "OCR",
+      "document management",
+      "archive",
+      "scanner"
+    ]
   },
   {
     "key": "transmission",
@@ -626,7 +1467,18 @@
       "Transmission Web Control",
       "Transmission 下载"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "种子下载",
+      "下载管理",
+      "做种",
+      "上传队列",
+      "BT下载",
+      "torrent",
+      "download manager",
+      "P2P",
+      "seeding"
+    ]
   },
   {
     "key": "sonarr",
@@ -635,7 +1487,19 @@
       "Sonarr 剧集",
       "NZBDrone"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "剧集管理",
+      "电视剧",
+      "自动追剧",
+      "影视订阅",
+      "整理",
+      "剧集下载",
+      "TV series",
+      "episodes",
+      "automation",
+      "download"
+    ]
   },
   {
     "key": "radarr",
@@ -644,7 +1508,17 @@
       "Radarr 电影",
       "Radarr 电影管理"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "电影管理",
+      "影视订阅",
+      "影片整理",
+      "电影下载",
+      "movie",
+      "film",
+      "automation",
+      "download"
+    ]
   },
   {
     "key": "prowlarr",
@@ -653,7 +1527,18 @@
       "Prowlarr 索引器",
       "Prowlarr Indexers"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "资源索引",
+      "索引器",
+      "影视搜索",
+      "站点管理",
+      "资源检索",
+      "indexer",
+      "search",
+      "torrent",
+      "Usenet"
+    ]
   },
   {
     "key": "seerr",
@@ -663,7 +1548,18 @@
       "Overseerr",
       "Seerr 点播"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "影视点播",
+      "影片搜索",
+      "请求审批",
+      "电影",
+      "剧集",
+      "media request",
+      "movie",
+      "TV series",
+      "search"
+    ]
   },
   {
     "key": "docker",
@@ -672,7 +1568,18 @@
       "Docker 容器",
       "Docker 管理"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "容器管理",
+      "镜像",
+      "应用部署",
+      "数据卷",
+      "虚拟化",
+      "container",
+      "image",
+      "volume",
+      "deployment"
+    ]
   },
   {
     "key": "sun-panel",
@@ -681,7 +1588,19 @@
       "Sun-Panel 导航",
       "Sun-Panel V2"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "导航页",
+      "网址导航",
+      "书签",
+      "主页",
+      "快捷入口",
+      "仪表盘",
+      "dashboard",
+      "homepage",
+      "bookmark",
+      "launcher"
+    ]
   },
   {
     "key": "portainer",
@@ -691,7 +1610,18 @@
       "Portainer BE",
       "Portainer Business Edition"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "容器管理",
+      "镜像管理",
+      "应用栈",
+      "容器编排",
+      "运维面板",
+      "Docker",
+      "container",
+      "stack",
+      "Compose"
+    ]
   },
   {
     "key": "ddns-go",
@@ -700,7 +1630,18 @@
       "DDNS-GO 动态域名",
       "DDNS-GO 动态解析"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "动态域名",
+      "网络服务",
+      "域名解析",
+      "公网地址",
+      "自动更新",
+      "DDNS",
+      "DNS",
+      "network",
+      "dynamic IP"
+    ]
   },
   {
     "key": "nginx-proxy-manager",
@@ -709,7 +1650,18 @@
       "Nginx 代理管理器",
       "Nginx 反向代理管理器"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "反向代理",
+      "网络服务",
+      "域名转发",
+      "证书管理",
+      "网站代理",
+      "reverse proxy",
+      "SSL",
+      "HTTPS",
+      "network"
+    ]
   },
   {
     "key": "adguard-home",
@@ -718,7 +1670,18 @@
       "AdGuard Home DNS",
       "AdGuard Home 去广告"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "广告过滤",
+      "网络服务",
+      "域名解析",
+      "广告拦截",
+      "隐私保护",
+      "DNS",
+      "ad blocker",
+      "filter",
+      "network"
+    ]
   },
   {
     "key": "uptime-kuma",
@@ -727,7 +1690,19 @@
       "Uptime Kuma 监控",
       "Uptime Kuma 状态页"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "服务监控",
+      "网站监控",
+      "在线状态",
+      "状态页",
+      "故障告警",
+      "消息通知",
+      "uptime",
+      "monitoring",
+      "status page",
+      "alert"
+    ]
   },
   {
     "key": "115-drive",
@@ -737,7 +1712,16 @@
       "115 生活",
       "115 Drive"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "网盘",
+      "云存储",
+      "文件管理",
+      "文件分享",
+      "cloud drive",
+      "cloud storage",
+      "file sharing"
+    ]
   },
   {
     "key": "aliyun-drive",
@@ -748,7 +1732,18 @@
       "AliDrive",
       "Alipan"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "网盘",
+      "云存储",
+      "照片备份",
+      "文件分享",
+      "文件管理",
+      "cloud drive",
+      "cloud storage",
+      "photo backup",
+      "file sharing"
+    ]
   },
   {
     "key": "synology-dsm",
@@ -760,7 +1755,18 @@
       "DSM",
       "Synology NAS"
     ],
-    "required": true
+    "required": true,
+    "tags": [
+      "NAS管理",
+      "网络存储",
+      "文件共享",
+      "套件管理",
+      "操作系统",
+      "NAS",
+      "storage",
+      "file sharing",
+      "system"
+    ]
   },
   {
     "key": "ugos-pro",
@@ -772,7 +1778,19 @@
       "绿联云 NAS",
       "UGOS Pro"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "NAS管理",
+      "网络存储",
+      "磁盘管理",
+      "用户管理",
+      "应用管理",
+      "操作系统",
+      "NAS",
+      "storage",
+      "disk",
+      "system"
+    ]
   },
   {
     "key": "proxmox-ve",
@@ -782,7 +1800,19 @@
       "PVE",
       "Proxmox Virtual Environment"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "虚拟机",
+      "虚拟化",
+      "容器管理",
+      "集群管理",
+      "节点管理",
+      "VM",
+      "KVM",
+      "LXC",
+      "virtualization",
+      "cluster"
+    ]
   },
   {
     "key": "truenas",
@@ -791,7 +1821,20 @@
       "TrueNAS SCALE",
       "TrueNAS CORE"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网络存储",
+      "NAS管理",
+      "存储池",
+      "数据集",
+      "文件共享",
+      "快照",
+      "NAS",
+      "storage",
+      "ZFS",
+      "snapshot",
+      "file sharing"
+    ]
   },
   {
     "key": "alist",
@@ -801,7 +1844,18 @@
       "AList 文件列表",
       "AList V3"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网盘聚合",
+      "云盘",
+      "文件列表",
+      "文件管理",
+      "网盘挂载",
+      "cloud drive",
+      "file listing",
+      "mount",
+      "file manager"
+    ]
   },
   {
     "key": "fnos-video",
@@ -812,7 +1866,19 @@
       "飞牛影视服务器",
       "飞牛影视中心"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "视频播放器",
+      "影视库",
+      "电影",
+      "剧集",
+      "海报",
+      "影音播放",
+      "video player",
+      "media library",
+      "movie",
+      "TV"
+    ]
   },
   {
     "key": "dockhand",
@@ -821,7 +1887,17 @@
       "Dockhand 容器管理",
       "Dockhand Docker"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "容器管理",
+      "容器编排",
+      "主机管理",
+      "应用部署",
+      "Docker",
+      "container",
+      "Compose",
+      "deployment"
+    ]
   },
   {
     "key": "pi-hole",
@@ -830,7 +1906,17 @@
       "Pi-hole DNS",
       "Pi-hole 广告过滤"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "广告过滤",
+      "网络服务",
+      "域名解析",
+      "广告拦截",
+      "DNS",
+      "ad blocker",
+      "filter",
+      "network"
+    ]
   },
   {
     "key": "grafana",
@@ -839,7 +1925,19 @@
       "Grafana Dashboard",
       "Grafana 监控"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "仪表盘",
+      "数据可视化",
+      "监控图表",
+      "指标",
+      "日志",
+      "dashboard",
+      "monitoring",
+      "metrics",
+      "logs",
+      "charts"
+    ]
   },
   {
     "key": "n8n",
@@ -848,7 +1946,18 @@
       "n8n 自动化",
       "n8n 工作流"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "工作流",
+      "自动化",
+      "定时任务",
+      "应用集成",
+      "数据处理",
+      "workflow",
+      "automation",
+      "integration",
+      "schedule"
+    ]
   },
   {
     "key": "tailscale",
@@ -857,7 +1966,18 @@
       "Tailscale Admin Console",
       "Tailscale 管理台"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "异地组网",
+      "网络服务",
+      "虚拟专网",
+      "远程访问",
+      "设备互联",
+      "VPN",
+      "mesh",
+      "network",
+      "remote access"
+    ]
   },
   {
     "key": "forgejo",
@@ -866,7 +1986,18 @@
       "Forgejo Git",
       "Forgejo 代码仓库"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "代码托管",
+      "代码仓库",
+      "版本控制",
+      "合并请求",
+      "团队协作",
+      "Git",
+      "repository",
+      "code hosting",
+      "pull request"
+    ]
   },
   {
     "key": "gitea",
@@ -875,7 +2006,18 @@
       "Gitea Git",
       "Gitea 代码仓库"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "代码托管",
+      "代码仓库",
+      "版本控制",
+      "问题跟踪",
+      "团队协作",
+      "Git",
+      "repository",
+      "code hosting",
+      "issues"
+    ]
   },
   {
     "key": "open-webui",
@@ -884,7 +2026,18 @@
       "Ollama WebUI",
       "Open WebUI Chat"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "大模型",
+      "对话",
+      "AI助手",
+      "知识库",
+      "智能问答",
+      "AI",
+      "LLM",
+      "chat",
+      "knowledge base"
+    ]
   },
   {
     "key": "photoprism",
@@ -893,7 +2046,19 @@
       "PhotoPrism 相册",
       "PhotoPrism Photos"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "相册",
+      "图片搜索",
+      "照片管理",
+      "图库",
+      "图片索引",
+      "地点",
+      "photos",
+      "photo gallery",
+      "album",
+      "image search"
+    ]
   },
   {
     "key": "qinglong",
@@ -902,7 +2067,18 @@
       "青龙",
       "QingLong Panel"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "定时任务",
+      "自动化",
+      "脚本执行",
+      "任务日志",
+      "调度",
+      "cron",
+      "schedule",
+      "script",
+      "automation"
+    ]
   },
   {
     "key": "dpanel",
@@ -911,7 +2087,18 @@
       "DPanel 面板",
       "DPanel Docker 管理"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "容器管理",
+      "应用部署",
+      "资源监控",
+      "日志",
+      "运维面板",
+      "Docker",
+      "container",
+      "deployment",
+      "logs"
+    ]
   },
   {
     "key": "dockge",
@@ -920,7 +2107,17 @@
       "Dockge Compose",
       "Dockge 容器编排"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "容器编排",
+      "容器管理",
+      "应用栈",
+      "配置编辑",
+      "Docker",
+      "Compose",
+      "stack",
+      "container"
+    ]
   },
   {
     "key": "homepage",
@@ -930,7 +2127,18 @@
       "Homepage Dashboard",
       "Homepage 导航"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "导航页",
+      "主页",
+      "快捷入口",
+      "服务状态",
+      "仪表盘",
+      "dashboard",
+      "homepage",
+      "launcher",
+      "status"
+    ]
   },
   {
     "key": "fnos-photos",
@@ -940,7 +2148,18 @@
       "FNOS 相册",
       "FN Photos"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "相册",
+      "照片备份",
+      "照片管理",
+      "人物识别",
+      "图片浏览",
+      "photos",
+      "album",
+      "gallery",
+      "photo backup"
+    ]
   },
   {
     "key": "ariang",
@@ -949,7 +2168,16 @@
       "AriaNg WebUI",
       "AriaNg 下载管理"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "下载管理",
+      "下载队列",
+      "下载进度",
+      "文件下载",
+      "Aria2",
+      "download manager",
+      "queue"
+    ]
   },
   {
     "key": "cloudreve",
@@ -958,7 +2186,19 @@
       "Cloudreve 网盘",
       "Cloudreve 云盘"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网盘",
+      "私有云",
+      "云存储",
+      "文件上传",
+      "文件分享",
+      "存储管理",
+      "cloud drive",
+      "file sharing",
+      "upload",
+      "storage"
+    ]
   },
   {
     "key": "siyuan",
@@ -968,7 +2208,18 @@
       "思源",
       "SiYuan Notes"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "笔记",
+      "知识库",
+      "双向链接",
+      "大纲",
+      "知识管理",
+      "notes",
+      "knowledge base",
+      "outline",
+      "backlink"
+    ]
   },
   {
     "key": "123-drive",
@@ -978,7 +2229,16 @@
       "123 Pan",
       "123 Drive"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网盘",
+      "云存储",
+      "大文件",
+      "文件分享",
+      "cloud drive",
+      "cloud storage",
+      "file sharing"
+    ]
   },
   {
     "key": "freshrss",
@@ -987,7 +2247,18 @@
       "FreshRSS 阅读器",
       "FreshRSS Reader"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "新闻订阅",
+      "聚合阅读",
+      "文章阅读",
+      "资讯",
+      "订阅源",
+      "RSS",
+      "feed reader",
+      "news",
+      "subscription"
+    ]
   },
   {
     "key": "bazarr",
@@ -996,7 +2267,18 @@
       "Bazarr 字幕",
       "Bazarr Subtitles"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "字幕管理",
+      "字幕搜索",
+      "电影",
+      "剧集",
+      "多语言",
+      "subtitles",
+      "movie",
+      "TV series",
+      "search"
+    ]
   },
   {
     "key": "tautulli",
@@ -1005,7 +2287,16 @@
       "PlexPy",
       "Tautulli 统计"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "播放统计",
+      "观看历史",
+      "影视监控",
+      "媒体服务器",
+      "media statistics",
+      "playback",
+      "monitoring"
+    ]
   },
   {
     "key": "calibre-web",
@@ -1014,7 +2305,18 @@
       "Calibre-Web 书库",
       "Calibre Web 电子书"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "电子书阅读器",
+      "在线阅读",
+      "书库",
+      "图书管理",
+      "书籍下载",
+      "ebook reader",
+      "library",
+      "books",
+      "download"
+    ]
   },
   {
     "key": "kavita",
@@ -1023,7 +2325,19 @@
       "Kavita Reader",
       "Kavita 书库"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "漫画阅读器",
+      "电子书",
+      "小说",
+      "书库",
+      "阅读进度",
+      "comics",
+      "manga",
+      "ebook reader",
+      "library",
+      "novel"
+    ]
   },
   {
     "key": "frigate",
@@ -1032,7 +2346,18 @@
       "Frigate NVR",
       "Frigate 监控"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "视频监控",
+      "摄像头",
+      "录像回放",
+      "目标识别",
+      "家庭安防",
+      "NVR",
+      "camera",
+      "surveillance",
+      "object detection"
+    ]
   },
   {
     "key": "unraid",
@@ -1041,7 +2366,19 @@
       "Unraid OS",
       "Unraid NAS"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网络存储",
+      "NAS管理",
+      "磁盘阵列",
+      "容器管理",
+      "虚拟机",
+      "NAS",
+      "storage",
+      "disk array",
+      "Docker",
+      "VM"
+    ]
   },
   {
     "key": "qnap-qts",
@@ -1052,7 +2389,18 @@
       "QNAP NAS",
       "QNAP"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网络存储",
+      "NAS管理",
+      "文件共享",
+      "应用管理",
+      "操作系统",
+      "NAS",
+      "storage",
+      "file sharing",
+      "system"
+    ]
   },
   {
     "key": "beszel",
@@ -1061,7 +2409,17 @@
       "Beszel Hub",
       "Beszel 监控"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "服务器监控",
+      "容器监控",
+      "资源负载",
+      "性能趋势",
+      "monitoring",
+      "server",
+      "container",
+      "metrics"
+    ]
   },
   {
     "key": "traefik",
@@ -1070,7 +2428,18 @@
       "Traefik Proxy",
       "Traefik Dashboard"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "反向代理",
+      "网络服务",
+      "请求路由",
+      "域名转发",
+      "网关",
+      "reverse proxy",
+      "router",
+      "gateway",
+      "network"
+    ]
   },
   {
     "key": "cloudflare",
@@ -1080,7 +2449,18 @@
       "Cloudflare 控制台",
       "Cloudflare 管理台"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "域名解析",
+      "网络服务",
+      "内容分发",
+      "访问控制",
+      "网站加速",
+      "DNS",
+      "CDN",
+      "network",
+      "access control"
+    ]
   },
   {
     "key": "jellystat",
@@ -1089,7 +2469,17 @@
       "Jellystat 统计",
       "Jellyfin 播放统计"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "播放统计",
+      "观看历史",
+      "影视监控",
+      "播放时长",
+      "用户活跃度",
+      "media statistics",
+      "playback",
+      "monitoring"
+    ]
   },
   {
     "key": "synology-photos",
@@ -1099,7 +2489,18 @@
       "群晖照片",
       "群晖 Photos"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "相册",
+      "照片备份",
+      "家庭照片",
+      "照片分享",
+      "时间轴",
+      "photos",
+      "album",
+      "gallery",
+      "photo backup"
+    ]
   },
   {
     "key": "memos",
@@ -1108,7 +2509,18 @@
       "Memos 笔记",
       "UseMemos"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "笔记",
+      "便签",
+      "随手记",
+      "标签",
+      "日记",
+      "notes",
+      "memo",
+      "tags",
+      "journal"
+    ]
   },
   {
     "key": "tianyi-drive",
@@ -1118,7 +2530,16 @@
       "中国电信天翼云盘",
       "189 云盘"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网盘",
+      "云存储",
+      "文件备份",
+      "家庭共享",
+      "cloud drive",
+      "backup",
+      "file sharing"
+    ]
   },
   {
     "key": "cmcc-drive",
@@ -1128,7 +2549,18 @@
       "和彩云网盘",
       "移动云盘"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网盘",
+      "云存储",
+      "手机备份",
+      "文件分享",
+      "跨设备同步",
+      "cloud drive",
+      "backup",
+      "file sharing",
+      "sync"
+    ]
   },
   {
     "key": "weiyun",
@@ -1138,7 +2570,17 @@
       "腾讯微云网盘",
       "Tencent Weiyun"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "网盘",
+      "云存储",
+      "聊天文件",
+      "相册备份",
+      "文件管理",
+      "cloud drive",
+      "photo backup",
+      "file manager"
+    ]
   },
   {
     "key": "xunlei",
@@ -1148,7 +2590,16 @@
       "迅雷远程下载",
       "Thunder 下载"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "下载管理",
+      "远程下载",
+      "下载进度",
+      "文件下载",
+      "download manager",
+      "remote download",
+      "files"
+    ]
   },
   {
     "key": "bilibili",
@@ -1158,7 +2609,17 @@
       "哔站",
       "哔哩哔哩弹幕网"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "视频播放器",
+      "在线视频",
+      "弹幕",
+      "关注动态",
+      "视频网站",
+      "video player",
+      "streaming",
+      "danmaku"
+    ]
   },
   {
     "key": "netease-music",
@@ -1167,7 +2628,18 @@
       "网易云音乐网页版",
       "NetEase Cloud Music"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "音乐播放器",
+      "在线听歌",
+      "歌单",
+      "歌曲",
+      "音乐推荐",
+      "music player",
+      "playlist",
+      "song",
+      "streaming"
+    ]
   },
   {
     "key": "claude",
@@ -1176,7 +2648,20 @@
       "Claude AI",
       "Anthropic Claude"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "AI助手",
+      "大模型",
+      "对话",
+      "文档分析",
+      "写作",
+      "编程",
+      "AI",
+      "LLM",
+      "chat",
+      "document",
+      "coding"
+    ]
   },
   {
     "key": "doubao",
@@ -1185,7 +2670,19 @@
       "豆包 AI",
       "字节豆包"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "AI助手",
+      "大模型",
+      "智能问答",
+      "语音对话",
+      "图像理解",
+      "内容创作",
+      "AI",
+      "chat",
+      "voice",
+      "multimodal"
+    ]
   },
   {
     "key": "qwen",
@@ -1196,7 +2693,19 @@
       "Qwen Chat",
       "通义千问网页版"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "AI助手",
+      "大模型",
+      "多模态",
+      "对话",
+      "文档阅读",
+      "内容创作",
+      "AI",
+      "LLM",
+      "chat",
+      "multimodal"
+    ]
   },
   {
     "key": "dify",
@@ -1205,7 +2714,18 @@
       "Dify AI",
       "Dify 工作台"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "智能应用",
+      "大模型",
+      "工作流",
+      "知识库",
+      "AI开发",
+      "AI",
+      "LLM",
+      "workflow",
+      "knowledge base"
+    ]
   },
   {
     "key": "coze",
@@ -1214,7 +2734,18 @@
       "Coze AI",
       "扣子开发平台"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "智能体",
+      "对话助手",
+      "插件",
+      "工作流",
+      "自动化",
+      "AI agent",
+      "chatbot",
+      "plugin",
+      "workflow"
+    ]
   },
   {
     "key": "node-red",
@@ -1223,7 +2754,18 @@
       "Node-RED 流程编辑器",
       "Node-RED 编辑器"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "家庭自动化",
+      "工作流",
+      "设备联动",
+      "物联网",
+      "消息处理",
+      "automation",
+      "workflow",
+      "IoT",
+      "flow"
+    ]
   },
   {
     "key": "code-server",
@@ -1232,7 +2774,18 @@
       "Coder code-server",
       "code-server 在线编辑器"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "代码编辑器",
+      "编程",
+      "云端开发",
+      "终端",
+      "开发环境",
+      "IDE",
+      "code editor",
+      "terminal",
+      "coding"
+    ]
   },
   {
     "key": "gitlab",
@@ -1242,7 +2795,19 @@
       "GitLab EE",
       "GitLab 代码仓库"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "代码托管",
+      "代码仓库",
+      "版本控制",
+      "合并请求",
+      "持续集成",
+      "流水线",
+      "Git",
+      "repository",
+      "code hosting",
+      "CI/CD"
+    ]
   },
   {
     "key": "phpmyadmin",
@@ -1251,7 +2816,18 @@
       "phpMyAdmin 数据库管理",
       "MySQL phpMyAdmin"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "数据库管理",
+      "数据表",
+      "查询",
+      "导入导出",
+      "MySQL",
+      "MariaDB",
+      "SQL",
+      "database",
+      "DB"
+    ]
   },
   {
     "key": "pgadmin",
@@ -1260,7 +2836,18 @@
       "pgAdmin 4",
       "PostgreSQL pgAdmin"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "数据库管理",
+      "数据库连接",
+      "数据表",
+      "查询",
+      "PostgreSQL",
+      "Postgres",
+      "SQL",
+      "database",
+      "DB"
+    ]
   },
   {
     "key": "jenkins",
@@ -1269,7 +2856,17 @@
       "Jenkins CI",
       "Jenkins 构建"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "持续集成",
+      "自动化构建",
+      "流水线",
+      "自动测试",
+      "CI/CD",
+      "build",
+      "pipeline",
+      "automation"
+    ]
   },
   {
     "key": "seafile",
@@ -1278,7 +2875,18 @@
       "Seafile 云盘",
       "Seafile 网盘"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "文件同步",
+      "私有云",
+      "网盘",
+      "团队共享",
+      "版本管理",
+      "file sync",
+      "cloud drive",
+      "file sharing",
+      "versioning"
+    ]
   },
   {
     "key": "duplicati",
@@ -1287,7 +2895,18 @@
       "Duplicati Backup",
       "Duplicati 备份"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "数据备份",
+      "定时备份",
+      "文件恢复",
+      "版本恢复",
+      "云备份",
+      "backup",
+      "restore",
+      "schedule",
+      "cloud"
+    ]
   },
   {
     "key": "zerotier",
@@ -1297,7 +2916,18 @@
       "ZeroTier One",
       "ZeroTier 管理台"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "异地组网",
+      "网络服务",
+      "虚拟局域网",
+      "设备互联",
+      "远程访问",
+      "VPN",
+      "LAN",
+      "network",
+      "remote access"
+    ]
   },
   {
     "key": "wg-easy",
@@ -1306,7 +2936,18 @@
       "WireGuard Easy",
       "WG-Easy 管理面板"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "虚拟专网",
+      "网络服务",
+      "远程连接",
+      "设备管理",
+      "连接状态",
+      "VPN",
+      "WireGuard",
+      "network",
+      "remote access"
+    ]
   },
   {
     "key": "homarr",
@@ -1315,7 +2956,18 @@
       "Homarr 导航",
       "Homarr Dashboard"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "导航页",
+      "仪表盘",
+      "主页",
+      "小组件",
+      "快捷入口",
+      "dashboard",
+      "homepage",
+      "widget",
+      "launcher"
+    ]
   },
   {
     "key": "dashy",
@@ -1324,7 +2976,18 @@
       "Dashy 导航",
       "Dashy Dashboard"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "导航页",
+      "网址导航",
+      "仪表盘",
+      "主页",
+      "服务状态",
+      "dashboard",
+      "homepage",
+      "bookmark",
+      "status"
+    ]
   },
   {
     "key": "lidarr",
@@ -1333,7 +2996,18 @@
       "Lidarr 音乐",
       "Lidarr Music"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "音乐管理",
+      "音乐库",
+      "专辑订阅",
+      "歌手",
+      "新歌追踪",
+      "music library",
+      "artist",
+      "album",
+      "subscription"
+    ]
   },
   {
     "key": "sabnzbd",
@@ -1342,7 +3016,17 @@
       "SABnzbd 下载",
       "SABnzbd Plus"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "下载管理",
+      "新闻组",
+      "下载队列",
+      "自动解压",
+      "Usenet",
+      "NZB",
+      "download manager",
+      "queue"
+    ]
   },
   {
     "key": "jackett",
@@ -1351,7 +3035,17 @@
       "Jackett 索引器",
       "Jackett Indexers"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "资源索引",
+      "搜索",
+      "索引器",
+      "站点管理",
+      "种子搜索",
+      "indexer",
+      "search",
+      "torrent"
+    ]
   },
   {
     "key": "music-assistant",
@@ -1360,7 +3054,18 @@
       "Music Assistant Server",
       "Music Assistant 音乐助手"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "音乐播放器",
+      "音乐聚合",
+      "智能家居",
+      "多房间音频",
+      "音箱控制",
+      "music player",
+      "multiroom",
+      "speaker",
+      "smart home"
+    ]
   },
   {
     "key": "homebridge",
@@ -1369,7 +3074,18 @@
       "Homebridge UI",
       "Homebridge Config UI X"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "智能家居",
+      "设备接入",
+      "家庭自动化",
+      "插件管理",
+      "智能网关",
+      "HomeKit",
+      "smart home",
+      "home automation",
+      "bridge"
+    ]
   },
   {
     "key": "zigbee2mqtt",
@@ -1378,7 +3094,18 @@
       "Zigbee2MQTT 网关",
       "Zigbee2MQTT 前端"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "智能家居",
+      "传感器",
+      "智能开关",
+      "设备接入",
+      "物联网",
+      "Zigbee",
+      "MQTT",
+      "IoT",
+      "smart home"
+    ]
   },
   {
     "key": "esphome",
@@ -1387,7 +3114,18 @@
       "ESPHome Dashboard",
       "ESPHome Device Builder"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "智能家居",
+      "设备配置",
+      "固件更新",
+      "物联网",
+      "硬件开发",
+      "firmware",
+      "smart home",
+      "IoT",
+      "ESP"
+    ]
   },
   {
     "key": "prometheus",
@@ -1396,7 +3134,18 @@
       "Prometheus 监控",
       "Prometheus Server"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "指标采集",
+      "服务监控",
+      "时间序列",
+      "告警",
+      "指标查询",
+      "metrics",
+      "monitoring",
+      "time series",
+      "alert"
+    ]
   },
   {
     "key": "ntfy",
@@ -1406,6 +3155,44 @@
       "ntfy 通知",
       "ntfy 推送"
     ],
-    "required": false
+    "required": false,
+    "tags": [
+      "消息通知",
+      "消息推送",
+      "主题订阅",
+      "服务器告警",
+      "自动化",
+      "notification",
+      "push",
+      "alert",
+      "subscription"
+    ]
+  },
+  {
+    "key": "icon-themes",
+    "title": "主题工作室",
+    "aliases": [
+      "图标主题工作室",
+      "图标工作室",
+      "Icon-themes",
+      "Sunny Icon Studio"
+    ],
+    "required": false,
+    "tags": [
+      "图标设计",
+      "主题制作",
+      "图标生成",
+      "主题管理",
+      "主题市场",
+      "图标库",
+      "图标匹配",
+      "个性化",
+      "调色板",
+      "icon design",
+      "theme editor",
+      "icon generator",
+      "icon library",
+      "palette"
+    ]
   }
 ]

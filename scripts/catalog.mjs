@@ -12,13 +12,22 @@ const builtins = new Set([
   'sun-skeuomorphic', 'sun-macos', 'sun-ios4', 'sun-neumorphic', 'sun-frosted', 'sun-luminous',
   'nas-macos', 'nas-skeuomorphic', 'nas-liquid-rich', 'nas-liquid-fresh', 'nas-luminous'
 ]);
-// The original six SunPanel packs can gain newly required drawings one at
-// a time. Pin their old minimum by key, independent of file order or batch.
+// Keep legacy imports compatible while the bundled packs cover the full
+// registry. The submission minimum is independent of the drawing queue.
 const originalRequired = new Set([
   'emby', 'openwrt', 'lucky', 'navidrome', 'jellyfin', 'webdav', 'filebrowser', 'openlist',
   'moviepilot', 'komga', 'fnos', 'deepseek', 'kimi', 'zhihu', '1panel', 'halo', 'quark',
   'baidu', 'bitwarden', 'photoview', 'brave', 'gemini', 'chatgpt', 'github'
 ]);
+// The public minimum is tied to service IDs. Promoting additional services
+// must never allow a contributor to remove or demote an existing one.
+const standardRequired = [
+  ...originalRequired,
+  'immich', 'home-assistant', 'qbittorrent', 'plex', 'nextcloud', 'vaultwarden',
+  'syncthing', 'audiobookshelf', 'paperless-ngx', 'transmission', 'sonarr', 'radarr',
+  'prowlarr', 'seerr', 'docker', 'sun-panel', 'portainer', 'ddns-go',
+  'nginx-proxy-manager', 'adguard-home', 'uptime-kuma', '115-drive', 'aliyun-drive', 'synology-dsm'
+];
 const hashPattern = /^[0-9a-f]{64}$/;
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const sensitive = /(?:https?:\/\/|@|<|(?:\d{1,3}\.){3}\d{1,3}|sk-[\w-]{10,}|(?:api[ _-]?key|token|password|secret)\s*[:=]|[\x00-\x08\x0B\x0C\x0E-\x1F\x7F])/iu;
@@ -70,11 +79,37 @@ export function readManifest(path) {
   return JSON.parse(regularFile(path, 2 * 1024 * 1024).toString('utf8'));
 }
 
+// Functions are shared by many apps. Keep them out of the unique alias map:
+// a functional match is a suggestion, never permission to replace a card.
+function functionalTags(key, tags) {
+  check(Array.isArray(tags) && tags.length > 0 && tags.length <= 16, key + ' 需要 1–16 个功能标签');
+  const seen = new Set();
+  for (const tag of tags) {
+    text(tag, key + ' 功能标签', 32);
+    check(!/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(tag) && !sensitive.test(tag.normalize('NFKC')),
+      key + ' 的功能标签含不可见字符或疑似隐私信息');
+    const normalized = normalizeKeyword(tag);
+    check(/[\p{L}\p{N}]/u.test(normalized) && !seen.has(normalized), key + ' 的功能标签无效或重复');
+    seen.add(normalized);
+  }
+  return [...tags];
+}
+
+function requiredApps(registry) {
+  const required = [...registry.values()].filter(app => app.required);
+  check(required.length >= standardRequired.length, '必备关键词不得少于 ' + standardRequired.length + ' 项');
+  for (const key of standardRequired) {
+    const app = registry.get(key);
+    check(app?.required === true && app.key === key, '必备关键词必须保留 ' + key);
+  }
+  return required;
+}
+
 export function keywords(rows = readManifest(join(root, 'keywords.json'))) {
   check(Array.isArray(rows), '关键词表必须是数组');
   const byKey = new Map(), used = new Map();
   for (const row of rows) {
-    fields(row, ['key', 'title', 'aliases', 'required'], '关键词');
+    fields(row, ['key', 'title', 'aliases', 'required', 'tags'], '关键词');
     const {key, title, aliases, required} = row;
     text(key, 'key');
     check(slug.test(key) && !byKey.has(key), '无效或重复的关键词 ' + key);
@@ -89,10 +124,9 @@ export function keywords(rows = readManifest(join(root, 'keywords.json'))) {
       if (!names.has(value)) names.set(value, name);
     }
     names.delete(normalizeKeyword(title));
-    byKey.set(key, {key, title, aliases: [...names.values()], required});
+    byKey.set(key, {key, title, aliases: [...names.values()], required, tags: functionalTags(key, row.tags)});
   }
-  check([...byKey.values()].filter(row => row.required).length >= 48, '必备关键词不得少于 48 项');
-  for (const key of originalRequired) check(byKey.get(key)?.required, '原有必备关键词必须保留 ' + key);
+  requiredApps(byKey);
   return byKey;
 }
 
@@ -100,7 +134,7 @@ export function keywords(rows = readManifest(join(root, 'keywords.json'))) {
 export function matchSuggestions(registry = keywords(), rows = readManifest(join(root,'suggestions.json'))) {
   check(Array.isArray(rows), '补图建议必须是数组');
   const used = new Set();
-  return rows.map(row => {
+  const plan = rows.map(row => {
     fields(row, ['key','batch','category','description'], '补图建议');
     const {key,batch,category,description}=row;
     check(registry.has(key) && !used.has(key), '未知或重复的补图建议 '+key);
@@ -110,13 +144,70 @@ export function matchSuggestions(registry = keywords(), rows = readManifest(join
     used.add(key);
     return {...registry.get(key),batch,category,description};
   });
+  for (const key of registry.keys()) check(used.has(key), '缺少补图建议 ' + key);
+  return plan;
 }
 
 export function requiredCoverage(icons, registry = keywords()) {
   const present = new Set(icons.map(i => i.key));
-  const required = [...registry.values()].filter(app => app.required);
+  const required = requiredApps(registry);
   const missing = required.filter(app => !present.has(app.key)).map(app => app.key);
   return {total: required.length, covered: required.length - missing.length, missing};
+}
+
+// UGREEN filenames do not participate in the SunPanel keyword or submission
+// namespace. Reuse tags for shared apps without changing either set of names.
+const nasApps = new Map([
+  ['docker.easynvr', ['视频监控', '网络录像', '摄像头', 'NVR', 'camera']],
+  ['docker.qbittorrent', 'qbittorrent'], ['docker.siyuan', 'siyuan'],
+  ['docker_default', 'docker'], ['home-assistantan', 'home-assistant'], ['thundermgr', 'xunlei'],
+  ['aiconsole', ['AI助手', '模型管理', '智能服务', 'AI', 'model']],
+  ['antivirus', ['病毒查杀', '安全扫描', '恶意软件防护', 'antivirus', 'security']],
+  ['appmgr', ['应用管理', '应用中心', '安装', '更新', 'app store', 'packages']],
+  ['cameramgr', ['摄像头', '视频监控', '录像管理', 'camera', 'surveillance']],
+  ['comic', ['漫画阅读器', '书架', '在线阅读', 'comics', 'manga', 'reader']],
+  ['contact', ['通讯录', '联系人', '电话簿', 'contacts', 'address book']],
+  ['ctlmgr.index', ['控制面板', '设置首页', '系统管理', 'control panel', 'settings']],
+  ['ctlmgr', ['控制面板', '系统设置', '设备管理', 'control panel', 'settings']],
+  ['display.desktop', ['桌面设置', '个性化', '外观', '壁纸', 'desktop', 'appearance']],
+  ['dlna', ['媒体共享', '局域网', '投屏', '影音串流', 'DLNA', 'streaming']],
+  ['downloadmgr', ['下载管理', '下载队列', '文件下载', 'download manager', 'queue']],
+  ['ebookmgr', ['电子书阅读器', '书库', '图书管理', 'ebook reader', 'library']],
+  ['editor', ['文本编辑器', '文档编辑', '纯文本', 'text editor', 'TXT']],
+  ['filemgr.filetrash', ['回收站', '文件恢复', '删除', 'trash', 'restore']],
+  ['filemgr.imageviewer', ['图片查看器', '看图', '照片预览', 'image viewer', 'photos']],
+  ['filemgr.musicplayer', ['音乐播放器', '音频播放', '听歌', 'music player', 'audio']],
+  ['filemgr', ['文件管理', '文件浏览器', '目录', '文件共享', 'file manager', 'folder']],
+  ['filemgr.smartfileorg', ['智能整理', '文件管理', '自动分类', 'file organizer', 'automation']],
+  ['filemgr.videoplayer', ['视频播放器', '影片播放', '影音', 'video player', 'movie']],
+  ['globalsearch', ['搜索', '全局搜索', '文件检索', '应用查找', 'search', 'find']],
+  ['helpmgr', ['帮助中心', '使用说明', '指南', 'help', 'guide']],
+  ['iscsi', ['网络存储', '块存储', '网络服务', '虚拟磁盘', 'iSCSI', 'storage']],
+  ['kvm', ['虚拟机', '虚拟化', '运行环境', 'KVM', 'VM', 'virtualization']],
+  ['logmgr', ['日志管理', '系统日志', '事件记录', 'logs', 'events']],
+  ['music', ['音乐播放器', '音乐库', '歌曲', '专辑', '歌单', 'music player', 'playlist']],
+  ['netdisk', ['网盘', '云盘', '云存储', '文件管理', 'cloud drive', 'storage']],
+  ['note', ['笔记', '记录', '便签', 'notes', 'memo']],
+  ['office', ['办公套件', '文档', '表格', '演示文稿', 'office', 'document', 'spreadsheet']],
+  ['photo', ['相册', '照片管理', '图片浏览', '图库', 'photos', 'album', 'gallery']],
+  ['snapshot', ['快照', '存储管理', '数据恢复', 'snapshot', 'restore']],
+  ['storagemgr', ['存储管理', '硬盘', '磁盘阵列', '存储池', 'disk', 'storage', 'RAID']],
+  ['syncbackup', ['文件同步', '数据备份', '恢复', 'sync', 'backup', 'restore']],
+  ['taskmgr', ['任务管理', '进程管理', '资源监控', 'task manager', 'process', 'monitoring']],
+  ['thumb', ['缩略图', '图片预览', '缩略图管理', 'thumbnail', 'preview']],
+  ['vault', ['保险箱', '私密文件', '加密存储', 'vault', 'encryption']],
+  ['versionmgr', ['版本管理', '文件历史', '版本恢复', 'version history', 'restore']],
+  ['videomgr', ['视频播放器', '影视库', '电影', '剧集', 'video player', 'media library']],
+  ['default', ['默认图标', '通用应用', '应用程序', 'app', 'default']],
+  ['firefox', ['浏览器', '网页浏览', '上网', 'browser', 'web']],
+  ['kodi', ['视频播放器', '家庭影院', '媒体中心', '音乐', 'media player', 'home theater']],
+  ['lobechat', ['AI助手', '大模型', '对话', '智能问答', 'AI', 'LLM', 'chat']]
+]);
+
+function nasTags(key, registry) {
+  const suffix = key.replace(/^com\.ugreen\./, '');
+  const entry = nasApps.get(suffix) ?? suffix;
+  return functionalTags(key, Array.isArray(entry) ? entry : registry.get(entry)?.tags);
 }
 
 function inspectTheme(theme, registry) {
@@ -142,7 +233,7 @@ function inspectTheme(theme, registry) {
     check(master !== small, id + ' 大图和小图相同 ' + key);
     if (platform === 'nas') {
       check(/^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9_-]+)*$/.test(key), '绿联文件标识不合法 ' + key);
-      return {...icon, title: key, aliases: []};
+      return {...icon, title: key, aliases: [], tags: nasTags(key, registry)};
     }
     const app = registry.get(key);
     check(app, id + ' 未知的应用标识 ' + key);
@@ -151,7 +242,7 @@ function inspectTheme(theme, registry) {
       masters.add(master);
       smalls.add(small);
     }
-    return {...icon, title: app.title, aliases: [...app.aliases]};
+    return {...icon, title: app.title, aliases: [...app.aliases], tags: functionalTags(key, app.tags)};
   });
   return {...theme, icons: resolved};
 }

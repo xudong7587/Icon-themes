@@ -28,6 +28,7 @@ if(process.argv.includes('--ui')){
   run(npm,'run','test:ui');
   run(process.execPath,'tests/match-ui.mjs');
   run(npm,'--prefix','widget','run','test:standalone');
+  run(npm,'--prefix','widget','run','test:editor');
   run(npm,'--prefix','widget','run','test:market');
   run(npm,'--prefix','widget','run','test:ui');
 }
