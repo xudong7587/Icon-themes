@@ -507,7 +507,8 @@
     "title": "NAS",
     "aliases": [
       "网络存储",
-      "四盘位 NAS"
+      "四盘位 NAS",
+      "4800"
     ],
     "required": false,
     "tags": [
@@ -1013,7 +1014,8 @@
     "key": "nas-storage",
     "title": "NAS 存储",
     "aliases": [
-      "NAS Storage"
+      "NAS Storage",
+      "4900"
     ],
     "required": false,
     "tags": [
@@ -1242,7 +1244,8 @@
     "key": "learning",
     "title": "知识树",
     "aliases": [
-      "学习游戏"
+      "学习游戏",
+      "学习树"
     ],
     "required": false,
     "tags": [

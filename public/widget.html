@@ -10,8 +10,8 @@
   overflow-y:scroll;scrollbar-gutter:stable;overflow-anchor:none;scrollbar-width:thin}
 body{margin:0;min-height:100dvh;background:transparent}
 #picker{padding:8px 10px 12px;box-sizing:border-box}
-html:has(.overview[open]){overflow:hidden}
-body:has(.overview[open]) #picker{visibility:hidden}
+html:has(.overview[open],#marketWindow[open]){overflow:hidden}
+body:has(.overview[open],#marketWindow[open]) #picker{visibility:hidden}
 #themes{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));max-width:1560px;margin:auto}
 #themes article,#themes section{box-sizing:border-box;min-width:0;padding:12px;align-self:start}
 #themes section{max-width:400px;width:100%;margin:auto;text-align:center;overflow-wrap:anywhere}
@@ -39,10 +39,8 @@ body:has(.overview[open]) #picker{visibility:hidden}
 }
 #themes button:hover,#themes button:focus-visible,.overview button:hover,#marketWindow>header button:hover{background:#ffffff24}
 #themes button:disabled{opacity:.55}
-#themes [hidden],#notice:empty,#themes output:empty,#gaps:empty,html:not(.names) :is(#themes,.overview) figcaption{display:none}
-#notice,#gaps{max-width:1560px;margin:0 auto 9px;font:13px/1.6 system-ui}
-#gaps a{display:inline-block;color:inherit;text-underline-offset:2px;max-width:100%;overflow-wrap:anywhere}
-#gaps a+a{margin-left:10px}
+#themes [hidden],#notice:empty,#themes output:empty,html:not(.names) :is(#themes,.overview) figcaption{display:none}
+#notice{max-width:1560px;margin:0 auto 9px;font:13px/1.6 system-ui}
 #themes output{display:block;margin-top:8px;font-size:13px;overflow-wrap:anywhere}
 .icons{display:grid;grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));gap:5px}
 #themes article:not(.empty) .icons:empty{height:calc((100cqi + 5px) * 3 / var(--columns,4) - 5px)}
@@ -52,21 +50,26 @@ body:has(.overview[open]) #picker{visibility:hidden}
 .sort{cursor:grab!important;touch-action:none;user-select:none}
 .sorting{outline:1px solid #ffffff88}.sorting .sort{cursor:grabbing!important}
 .overview,#marketWindow{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;
-  box-sizing:border-box;border:0;padding:12px;color:var(--text);background:#192738f8}
-.overview[open],#marketWindow[open]{display:flex;flex-direction:column}
+  box-sizing:border-box;border:0;padding:12px;color:var(--text);color-scheme:dark;background:transparent}
+.overview::backdrop,#marketWindow::backdrop{background:transparent}
+.overview[open]{display:flex;flex-direction:column}
+.overview header{flex:none}
 .overview header button,#marketWindow>header button{font-size:22px}
-.overview{background:#192738}
 .overview header output{max-width:50%;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .overview-grid{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;display:grid;align-content:start;justify-content:center;gap:4px}
-#marketWindow{color-scheme:light;--surface:#fff;--text:#182131;--text-2:#455570;--accent:#3465d9;--rule:#dce2ec;
-  padding:clamp(10px,2vw,24px);background:#eef1f6}
+/* market.js restores the dialog's scroll position when leaving a preview. */
+#marketWindow{--text-2:#eff5ff;--accent:#e1efff;--accent-ink:#102135;--rule:#ffffff55;--danger:#ffdfd8;
+  --edge:clamp(10px,2vw,24px);top:calc(var(--edge) + 40px);height:auto;padding:0 var(--edge) var(--edge);
+  overflow:auto;overscroll-behavior:contain}
+#marketWindow>header{position:fixed;inset:var(--edge) var(--edge) auto}
 #marketWindow>header h2{font-size:20px}
-#marketWindow>header button:hover{background:var(--rule)}
-#marketWindow[open]{display:block;overscroll-behavior:contain}
-#marketWindow>header{position:sticky;top:0;z-index:1;background:inherit}
-#marketRoot{min-height:0}
-@media(prefers-color-scheme:dark){
-  #marketWindow{color-scheme:dark;--surface:#1e2736;--text:#f1f4fa;--text-2:#b7c5d9;--accent:#84adff;--accent-ink:#101827;--rule:#32415a;background:#111926}
+#marketRoot{padding:4px}
+#marketRoot input::placeholder{color:var(--text-2);opacity:1}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  .overview,#marketWindow,#marketWindow::backdrop{background:#172438}
+}
+@media(forced-colors:active){
+  .overview,#marketWindow,#marketWindow::backdrop{background:Canvas;color:CanvasText}
 }
 @media(pointer:coarse){#themes header button{width:36px;height:36px}}
 .compact,.compact body{min-height:0;height:100%;overflow:hidden;scrollbar-gutter:auto}
@@ -78,7 +81,6 @@ body:has(.overview[open]) #picker{visibility:hidden}
 </style>
 <main id="picker">
   <p role="status" id="notice"></p>
-  <div id="gaps"></div>
   <div id="themes"></div>
 </main>
 <dialog id="marketWindow" aria-labelledby="marketTitle">

@@ -1,9 +1,12 @@
 import {html,nothing} from 'lit';
 import {cache} from 'lit/directives/cache.js';
+import {repeat} from 'lit/directives/repeat.js';
+import * as icons from './icons.js';
 import {guard} from 'lit/directives/guard.js';
-import {themes,appliedTheme,changeTheme,countPainted,unmatchedCards,offerMatches} from './local-theme.js';
+import {themes,appliedTheme,changeTheme,unmatchedCards,projectAliases} from './local-theme.js';
 import {matchView,toggleMatches} from './chooser.js';
 import {enabled,download,registry} from './community.js';
+import {rankIcons} from './recommend.js';
 
 const fold = t => t.normalize('NFKC').toLowerCase().trim().replace(/[\s._·‐‑–—-]/gu,'');
 const previewLimit=24;
@@ -66,26 +69,33 @@ export function releaseIcons(panel) {
     }
   }
 }
+async function choose(panel,theme) {
+  panel.busy=panel.match=undefined;
+  panel.localError='';
+  try {await changeTheme(theme?.id||'',panel.cache,theme)}
+  catch(e){panel.localError=e.message}
+  if(!panel.destroyed)panel.draw();
+}
+
+export function themeControls(panel) {
+  if(!appliedTheme())return nothing;
+  return html`<div class="theme-controls">
+    ${unmatchedCards().length?html`<button type="button" @click=${()=>{
+      panel.settings=false;
+      toggleMatches(panel,true);
+    }}>${icons.match}调整匹配</button>`:nothing}
+    <button type="button" @click=${async()=>{
+      panel.settings=false;
+      await choose(panel);
+    }}>${icons.undo}恢复原图</button>
+  </div>`;
+}
+
 export function gallery(panel) {
   const selected = appliedTheme();
   const isSelected=t=>selected?.id===t.id && selected.entry?.sha256===t.entry?.sha256;
-  const entries=panel.market?[...themes,...(panel.community||[])]:themes;
-  const categories=['',...new Set(entries.map(t=>t.category))];
-  const count=countPainted();
-  const targets=unmatchedCards();
-  const missing=targets.filter(t=>!t.key).length;
+  const entries=panel.market?[...themes,...(panel.community||[])]:panel.order.list(themes);
   const query=fold(panel.query || '');
-  const choose=async theme=>{
-    panel.busy=undefined;
-    panel.localError=panel.matchNotice='';
-    panel.match=undefined;
-    try { await changeTheme(theme?.id||'',panel.cache,theme); }
-    catch(e) {panel.localError=e.message;}
-    if (!panel.destroyed) {
-      if(theme && offerMatches())toggleMatches(panel,true);
-      else panel.draw();
-    }
-  };
   const update=(name,value)=>{
     panel[name]=value;panel.draw();
     const body=panel.root.querySelector('.books');
@@ -112,7 +122,7 @@ export function gallery(panel) {
       if(panel.destroyed || panel.busy!==job || !panel.market)return;
       panel.busy=undefined;
     }
-    return apply?choose(t):panel.inspect(t);
+    return apply?choose(panel,t):panel.inspect(t);
   };
   const pieces=(theme,items,preview=false)=>html`
     <div class="pieces ${preview?'compact':''}" ?data-labels=${panel.names}>
@@ -128,47 +138,55 @@ export function gallery(panel) {
       })}
     </div>`;
   const action=t=>html`<button class="use" aria-label=${'应用 '+t.name}
-    ?disabled=${isSelected(t)||!!panel.busy} @click=${()=>open(t,true)}>${isSelected(t)?'使用中':panel.busy?.id===t.id?'下载中':'应用'}</button>`;
+    title=${isSelected(t)?'使用中':'应用主题'} aria-pressed=${String(isSelected(t))}
+    ?disabled=${isSelected(t)||!!panel.busy} @click=${()=>open(t,true)}>${isSelected(t)?icons.check:icons.apply}</button>`;
+  const tools=t=>html`
+    <button title="查看更多图标" aria-label=${'查看更多图标 '+t.name} aria-haspopup="dialog" @click=${()=>open(t)}>${icons.grid}</button>
+    <button class="sort" title="拖动排序" aria-label=${'拖动排序 '+t.name}
+      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End"
+      @pointerdown=${e=>panel.order.start(e,t)} @keydown=${e=>panel.order.key(e,t)}
+      @click=${e=>e.stopPropagation()}>${icons.move}</button>`;
   const visible=[];
+  // Snapshot bound titles once per search, not on each keystroke or for each
+  // theme in the market. Browsing must not suggest unrelated alternatives.
+  if(!query)panel.projects=undefined;
+  else panel.projects??=projectAliases();
   for(const t of detail?[detail]:entries){
     if(!detail && panel.category && panel.category!==t.category)continue;
-    const matches=!query || [t.name,t.author,t.category].some(s=>fold(s).includes(query))
-      ? t.items : t.items.filter(i=>[i.key,i.name,...i.aliases,...(registry.get(i.key)?.tags||[])].some(s=>fold(s).includes(query)));
+    const matches=!query || [t.name,t.author,t.category].some(s=>s && fold(s).includes(query))
+      ? t.items : rankIcons(t.items,panel.query,registry,panel.projects,{suggest:false}).map(hit=>hit.item);
     if(matches.length || t===detail)visible.push({t,matches});
   }
-  return html`<div class="library" ?data-market=${panel.market && !detail}>
-    <div class="lead">
-      <div class="lead-title">${detail ? html`<button class="back" @click=${()=>panel.inspect()}>‹ 返回</button>` : nothing}
-        <h2>${detail?.name || (panel.market?'主题市场':'内置主题')}</h2>
-        ${panel.review?html`<small>工作室 · 本机</small>`:detail ? action(detail) : html`<small>${entries.length} 套</small>`}
+  const status=panel.localError || (panel.busy?'正在下载并校验主题':'');
+  return html`<div class="library" ?data-market=${panel.market && !detail} aria-label=${detail?.name || (panel.market?'主题市场':'内置主题')}>
+    ${detail || panel.market ? html`<div class="lead">
+      <div class="lead-title">
+        ${detail?html`<button class="back" @click=${()=>panel.inspect()}>‹ 返回</button>`:nothing}
+        <h2>${detail?.name || '主题市场'}</h2>
+        <small>${detail?detail.items.length:entries.length}</small>
+        ${detail&&!panel.review?action(detail):nothing}
         ${enabled && panel.market && !detail ? html`<button ?disabled=${panel.refreshing||!!panel.busy}
           @click=${panel.refreshMarket}>${panel.refreshing?'更新中':'刷新市场'}</button>`:nothing}
+        ${panel.review?themeControls(panel):nothing}
       </div>
-      <div class="hint" role="status">
-        <span>${panel.localError || (panel.busy?'正在下载并校验主题':selected
-          ? selected.name+' · '+(count?'已替换 '+count+' 个图标':'当前页面未匹配，检查卡片名称')+' · 仅本浏览器'
-          : '按导航卡片名称匹配，仅在本浏览器生效。')}</span>
-        ${selected&&targets.length?html`<button class="match-toggle" aria-expanded=${String(!!panel.match)}
-          @click=${()=>toggleMatches(panel,!panel.match)}>${panel.match?'收起匹配':missing?missing+' 个待匹配':'调整匹配'}</button>`:nothing}
-        ${selected?html`<button @click=${async()=>{await choose();if(panel.review)panel.closeReview()}}>恢复原图</button>`:nothing}
-      </div>
-      ${panel.matchNotice?html`<div class="match-notice" role="status">${panel.matchNotice}</div>`:nothing}
-      <div class="filter" ?hidden=${!detail&&!panel.market}>
-        ${detail?html`<small>${detail.private?'本机预览':detail.author+' · '+detail.category} · ${detail.items.length} 枚 · 点击图标下载</small>` : html`<div role="group" aria-label="分类">
-          ${categories.map(c=>html`<button aria-pressed=${String(c===(panel.category||''))} @click=${()=>update('category',c)}>${c||'全部'}</button>`)}
+      <div class="filter">
+        ${detail?nothing:html`<div role="group" aria-label="分类">
+          ${['',...new Set(entries.map(t=>t.category))].map(c=>html`<button aria-pressed=${String(c===(panel.category||''))} @click=${()=>update('category',c)}>${c||'全部'}</button>`)}
         </div>`}
-        <input type="search" aria-label="搜索主题或应用" placeholder="搜索主题、应用或功能" .value=${panel.query||''}
+        <input type="search" aria-label="搜索主题或应用" placeholder="搜索主题、项目名或功能" .value=${panel.query||''}
           @input=${e=>update('query',e.currentTarget.value)}>
       </div>
-    </div>
+    </div>`:nothing}
+    ${status?html`<aside role="status">${status}</aside>`:nothing}
     <div class="books" tabindex="0">
       ${matchView(panel)}
       ${cache(detail ? html`${guard([detail,query,panel.names],()=>pieces(detail,visible[0].matches))}` :
-        html`<div class="shelves">${visible.map(({t,matches})=>html`
-          <article ?data-selected=${isSelected(t)} data-preview=${t.entry?t.id:nothing}
+        html`<div class="shelves">${repeat(visible,({t})=>t.id,({t,matches})=>html`
+          <article data-theme=${t.id} ?data-selected=${isSelected(t)} data-preview=${t.entry?t.id:nothing}
             @click=${e=>{if(!e.target.closest('button'))open(t)}}>
             <div class="book-title"><button class="title" @click=${()=>open(t)}><span>${t.name}</span>
-              ${panel.market?nothing:html`<small title=${t.items.length+' 个图标'}>${t.items.length}</small>`}</button>${action(t)}</div>
+              ${panel.market?nothing:html`<small title=${t.items.length+' 个图标'}>${t.items.length}</small>`}</button>
+              ${panel.market?nothing:tools(t)}${action(t)}</div>
             <button class="sample" data-theme=${t.id} aria-label=${'预览 '+t.name} @click=${()=>open(t)}>
               ${t.entry ? (t.samples ? pieces(t,t.samples,true) : html`<span>${t.failed?'预览不可用':'载入预览…'}</span>`)
                 : pieces(t,matches.slice(0,panel.market ? 4 : previewLimit),true)}

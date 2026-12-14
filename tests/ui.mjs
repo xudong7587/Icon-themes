@@ -311,7 +311,10 @@ try{
   const title=by('.match-inputs input:not([type=file],[type=checkbox])');
   await by('.match-option').first().waitFor();
   assert.equal(await title.inputValue(),'新工具');
-  assert.equal(await by('.match-option input:checked').count(),bundled.length);
+  assert.equal(await by('.match-option input:checked').count(),bundled.filter(t=>t.id!=='sun-original').length);
+  const originals=page.getByRole('checkbox',{name:'项目原标',exact:true});
+  assert.ok(await originals.isEnabled());
+  assert.equal(await originals.isChecked(),false);
   await by('#gallery').click();await by('.apply-theme').first().click();
   await page.getByText(/已应用 · 1 个图标/).waitFor();
   const cards=db.prepare('SELECT only_name,card_data FROM item_card ORDER BY id').all();

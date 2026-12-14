@@ -23,7 +23,8 @@ for (const dock of [false, true]) {
     assert.equal(icon.readUInt32BE(20),256);
     assert.equal(meta.components.pages['themes-picker'].type,'main');
     assert.ok(meta.components.widgets['themes-card']);
-    assert.equal(js.includes('.fixed-element'),dock);
+    assert.ok(js.includes('.fixed-element'));
+    assert.equal(js.includes('打开 Icon-themes'),!dock);
     assert.equal(js.includes('.item-card-box'),true);
     assert.ok(meta.appInfo.appName.startsWith('Icon-themes'));
     assert.ok(archive.toBuffer().length<6*1024**2);

@@ -1,13 +1,17 @@
-import {gallery,releaseIcons} from './gallery.js';
-import {subscribe,changeTheme,selectedTheme,themes,appliedTheme,offerMatches} from './local-theme.js';
+import {gallery,releaseIcons,themeControls} from './gallery.js';
+import {makeOrder} from './order.js';
+import {desktop} from './desktop.js';
+import {subscribe,changeTheme,selectedTheme,themes,appliedTheme} from './local-theme.js';
 import {enabled,catalog,observePreviews,registry} from './community.js';
 import {privateTheme} from './private-theme.js';
-import {toggleMatches} from './chooser.js';
 import {SunPanelPageElement} from '@sun-panel/micro-app';
 import {html, render, css, nothing} from 'lit';
 import * as icons from './icons.js';
 import style from './panel.css?inline';
 import chooserStyle from './chooser.css?inline';
+
+const shortcut=__STUDIO_SHORTCUT__;
+const studioHome=shortcut?.[0]===location.origin ? shortcut[1] : '';
 
 function normalize(input) {
   if (!input) return '';
@@ -29,11 +33,49 @@ function pickerWindow(host, page) {
   return layer;
 }
 
+// Keep the frame and decoded images in one live panel as it moves between
+// the toolbar popover and the browser's top layer.
+export function bindFloatingPanel(anchor,client,toolbar=false) {
+  let host,panel;
+  const close=()=>{
+    window.removeEventListener('pointerdown',outside,true);
+    window.removeEventListener('keydown',escape,true);
+    panel?.destroy();
+    host?.remove();
+    panel=host=undefined;
+    anchor.setAttribute('aria-expanded','false');
+  };
+  const outside=event=>{
+    if(!panel || panel.expanded || panel.drag || event.button!==0 || event.isPrimary===false)return;
+    const path=event.composedPath();
+    if(!path.includes(host) && !path.includes(anchor) && !path.some(node=>node.localName==='dialog'))close();
+  };
+  const escape=event=>{
+    if(event.key!=='Escape' || !panel || panel.expanded || panel.drag || panel.order.active)return;
+    panel.dismiss();
+    if(!panel)anchor.focus({preventScroll:true});
+  };
+  anchor.setAttribute('aria-expanded','false');
+  anchor.onclick=()=>{
+    if(panel)return close();
+    const context=client();
+    if(!context)return;
+    host=document.createElement('div');
+    document.body.append(host);
+    panel=new StudioPanel(host,context,{anchor,toolbar,close,applied:()=>location.reload()});
+    window.addEventListener('pointerdown',outside,true);
+    window.addEventListener('keydown',escape,true);
+    anchor.setAttribute('aria-expanded','true');
+  };
+  return ()=>{close();anchor.onclick=null};
+}
+
 export class StudioPanel {
-  constructor(host, context, {anchor, close, applied} = {}) {
+  constructor(host, context, {anchor, toolbar, close, applied} = {}) {
     this.host = host;
     this.root = host.attachShadow({mode: 'open'});
     this.cache = context?.spCtx?.api?.localCache?.user;
+    this.order=makeOrder(this);
     this.network=context?.spCtx?.api?.network;
     this.asset = file=>context.getAssetPath(file);
     this.unsubscribe=subscribe(()=>{
@@ -42,9 +84,10 @@ export class StudioPanel {
       else this.draw();
     });
     this.anchor = anchor;
+    this.toolbar = toolbar;
     this.close = close;
     this.applied = applied;
-    this.width = anchor ? 340 : 4096;
+    this.width = toolbar ? 320 : anchor ? 340 : 4096;
     this.studio = '';
     this.ready = false;
     this.responded = false;
@@ -58,29 +101,30 @@ export class StudioPanel {
     if (this.layer) {
       this.windowObserver = new MutationObserver(this.position);
       this.windowObserver.observe(this.layer, {attributes:true,attributeFilter:['class','style']});
-      // Sun-Panel 2.0.2 renders the mask but ignores closeOnMask. Only use
-      // this picker's own mask and its explicitly identified close control.
-      const mask=this.layer.previousElementSibling;
-      if(mask?.matches('.free-layer-mask')){
-        this.mask=mask;
-        mask.addEventListener('click',this.onMask);
-      }
+      // The host can replace the mask while the panel is open. Catch taps
+      // and clicks before the host stops propagation, even on mask children.
+      window.addEventListener('pointerdown',this.onOutside,true);
+      window.addEventListener('click',this.onOutside,true);
     }
     window.addEventListener('message', this.onMessage);
     window.addEventListener('resize', this.position);
     this.start();
   }
   async start() {
+    const orderReady=this.order.load();
     try {
       const saved = await this.cache?.get('panel-v2');
       if (saved) {
         this.studio = normalize(saved.studio);
         if (/^[a-f0-9]{32}$/.test(saved.profile)) this.profile = saved.profile;
-        if (Number.isFinite(saved.width)) this.width = saved.width;
+        this.widths={width:saved.width,toolbarWidth:saved.toolbarWidth};
+        const size=this.toolbar?saved.toolbarWidth:saved.width;
+        if (Number.isFinite(size)) this.width = size;
         this.names = saved.names === true;
         this.preferLocal = saved.mode === 'local' || saved.mode === 'github';
       }
     } catch { /* Storage can be disabled. The panel still works in memory. */ }
+    await orderReady;
     if (this.destroyed) return;
     this.settings = false;
     this.preferLocal = !this.studio || this.preferLocal===true;
@@ -90,9 +134,12 @@ export class StudioPanel {
   }
   destroy() {
     this.destroyed = true;
+    this.order.destroy();
     this.finishDrag();
     this.windowObserver?.disconnect();
-    this.mask?.removeEventListener('click',this.onMask);
+    this.restoreWindow();
+    window.removeEventListener('pointerdown',this.onOutside,true);
+    window.removeEventListener('click',this.onOutside,true);
     this.sizeWindow();
     clearTimeout(this.connectionTimer);
     this.unsubscribe();
@@ -105,13 +152,24 @@ export class StudioPanel {
     render(nothing, this.root);
     releaseIcons(this);
   }
-  onMask = event => {
-    if(event.target!==this.mask || this.mask.nextElementSibling!==this.layer ||
-       this.expanded || this.hostFullscreen || this.drag)return;
-    this.layer.querySelector(':scope > [id^="free-layer-move-"] .cursor-pointer:has(svg use[href="#mingcute--close-line"])')?.click();
+  onOutside = event => {
+    if(this.closing || this.expanded || this.hostFullscreen || this.drag || event.button!==0 ||
+       event.isPrimary===false || !this.layer?.isConnected)return;
+    const path=event.composedPath();
+    if(path.includes(this.layer) || path.includes(this.host))return;
+    const mask=path.find(e=>e.classList?.contains('free-layer-mask'));
+    if(mask ? mask.nextElementSibling!==this.layer :
+        path.some(e=>e.localName==='dialog' || e.classList?.contains('free-layer-container')))return;
+    const title=this.layer.querySelector(':scope > [id^="free-layer-move-"]');
+    const button=title?.querySelector('use[href="#mingcute--close-line"]')?.closest('.cursor-pointer');
+    if(button){
+      this.closing=true;
+      button.click();
+    }
   };
   persist() {
-    this.cache?.set('panel-v2', {studio:this.studio, width:this.width, names:!!this.names, mode:this.preferLocal?'local':'studio', profile:this.profile}).catch(() => {});
+    this.widths={...this.widths,[this.toolbar?'toolbarWidth':'width']:this.width};
+    this.cache?.set('panel-v2', {studio:this.studio, ...this.widths, names:!!this.names, mode:this.preferLocal?'local':'studio', profile:this.profile}).catch(() => {});
   }
   send(type, data = {}) {
     if (this.studio) this.frame?.contentWindow?.postMessage({type, ...data}, this.studio);
@@ -120,18 +178,22 @@ export class StudioPanel {
     const theme=appliedTheme();
     if(!theme?.private)return;
     this.review=theme;
-    this.query=this.category=this.matchNotice='';
-    toggleMatches(this,offerMatches());
+    this.query=this.category='';
+    this.match=undefined;
+    this.draw();
   };
   closeReview = () => {
     this.review=this.match=undefined;
-    this.query=this.localError=this.matchNotice='';
+    this.query=this.localError='';
     this.draw();
   };
   inspect(theme) {
     if (this.review) return this.closeReview();
     const previous=this.detail;
-    if (theme) this.listOffset=this.root.querySelector('.books')?.scrollTop || 0;
+    if (theme) {
+      this.listOffset=this.root.querySelector('.books')?.scrollTop || 0;
+      this.listQuery=this.market?this.query:'';
+    } else this.query=this.listQuery || '';
     this.detail=theme;
     this.draw();
     const books=this.root.querySelector('.books');
@@ -155,18 +217,37 @@ export class StudioPanel {
     this.draw();
     this.sendMode();
   };
+  // A translucent modal would otherwise blur the host's dark window and
+  // mask instead of the wallpaper. Keep its layout and the live frame.
+  hideWindow() {
+    if(!this.layer || this.hiddenWindow)return;
+    const mask=this.layer.previousElementSibling;
+    const nodes=mask?.matches('.free-layer-mask')?[this.layer,mask]:[this.layer];
+    this.hiddenWindow=nodes.map(node=>[node,node.style.visibility]);
+    for(const node of nodes)node.style.visibility='hidden';
+  }
+  restoreWindow() {
+    for(const [node,prev] of this.hiddenWindow||[]){
+      if(node.style.visibility==='hidden')node.style.visibility=prev;
+    }
+    this.hiddenWindow=undefined;
+  }
   // A modal in the browser top layer can span the viewport even inside a
   // clipped Sun-Panel window. Keep the iframe mounted so pairing, scroll and
   // decoded icons survive the transition in both directions.
   syncViewport() {
     const modal=this.viewport;
-    if (this.expanded===modal.matches(':modal')) return;
+    if (this.expanded===modal.hasAttribute('data-expanded')) return;
+    if(!this.expanded)this.restoreWindow();
     modal.close();
+    modal.toggleAttribute('data-expanded',this.expanded);
     // Flush the closed state before moving between container-query layouts.
     // Chromium otherwise keeps zero-sized headers in the new top layer.
     void modal.offsetWidth;
-    if (this.expanded) modal.showModal();
-    else modal.open=true;
+    if (this.expanded) {
+      modal.showModal();
+      this.hideWindow();
+    } else modal.open=true;
   }
   fitIcons() {
     const grid=this.grid;
@@ -196,7 +277,6 @@ export class StudioPanel {
       theme.saved={kind:'studio',id:theme.id,payload:raw};
       try {await changeTheme(theme.id,this.cache,theme)}
       catch(error){if(appliedTheme()!==theme)throw error;this.localError=error.message}
-      if(!this.destroyed && appliedTheme()===theme && this.frame===frame && this.studio===origin)this.openReview();
     }catch(error){
       this.studioError=error.message==='请先在工作室中区分重名图标'?error.message:'无法验证这套主题的 256 像素图标，请检查名称和图片后再试。';
     }finally{this.checking=false;if(!this.destroyed)this.draw()}
@@ -242,7 +322,7 @@ export class StudioPanel {
   }
   position = () => {
     if (!this.panel || this.destroyed) return;
-    const bar = this.anchor?.getBoundingClientRect();
+    const bar = (this.toolbar ? this.anchor.parentElement : this.anchor)?.getBoundingClientRect();
     const edge = Math.min(Math.max(8, innerWidth - (bar?.right || innerWidth)), Math.max(8, innerWidth - 300));
     const fullscreen = !!this.layer?.classList?.contains('free-layer-fullscreen');
     if (this.hostFullscreen!==fullscreen) {
@@ -274,10 +354,11 @@ export class StudioPanel {
     const preferred=natural && this.width===4096 ? natural : this.width;
     const width = wide ? this.max : this.clamp(preferred);
     if (natural) this.sizeWindow(width+border,natural-width);
-    const above = bar && !wide && bar.top > 250;
+    const above = bar && !this.toolbar && !wide && bar.top > 250;
+    const top = this.toolbar && bar && !wide ? Math.ceil(bar.bottom + 8) : 8;
     Object.assign(this.panel.style, {
       width: width + 'px', right: bar ? (wide ? 8 : Math.round(edge)) + 'px' : '',
-      top: bar ? '8px' : '',
+      top: bar ? top + 'px' : '',
       bottom: above ? Math.ceil(innerHeight - bar.top + 8) + 'px' : ''
     });
     rail.hidden = !!wide || this.min === this.max;
@@ -363,7 +444,7 @@ export class StudioPanel {
     this.local=this.preferLocal=this.fallback=this.settings=false;
     this.review=this.busy=this.detail=this.match=undefined;
     this.studioError='';
-    this.matchNotice=this.localError=this.query=this.category='';
+    this.localError=this.query=this.category='';
     if(!same){this.market=false;this.waitForStudio()}
     this.persist();this.draw();
   };
@@ -372,13 +453,19 @@ export class StudioPanel {
     this.settings=!this.settings;
     this.draw();
   };
+  configureStudio = () => {
+    this.settings=true;
+    this.source='studio';
+    this.draw();
+    this.root.querySelector('input[name=studio]')?.focus();
+  };
   useLocal = () => {
     clearTimeout(this.connectionTimer);
     this.preferLocal=this.local=true;
     this.fallback=false;
     this.review=this.detail=this.busy=this.match=undefined;
     this.studioError='';
-    this.matchNotice=this.localError=this.query=this.category='';
+    this.localError=this.query=this.category='';
     this.settings=this.market=this.overview=this.ready=this.responded=false;
     this.persist();
     if(enabled)this.toggleMarket();
@@ -389,7 +476,6 @@ export class StudioPanel {
     if (!this.local) return this.send('picker-market',{open:!this.market});
     this.market = !this.market;
     this.match=undefined;
-    this.matchNotice='';
     this.localError='';
     this.busy=undefined;
     this.detail=undefined;
@@ -415,6 +501,7 @@ export class StudioPanel {
   };
   draw() {
     const fullLabel = this.full ? '还原' : (this.anchor ? '全屏' : '铺满窗口');
+    const home=this.studio || studioHome;
     render(html`
       <style>${style}${chooserStyle}</style>
       <dialog class="viewport" open aria-label="图标主题" @cancel=${event=>{event.preventDefault();this.dismiss()}}>
@@ -423,21 +510,36 @@ export class StudioPanel {
           title="拖动或使用左右方向键调整宽度" @pointerdown=${this.startDrag} @lostpointercapture=${this.finishDrag}
           @keydown=${this.keyResize}></div>
         <header>
-          <button class="names" role="switch" aria-checked=${String(!!this.names)} ?disabled=${this.settings || (!this.local && this.market)}
+          <button class="names" role="switch" aria-label="名称" title="显示图标名称" aria-checked=${String(!!this.names)} ?disabled=${this.settings || (!this.local && this.market)}
             @click=${() => {this.names = !this.names; this.draw(); this.persist(); this.sendMode()}}>名称<i></i></button>
-          <button class="settings" title="设置主题来源" aria-label="连接设置" aria-pressed=${String(this.settings)} ?disabled=${this.overview}
-            @click=${this.toggleSettings}>${icons.settings}<span>设置</span></button>
+          <button class="settings" title="设置" aria-label="连接设置" aria-pressed=${String(this.settings)} ?disabled=${this.overview}
+            @click=${this.toggleSettings}>${icons.settings}</button>
           <button class="market" title=${this.ready || this.local ? '主题市场' : '连接工作室后浏览主题市场'} aria-label="主题市场"
             aria-pressed=${String(!!this.market)} ?disabled=${(!this.local && !this.ready) || this.settings || this.overview}
             @click=${this.toggleMarket}>${icons.market}</button>
-          <a title=${this.local?'更多 · 打开 GitHub 仓库':'更多 · 打开主题工作室'} aria-label="更多"
-            href=${this.local?'https://github.com/'+(__MARKET_REPO__||'xudong7587/Icon-themes'):this.studio} target="_blank" rel="noopener noreferrer">${icons.more}</a>
+          ${home ? html`<a title="打开主题工作室" aria-label="更多" href=${home}
+            target="_blank" rel="noopener noreferrer">${icons.more}</a>`
+            : html`<button title="设置工作室地址" aria-label="更多" @click=${this.configureStudio}>${icons.more}</button>`}
           <button title=${fullLabel} aria-label=${fullLabel} ?disabled=${this.market || this.overview || this.detail || this.review}
             @click=${this.toggleFull}>${this.full ? icons.restore : icons.full}</button>
           ${this.close || this.expanded ? html`<button title="关闭主题面板" aria-label="关闭主题面板"
             @click=${this.dismiss}>${icons.close}</button>` : nothing}
         </header>
         ${this.settings ? html`<form @submit=${this.save}>
+          ${!__DOCK__ && desktop ? html`
+            <div class="desktop-setting">
+              <button type="button" role="switch" aria-checked=${String(desktop.show)}
+                @click=${async()=>{
+                  const saved=desktop.toggle();
+                  this.draw();
+                  try{await saved}catch(error){
+                    const output=this.root.querySelector('output');
+                    if(output)output.textContent=error.message;
+                  }
+                }}>显示桌面图标<i></i></button>
+              <p>关闭后只保留右上角入口，不占桌面位置。删除小部件会停用主题。</p>
+            </div>`:nothing}
+          ${this.local || this.review?themeControls(this):nothing}
           <h2>主题来源</h2>
           <div class="sources" role="group" aria-label="选择主题来源">
             <button type="button" aria-pressed=${String(this.source==='library')} @click=${()=>{this.source='library';this.draw();this.root.querySelector('output').textContent=''}}>${enabled?'GitHub 主题库':'内置主题'}</button>

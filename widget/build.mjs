@@ -11,6 +11,16 @@ import {indexURL} from '../scripts/catalog-market.mjs';
 const apiVersion = JSON.parse(readFileSync('node_modules/@sun-panel/micro-app/package.json')).version;
 const repo=process.env.MARKET_REPO || '';
 if(repo)indexURL(repo);
+// An optional shortcut for a private deployment. It never configures the
+// iframe, makes a request or changes the user's selected theme source.
+const shortcut=[process.env.WIDGET_PANEL_ORIGIN,process.env.WIDGET_STUDIO_ORIGIN];
+if(shortcut.some(Boolean)){
+  if(!shortcut.every(value=>{
+    if(!value)return false;
+    const url=new URL(value);
+    return url.protocol==='https:' && url.origin===value;
+  }) || shortcut[0]===shortcut[1])throw Error('导航页与工作室须分别指定不同的 HTTPS 来源');
+}
 const destination=process.env.WIDGET_OUTPUT || (repo?'packages/online':'packages');
 mkdirSync(destination, {recursive: true});
 // Package only SunPanel artwork. Never include the prompts, private Studio
@@ -40,6 +50,7 @@ for (const dock of [false, true]) {
     configFile: false, publicDir: false,
     resolve: {alias: {'@launcher': resolve(dock ? 'src/dock.js' : 'src/card.js')}},
     define: {__DOCK__: String(dock),__LOCAL_THEMES__:JSON.stringify(bundled),
+      __STUDIO_SHORTCUT__:JSON.stringify(shortcut[0]?shortcut:null),
       __MARKET_REPO__:JSON.stringify(repo),__MARKET_KEYS__:JSON.stringify(registry)},
     build: {
       write: false, target: 'es2020',

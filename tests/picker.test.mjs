@@ -177,3 +177,41 @@ test('161 枚图标用 7 页缩略图预览，复用缓存且不影响本机 256
   assert.equal(local.icons.length,8);
   assert.equal(PNG.sync.read(Buffer.from(local.icons[0].src.split(',')[1],'base64')).width,256);
 });
+
+test('补齐提醒按项目原标的收录范围检查，个人服务不误报，真实缺图仍提醒',async t=>{
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {sunPanel}=await import('../sunpanel.mjs');
+  const dir=mkdtempSync(tmpdir()+'/picker-coverage-');
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const cards=[];
+  const sun=sunPanel(dir,null,null,({select})=>select(cards),{read:()=> 'connected'});
+  t.after(()=>sun.close());
+  const db=new DatabaseSync(dir+'/sunpanel.db');
+  t.after(()=>db.close());
+  const picker=createPicker(sun,db,()=>1,()=>7);
+  const pair=await picker('pair',{});
+  await picker('approve',pair,true);
+  const {token}=await picker('exchange',pair);
+  const inspect=async()=>{
+    const report=await sun.action('coverage',{});
+    assert.deepEqual(await picker('coverage',{},false,token),report);
+    return report.missing;
+  };
+  const rows=db.prepare('SELECT i.id,i.title,k.key FROM items i JOIN catalog_keys k ON k.item=i.id').all();
+  assert.equal(rows.length,161);
+  for(const {id,title} of rows)cards.push({ref:'link-'+id,title,previous:[],read:()=>undefined});
+  const original=db.prepare("SELECT theme FROM catalog_installs WHERE slug='sun-original'").get().theme;
+  db.prepare("UPDATE themes SET name='改名的原标' WHERE id=?").run(original);
+  const all=db.prepare('SELECT id FROM themes ORDER BY id DESC').all().map(r=>r.id);
+  const styles=all.filter(id=>id!==original);
+  assert.equal(styles.length,6);
+  assert.deepEqual((await inspect()).map(i=>i.name),[]);
+  const lucky=rows.find(i=>i.key==='lucky'),privateApp=rows.find(i=>i.key==='icon-themes');
+  const remove=(theme,item)=>db.prepare('UPDATE themes SET icons=json_remove(icons,?) WHERE id=?').run('$."'+item.id+'"',theme);
+  remove(original,lucky);
+  remove(styles[0],privateApp);
+  assert.deepEqual((await inspect()).map(i=>[i.name,i.themes]),[[lucky.title,[original]],[privateApp.title,[styles[0]]]]);
+  cards.push({ref:'custom-test',title:'新工具',previous:[],read:()=>undefined});
+  assert.deepEqual((await inspect()).find(i=>i.name==='新工具').themes,styles);
+});

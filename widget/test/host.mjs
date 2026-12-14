@@ -33,6 +33,8 @@ export function createHost(packages='packages') {
 function hostPage(dock) {
   return `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
   <style>body{margin:0;background:linear-gradient(145deg,#6ba9de,#1d4f96);min-height:100vh}
+  .item-card-content,.overflow-hidden{border-radius:16px;overflow:hidden}
+  .item-icon,.item-icon .n-image,.item-icon img{border-radius:12px;overflow:hidden}
   .fixed-element>div{display:flex;position:fixed;top:14px;right:14px}.float-btn{background:#203b5e66;color:#fff;border-radius:8px;border:0}
   .item-card-box{width:94px;height:94px}.wrapper{max-width:96vw;width:960px;height:76vh;background:#263954;margin:auto}</style>
   <main class="sun-main"><div class="fixed-element"><div><button class="float-btn">···</button></div></div><div class="item-card-box"></div>

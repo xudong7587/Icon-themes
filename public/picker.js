@@ -180,7 +180,7 @@ function actionIcon(button,label,shape){
    button.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+shape+'</svg>';
   }
 const approve=document.querySelector('#approve'), themes=document.querySelector('#themes');
-const notice=document.querySelector('#notice'), gaps=document.querySelector('#gaps');
+const notice=document.querySelector('#notice');
 const market=document.querySelector('#marketWindow'), root=document.querySelector('#marketRoot');
 const shortCode=code=>code.slice(0,8).toUpperCase();
 const disposers=[];
@@ -272,7 +272,6 @@ async function openMarket() {
 function clearCards() {
   for (const dispose of disposers.splice(0)) dispose();
   themes.replaceChildren();
-  gaps.replaceChildren();
   signature='';
 }
 function storeToken(next) {
@@ -327,7 +326,6 @@ function load() {
   if (!pending) pending=renderThemes().finally(()=>{pending=null});
   return pending;
 }
-let coverageChecked=0;
 async function renderThemes() {
   if (!token) return connect();
   let result;
@@ -343,30 +341,8 @@ async function renderThemes() {
   }
   const next=JSON.stringify(result.themes);
   notice.textContent=result.themes.length?'':'暂无主题，打开右上角的主题市场安装';
-  if (!compact && (next!==signature || Date.now()-coverageChecked>=60000)) {
-    coverageChecked=Date.now();
-    try {
-      const {missing}=await call('coverage');
-      gaps.replaceChildren();
-      for (const entry of (missing||[]).slice(0,3)) {
-        const link=element('a','补齐 '+entry.name);
-        link.href='/#match='+encodeURIComponent(entry.name)+(entry.themes?.length===1?'&theme='+entry.themes[0]:'');
-        link.target='_blank';link.rel='noopener noreferrer';
-        gaps.append(link);
-      }
-      if (missing?.length>3) {
-        const link=element('a','查看全部 '+missing.length+' 项');
-        link.href='/';link.target='_blank';link.rel='noopener noreferrer';
-        gaps.append(link);
-      }
-    } catch (err) {
-      gaps.textContent='暂时无法检查缺少的图标';
-    }
-  }
   if (next===signature) return;
-  const gapNodes=[...gaps.childNodes];
   clearCards();
-  gaps.append(...gapNodes);
   let order=[];
   try {order=JSON.parse(localStorage.getItem(orderKey)||'[]')} catch {}
   const rank=id=>{const n=order.indexOf(String(id));return n<0?Infinity:n};

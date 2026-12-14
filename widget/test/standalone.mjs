@@ -70,6 +70,7 @@ try {
     const marker=dock?'data-sunny-dock-icon':'data-sunny-icon';
     const skin=page.locator('['+marker+']');
     const assist=library.getByRole('region',{name:'匹配替代图标'});
+    const radius=selector=>page.locator(selector).evaluate(el=>getComputedStyle(el).borderRadius);
     const applied=async theme=>{
       await skin.nth(1).waitFor({state:'attached'});
       assert.equal(await skin.count(),2);
@@ -81,6 +82,9 @@ try {
       for (const id of ['unmatched','foreign']) {
         assert.equal(await page.locator('#'+id+' .item-icon').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
       }
+      for(const id of ['valid','wide'])assert.equal(await radius('#'+id+' .item-icon'),'0px');
+      assert.equal(await radius('#unmatched .item-icon'),'12px');
+      assert.equal(await radius('#foreign .item-icon'),'12px');
     };
     await page.goto(origin+base);
     // Loading the widget warms only bundled previews. Browser caching is
@@ -90,10 +94,27 @@ try {
       .filter(e=>e.name.includes(base+'/icons/')).map(e=>e.name)).size>=total,
       {base,total:previewFiles.size});
     assert.deepEqual(assets,previewFiles);
+    if(!dock){
+      const entry=button('打开 Icon-themes');
+      await entry.waitFor();
+      await page.evaluate(()=>{
+        const bar=document.querySelector('.fixed-element');
+        const replacement=document.createElement('div');
+        replacement.className='fixed-element';
+        replacement.innerHTML='<div><button class="float-btn">···</button></div>';
+        bar.replaceWith(replacement);
+      });
+      await entry.waitFor();
+      assert.equal(await entry.count(),1);
+    }
     const previewRequests=assetRequests;
     await button('选择图标主题').click();
     await cards.first().waitFor();
-    assert.equal(await library.locator('h2').innerText(),'内置主题');
+    assert.equal(await library.locator('.lead, .hint, h2').count(),0);
+    assert.doesNotMatch(await library.innerText(),/内置主题|仅本浏览器|已替换|待匹配|未匹配|应用|使用中/);
+    assert.equal(await cards.first().locator('.book-title button:not(.title) svg').count(),3);
+    assert.deepEqual(await cards.first().locator('.book-title button:not(.title)').evaluateAll(nodes=>nodes.map(e=>e.title)),
+      ['查看更多图标','拖动排序','应用主题']);
     assert.deepEqual((await cards.locator('.title').allTextContents()).map(s=>s.replace(/\s+/g,' ').trim()),
       expected.map(t=>t.name+' '+t.icons.length));
     assert.ok(await cards.locator('.title small').evaluateAll(badges=>badges.length>0 && badges.every(el=>{
@@ -103,6 +124,11 @@ try {
     const panel=page.locator('section[aria-label="图标主题"]');
     const initial=await panel.boundingBox();
     assert.equal(assetRequests,previewRequests);
+    await button('查看更多图标 '+expected[0].name).click();
+    await library.getByRole('searchbox').fill('Emby');
+    await library.locator('.back').click();
+    assert.equal(await cards.count(),expected.length);
+    assert.equal(await cards.first().locator('.sample img').count(),24);
     const launchPreview=async()=>{
       await cards.first().locator('.sample img').first().click();
       await page.locator('dialog.viewport:modal').waitFor();
@@ -145,10 +171,15 @@ try {
     assert.equal(await cards.count(),0);
     await button('清除筛选').click();
     assert.equal(await cards.count(),expected.length);
+    // Simulate a renamed project saved by Studio before image URLs had keys.
+    const studio=expected.find(t=>t.id==='sun-macos').icons.find(i=>i.key==='studio');
+    const legacy='/uploads/sunny-icons/'+studio.small+'.png';
+    await page.route(origin+legacy,route=>route.fulfill({status:204}));
+    const examples=[['4800','nas'],['4900','nas-storage'],['学习树','learning'],['example.invalid','studio']];
     let checked=0;
     for (const theme of expected) {
       await button('预览 '+theme.name).click();
-      assert.ok((await library.locator('.filter small').innerText()).startsWith(theme.author+' · '+theme.category+' · '+theme.icons.length+' 枚'));
+      assert.equal(await library.locator('.lead-title small').innerText(),String(theme.icons.length));
       const links=library.locator('a[download]');
       const decoded=await links.evaluateAll(nodes=>Promise.all(nodes.map(async a=>{
         const img=a.querySelector('img');
@@ -168,6 +199,34 @@ try {
       checked+=decoded.length;
       await button('应用 '+theme.name).click();
       await applied(theme);
+      await page.evaluate(({examples,legacy})=>{
+        for(const [title,key] of examples){
+          const card=document.querySelector('#valid').cloneNode(true);
+          card.id='example-'+key;
+          card.querySelector('.item-card-title').textContent=title;
+          const icon=document.createElement('div');
+          icon.className='item-icon';
+          if(key==='studio'){
+            const img=new Image();
+            img.src=legacy;
+            icon.append(img);
+          }
+          card.querySelector('.item-icon').replaceWith(icon);
+          document.querySelector('.sun-main').append(card);
+        }
+      },{examples,legacy});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      for(const [,key] of examples){
+        const selector='#example-'+key+' .item-icon';
+        const icon=page.locator(selector);
+        const row=theme.icons.find(i=>i.key===key);
+        if(row)await page.locator(selector+'['+marker+'="'+key+'"]').waitFor({state:'attached'});
+        assert.equal(await icon.evaluate(el=>getComputedStyle(el).backgroundImage),
+          row?'url("'+origin+base+'/'+fileFor(row)+'")':'none',theme.name+' '+key);
+      }
+      await page.locator('.item-card-box[id^="example-"]').evaluateAll(nodes=>nodes.forEach(n=>n.remove()));
+      assert.equal(await assist.count(),0);
+      if(!dock)assert.equal(await page.locator('.fixed-element button[aria-label="打开 Icon-themes"]').count(),1);
       await library.locator('.back').click();
     }
     assert.deepEqual(assets,new Set(expected.flatMap(t=>t.icons.map(fileFor))));
@@ -188,11 +247,17 @@ try {
         'url("'+origin+base+'/'+fileFor(pick)+'")');
       assert.equal(await replacement.textContent(),'?');
     };
+    await button('连接设置').click();
     await button('恢复原图').click();
     await skin.first().waitFor({state:'detached'});
     await button('应用 '+theme.name).click();
+    await applied(theme);
+    assert.equal(await assist.count(),0);
+    assert.doesNotMatch(await library.innerText(),/待匹配|未匹配|补齐/);
+    await button('连接设置').click();
+    await button('调整匹配').click();
     await assist.waitFor();
-    assert.deepEqual(await assist.getByLabel('选择待匹配卡片').locator('option').allTextContents(),['unmatched']);
+    assert.deepEqual(await assist.getByLabel('选择导航卡片').locator('option').allTextContents(),['unmatched']);
     const install=assist.getByRole('link',{name:/不想凑合.*安装 Docker 自己设计/});
     assert.equal(await install.getAttribute('href'),'https://github.com/xudong7587/Icon-themes#从源码安装');
     assert.equal(await install.getAttribute('target'),'_blank');
@@ -204,7 +269,7 @@ try {
     await button('音乐播放器').click();
     assert.equal(await keyword.inputValue(),'音乐播放器');
     assert.equal(await firstPick.getAttribute('aria-label'),'选用 Navidrome');
-    await button('复制提示词').click();
+    await button('自己去别的 AI 生成 · 复制提示词').click();
     await button('已复制提示词').waitFor();
     const prompt=await page.evaluate(()=>window.copiedPrompt);
     for(const part of ['unmatched','音乐播放器','iOS 4','256 × 256 PNG'])assert.ok(prompt.includes(part));
@@ -225,33 +290,61 @@ try {
     await page.reload();
     await chosen();
     await button('选择图标主题').click();
+    await button('连接设置').click();
     await button('调整匹配').click();
     await button('撤销此项匹配').click();
     await replacement.waitFor({state:'detached'});
     await applied(theme);
-    await button('稍后').click();
-    await button('1 个待匹配').waitFor();
+    await button('完成').click();
+    await assist.waitFor({state:'detached'});
     await page.reload();
     await applied(theme);
     await button('选择图标主题').click();
-    // "Later" survives reapplication to this theme. Other themes still offer help.
+    // Even for a completely new theme, choosing substitutes is opt-in.
     const other=expected.find(t=>t!==theme);
     await button('应用 '+other.name).click();
-    await assist.waitFor();
-    await button('应用 '+theme.name).click();
-    await button('1 个待匹配').waitFor();
+    await applied(other);
     assert.equal(await assist.count(),0);
-    await button('1 个待匹配').click();
+    await button('应用 '+theme.name).click();
+    await assist.waitFor({state:'detached'});
+    assert.equal(await assist.count(),0);
+    await button('连接设置').click();
+    await button('调整匹配').click();
     await assist.waitFor();
     await applied(theme);
+    await button('连接设置').click();
     await button('恢复原图').click();
     await skin.first().waitFor({state:'detached'});
     await page.reload();
     await button('选择图标主题').click();
     await cards.first().waitFor();
     assert.equal(await skin.count(),0);
+    await button('连接设置').click();
     assert.equal(await button('恢复原图').count(),0);
+    await button('取消').click();
     assert.equal(page.frames().length,1);
+    // Native picture links must also keep their corners with no active skin.
+    // Insert after load to catch stale scopes when Sun-Panel rebuilds a group.
+    await page.evaluate(()=>{
+      const main=document.querySelector('.sun-main');
+      for(const size of ['1x1','2x2','1x2']){
+        const icon='<div class="item-icon"><span class="n-image"><img alt=""></span></div>';
+        const body=size==='1x2'?'<div>'+icon+'</div><span>Title</span>':icon;
+        main.insertAdjacentHTML('beforeend','<div class="item-card-box item-card-size-'+size+'">'+
+          '<div class="item-card-content"><div class="app-icon"><div class="overflow-hidden">'+
+          body+'</div></div></div></div>');
+      }
+    });
+    for(const size of ['1x1','2x2','1x2']){
+      const base='.item-card-size-'+size+' ';
+      for(const part of ['.item-card-content','.overflow-hidden'])
+        assert.equal(await radius(base+part),size==='1x2'?'16px':'0px');
+      for(const part of ['.item-icon','.n-image','img'])assert.equal(await radius(base+part),'0px');
+    }
+    await page.locator('test-studio').evaluate(el=>el.remove());
+    assert.equal(await radius('.item-card-size-1x1 .item-card-content'),'16px');
+    assert.equal(await radius('.item-card-size-2x2 .overflow-hidden'),'16px');
+    assert.equal(await radius('.item-card-size-1x2 .item-icon'),'12px');
     await context.close();
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({filename,sha256:sha(bytes),themes:expected.length,decoded:checked,

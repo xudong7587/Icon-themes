@@ -201,8 +201,13 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
    if(!connected)return {connected:false,missing:[]};
    const active=new Set(nas?syncLocal():refresh().refs);
    const all=themes().filter(t=>JSON.parse(t.editor||'{}').style?.trim()).map(t=>({id:t.id,icons:JSON.parse(t.icons)}));
+   // The original marks collection only covers its published services. Use
+   // the install receipt and stable item IDs, even if the theme was renamed.
+   const original=nas?null:originalCoverage();
+   const expected=original?.keys && new Set(original.keys.map(key=>byIconKey(key)?.id));
    return {connected:true,missing:items().filter(i=>active.has(i.ref)).map(i=>({
-    id:i.id,name:i.title,themes:all.filter(t=>!t.icons[i.id]).map(t=>t.id)
+    id:i.id,name:i.title,themes:all.filter(t=>!t.icons[i.id] &&
+     (!expected || t.id!==original.theme || expected.has(i.id))).map(t=>t.id)
    })).filter(i=>i.themes.length)};
   }
   if(op.startsWith('match')){

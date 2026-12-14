@@ -19,6 +19,20 @@ const items=rows.slice(0,-1).map(({key,title,aliases})=>Object.freeze({key,name:
 const find=query=>rankIcons(items,query,registry);
 const keys=query=>find(query).map(hit=>hit.item.key);
 
+test('设备型号、学习树和本地卡片标题能在各套风格中搜到同一项目',()=>{
+  const registry=keywords(),projects=new Map([['studio',new Set(['example.invalid'])]]);
+  for(const theme of loadCatalog().filter(t=>t.builtin && t.platform==='sun')){
+    for(const [name,key] of [['４８００','nas'],['4900','nas-storage'],['学习树','learning'],['example.invalid','studio']]){
+      const [first]=rankIcons(theme.icons,name,registry,projects,{suggest:false});
+      if(theme.icons.some(item=>item.key===key)){
+        assert.equal(first?.item.key,key,theme.name+' '+name);
+        assert.equal(first.exact,true);
+      }else assert.ok(!first?.exact);
+    }
+  }
+  assert.equal(lookupService(registry,'example.invalid'),undefined);
+});
+
 test('名称、别名与标识优先，同功能的其他图标只作推荐',()=>{
   for (const name of ['Emby',' ＥＭＢＹ Server ','emby-server']) {
     assert.equal(lookupService(registry,name),registry.get('emby'));
@@ -58,6 +72,40 @@ test('允许一个字母的误拼，短词和无关查询不牵强匹配',()=>{
   for(const query of ['dc','9999','unrelated-service-42','无关的表情包','.*[]']) assert.deepEqual(find(query),[]);
   assert.deepEqual(find('　 ').map(hit=>hit.item),items);
   assert.deepEqual(rankIcons([], 'Emby',registry),[]);
+});
+
+test('项目标题、目录名称和目录别名参与模糊搜索，完整标题中的服务名靠前',()=>{
+  const renamed=[{key:'pan-sou',name:'收藏夹'},{key:'emby',name:'影音中心'},
+    {key:'private',title:'自建工具箱'},{key:'plex',name:'电影'}];
+  for(const [query,key,exact] of [['盘搜','pan-sou',true],['Emby Server','emby',true],
+    ['工具箱','private',false],['家庭ＥＭＢＹ影院','emby',false],['自建 Plex 影音','plex',false]]){
+    const hit=rankIcons(renamed,query,registry)[0];
+    assert.equal(hit?.item.key,key,query);
+    assert.equal(hit.exact,exact);
+  }
+  assert.deepEqual(rankIcons(renamed,'complex',registry),[]);
+});
+
+test('按已绑定的项目名查找替代图标，不改变目录及主题的自动匹配',()=>{
+  const projects=new Map([['lucky',new Set(['私有小网关','Home Gateway','Emby'])]]);
+  for(const [query,exact] of [['私有小网关',true],['小网关',false],['HOME-GATEWAY',true],['Home Gateawy',false]]){
+    const hit=rankIcons(items,query,registry,projects)[0];
+    assert.equal(hit?.item.key,'lucky',query);
+    assert.equal(hit.exact,exact);
+  }
+  assert.equal(rankIcons(items,'Emby',registry,projects)[0].item.key,'emby');
+  assert.deepEqual(find('私有小网关'),[]);
+  assert.equal(lookupService(registry,'私有小网关'),undefined);
+});
+
+test('在市场和详情中查找项目时不混入仅功能相似的替代项目',()=>{
+  const projects=new Map([['emby',new Set(['家庭观影中心'])]]);
+  const browse=query=>rankIcons(items,query,registry,projects,{suggest:false}).map(hit=>hit.item.key);
+  assert.deepEqual(browse('家庭观影中心'),['emby']);
+  assert.deepEqual(browse('emby server'),['emby']);
+  assert.deepEqual(browse('反代'),['lucky']);
+  assert.deepEqual(browse('Plex Media Server'),[]);
+  assert.ok(rankIcons(items,'家庭观影中心',registry,projects).some(hit=>hit.item.key==='jellyfin'));
 });
 
 test('全部内置主题均可按五类功能选择，缺少图稿时只返回当前主题的近似项',()=>{

@@ -49,22 +49,34 @@ function sharedTags(tags,related) {
   return shared.length===1 && !/[\u3400-\u9fff]/.test(shared[0]) ? [] : shared;
 }
 
-export function rankIcons(items,query,registry) {
+export function rankIcons(items,query,registry,projects,{suggest=true}={}) {
   const text=String(query??'').trim();
   if (!text) return items.map(item=>({item,reason:'',exact:false}));
   const phrase=fold(text.slice(0,256));
   const words=[...new Set(text.slice(0,256).split(/[\s,，、;；/|]+/u).map(terms).filter(Boolean))].slice(0,8);
   if (!words.length) return [];
   const whole=words.length===1 ? words[0] : terms(phrase);
-  const related=new Set((lookupService(registry,phrase,words)?.tags||[]).map(terms));
+  // A real card title can contain a service without spaces, e.g. 家庭Emby影院.
+  // Match whole Latin tokens only, so "complex" does not imply Plex.
+  const known=lookupService(registry,phrase);
+  const tokens=known?[]:text.slice(0,256).normalize('NFKC').toLowerCase().match(/[a-z0-9]{4,}/g)?.filter(t=>/[a-z]/.test(t))||[];
+  const service=known || (words.length>1 && lookupService(registry,phrase,words));
+  const related=new Set((service?.tags||[]).map(terms));
+  if(projects && !related.size)for(const [key,titles] of projects){
+    if([...titles].some(title=>fold(title)===phrase))
+      for(const tag of registry.get(key)?.tags||[])related.add(terms(tag));
+  }
   const hits=[];
   for (const item of items) {
     const row=registry.get(item.key);
-    const names=[item.key,item.name,...(item.aliases||[])].filter(Boolean).map(fold);
-    const exact=names.includes(phrase);
+    const names=new Set([item.key,item.name,item.title,...(item.aliases||[])].filter(Boolean).map(fold));
+    const own=names.has(phrase);
+    for(const alias of [row?.title,...(row?.aliases||[]),...(projects?.get(item.key)||[])])
+      if(alias)names.add(fold(alias));
+    const exact=names.has(phrase);
     const tags=row?.tags || item.tags || [];
     const fields=[...tags.map((tag,i)=>({value:terms(tag),reason:tag,primary:i===0})),
-      ...names.map(value=>({value:terms(value),reason:'名称相似'}))];
+      ...[...names].map(value=>({value:terms(value),reason:'名称相似'}))];
     let reason='',best=0;
     function match(word) {
       let top=0;
@@ -76,20 +88,24 @@ export function rankIcons(items,query,registry) {
       }
       return top;
     }
-    const direct=match(whole);
+    let direct=match(whole);
+    if(direct<88 && tokens.some(token=>names.has(token))){
+      best=direct=88;
+      reason='名称相似';
+    }
     // Avoid interpreting "Server" in a known alias as a second search.
     const parts=words.length>1 && !related.size ? words.map(match) : [];
     const split=parts.reduce((sum,value)=>sum+value,0)/words.length;
-    const shared=sharedTags(tags,related);
+    const shared=suggest?sharedTags(tags,related):[];
     // Prefer a whole phrase or multiple matching words over just one word.
     const similar=shared.length ? Math.min(85,30+shared.length*6+(shared[0]===tags[0]?15:0)) : 0;
-    const score=exact?1000:Math.max(direct,split,similar);
+    const score=own?1000:exact?900:Math.max(direct,split,similar);
     if (similar>best) reason=shared[0];
-    if (score) hits.push({item,score,exact,partial:parts.includes(0),reason:exact?'名称匹配':reason||shared[0]});
+    if (score) hits.push({item,score,exact,partial:!exact && parts.includes(0),reason:exact?'名称匹配':reason||shared[0]});
   }
   // A term may only exist on a missing service (e.g. a database engine).
   // Use that service's other tags only when there was no direct result.
-  if (!hits.length && !related.size) {
+  if (suggest && !hits.length && !related.size) {
     for (const row of registry.values()) {
       if (row.tags?.some(tag=>terms(tag)===whole)) for (const tag of row.tags) related.add(terms(tag));
     }
@@ -101,6 +117,6 @@ export function rankIcons(items,query,registry) {
   // A generic word like "player" should not mix music and video when a
   // complete match exists, but can still be useful in a limited collection.
   const complete=hits.filter(hit=>!hit.partial);
-  return (complete.length?complete:hits).sort((a,b)=>b.score-a.score)
+  return (complete.length || !suggest?complete:hits).sort((a,b)=>b.score-a.score)
     .map(({item,reason,exact})=>({item,reason,exact}));
 }

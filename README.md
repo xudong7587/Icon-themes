@@ -11,29 +11,31 @@
 | SunPanel | 6 套风格主题各 161 枚，另有「项目原标」136 枚 | 我的主题、主题市场、图标生成、Sun-Panel V2 微应用 |
 | 绿联 NAS | 5 套，每套 62 枚 | 我的主题、图标生成 |
 
-[工作室 1.2.0 和插件 1.5.0](https://github.com/xudong7587/Icon-themes/releases/tag/v1.2.0) 内置七套 SunPanel 主题。新增的[项目原标](docs/originals.md)收录公开项目的标志，覆盖全部 48 个必备应用，略过个人服务和缺少可靠图稿的项目。
+[工作室 1.2.1 和插件 1.5.4](https://github.com/xudong7587/Icon-themes/releases/tag/v1.2.1) 内置七套 SunPanel 主题。[项目原标](docs/originals.md)收录公开项目的标志，覆盖全部 48 个必备应用，略过个人服务和缺少可靠图稿的项目。
 
-只想取用 PNG 时，可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.0/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.0/sun-original-136-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
+只想取用 PNG 时，可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.1/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.1/sun-original-136-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
 
 ## 只想给导航页换图标
 
-在现有 Sun-Panel V2 中安装 [Icon-themes](docs/plugin.md) 并添加小部件，就能直接选用内置主题。无需另装工作室、提供 Token 或配置图片 API。点主题卡片上的任一预览图标可全屏浏览，点「应用」只改变当前浏览器内的图标外观。需要设计新图、保存自己的主题或批量写入服务器时，再部署下面的工作室。
+在现有 Sun-Panel V2 中安装 [Icon-themes](docs/plugin.md) 并添加小部件，就能直接选用内置主题。无需另装工作室、提供 Token 或配置图片 API。点主题卡片上的任一预览图标可全屏浏览，点环形箭头应用主题，只改变当前浏览器内的图标外观。需要设计新图、保存自己的主题或批量写入服务器时，再部署下面的工作室。
+
+1.5.4 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
 
 添加或编辑项目时，选择「图标风格 → 图片」，在「本地上传」右侧点「从 Icon-themes 获取」。标题可以稍后填写。比如搜「反代」选中 Lucky，再回到 Sun-Panel 保存。以后切换主题，这张卡片会跟着显示新主题的 Lucky。新主题缺少 Lucky 时，保留卡片已保存的图片。
 
-打开插件「设置」可选 GitHub 主题库或自己的工作室。没有完全匹配的卡片还可用「音乐播放器」「数据库管理」等标签在插件里补选图标。
+打开插件「设置」可选 GitHub 主题库或自己的工作室。没有完全匹配的卡片还可用「音乐播放器」「数据库管理」等标签在「设置 → 调整匹配」里补选图标。
 
-想自己生成时，可在插件里点击「复制提示词」。例如给电台生成一枚图标，可以使用下面这段。
+使用插件 1.5.1 或更新版本时，在「从 Icon-themes 获取」里输入项目名，点击「自己去别的 AI 生成 · 复制提示词」，即可粘贴到图片生成工具中。例如给电台生成一枚图标，可以使用下面这段。
 
 > 为我的网络电台设计一枚 iOS 4 复古拟物图标。以圆角方形收音机机身为主体，保留金属旋钮、扬声器网孔和细微倒角。左上柔光，短接触阴影。适合时将原 Logo 嵌入原有铭牌并沿用品牌色。不要额外角标、文字或水印。透明背景，正面居中，导出 256 × 256 PNG。
 
 ## 用 Docker 镜像安装
 
-在 Linux AMD64 主机上，将 [1.2.0 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.0/sunny-icon-studio-1.2.0-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.0/compose.yaml) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.0/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
+在 Linux AMD64 主机上，将 [1.2.1 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.1/sunny-icon-studio-1.2.1-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.1/compose.yaml) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.2.1/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-docker load -i sunny-icon-studio-1.2.0-linux-amd64.tar
+docker load -i sunny-icon-studio-1.2.1-linux-amd64.tar
 docker compose up -d
 docker compose exec studio cat /data/admin-password
 ```
@@ -121,7 +123,7 @@ docker compose -f compose.yaml -f compose.sunpanel.yaml up -d --build
 ```
 
 3. 在「系统设置 → SunPanel」填入同一实例根地址和目标用户的 OpenAPI Token，点击「保存连接」和「刷新应用列表」。即使填了服务地址，也仍需挂载数据库。工作室在挂载的数据库里校验 Token，只更新对应用户已匹配的普通链接卡片。数据库结构变化可能导致不兼容。
-4. 想在导航页直接换主题，请继续阅读[插件安装与配对](docs/plugin.md)。标准版使用宿主窗口，悬浮版从右下角打开。两版均可拖动左边缘调整宽度。
+4. 想在导航页直接换主题，请继续阅读[插件安装与配对](docs/plugin.md)。标准版从右上角打开，悬浮版从右下角打开。两版均可拖动左边缘调整宽度。
 
 ### 绿联 NAS
 

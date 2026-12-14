@@ -5,6 +5,7 @@ import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {createHost} from './host.mjs';
+import {loadCatalog} from '../../scripts/catalog.mjs';
 import {readIconBinding} from '../../scripts/catalog-binding.mjs';
 
 const legacy='data:image/webp;base64,AA==#icon-themes=sun-ios4';
@@ -35,11 +36,12 @@ try {
       return route.abort();
     });
     await page.addInitScript(()=>{
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}});
       window.testUserCache={get:async key=>key==='builtin-theme-v1'?localStorage.getItem('theme')||'sun-ios4':undefined,set:async()=>{}};
     });
     await page.goto(origin+'/'+variant);
     await page.locator('#valid .item-icon[data-sunny-'+(variant==='dock'?'dock-':'')+'icon]').waitFor();
-    await page.evaluate(()=>{
+    const mountForm=()=>page.evaluate(()=>{
       // A visually similar but unrelated upload must not receive a button.
       for (const native of [false,true]) {
         const modal=document.createElement('div');
@@ -59,11 +61,13 @@ try {
         document.body.append(modal);
       }
     });
+    await mountForm();
     const host=page.locator('#native-editor');
     const address=host.getByLabel('图像地址');
     const open=host.getByRole('button',{name:'从 Icon-themes 获取'});
     const picker=page.getByRole('dialog',{name:'从 Icon-themes 获取'});
     const search=picker.getByLabel('按功能或名称推荐图标');
+    const copy=picker.getByRole('button',{name:'自己去别的 AI 生成 · 复制提示词'});
     const lucky=picker.getByRole('button',{name:'选用 Lucky',exact:true});
     const exact=picker.getByRole('button',{name:'选用 Emby',exact:true});
     await open.waitFor();
@@ -102,9 +106,14 @@ try {
     await host.evaluate(el=>el.querySelector('form').prepend(el.radio));
     await open.click();
     assert.ok(await picker.locator('.pick-tile').count()>=161);
+    await copy.click();
+    await picker.getByText('请先在搜索框输入要生成的图标名称').waitFor();
+    assert.equal(await page.evaluate(()=>window.copied),undefined);
     await search.fill('不存在的服务关键词abc');
     await picker.getByRole('status').waitFor();
     assert.equal(await picker.locator('.pick-tile').count(),0);
+    await copy.click();
+    assert.match(await page.evaluate(()=>window.copied),/为「不存在的服务关键词abc」.*iOS 4.*256 × 256 PNG/);
     await picker.getByRole('button',{name:'清空关键词'}).click();
     assert.equal(await search.inputValue(),'');
     await search.fill('Lukcy');
@@ -145,6 +154,7 @@ try {
     await page.locator('test-studio').evaluate(widget=>widget.remove());
     await picker.waitFor({state:'detached'});
     await open.waitFor({state:'detached'});
+    assert.equal(await page.getByRole('button',{name:'打开 Icon-themes'}).count(),0);
     assert.equal(await address.inputValue(),value);
     assert.equal(await host.getByRole('button',{name:'本地上传'}).count(),1);
     // Simulate a persisted native card after reload. Its explicit service
@@ -160,10 +170,36 @@ try {
     },saved);
     const applied=page.locator('#valid .item-icon[data-sunny-'+(variant==='dock'?'dock-':'')+'icon=lucky]');
     await applied.waitFor();
+    await page.locator('#valid .item-card-title').evaluate(el=>el.textContent='家用入口');
+    await mountForm();
+    await open.click();
+    await search.fill('家用');
+    await lucky.waitFor();
+    await search.fill('Lucky');
+    await copy.click();
+    assert.match(await page.evaluate(()=>window.copied),/为「Lucky」.*反向代理.*macOS.*256 × 256 PNG/);
+    assert.ok(!(await page.evaluate(()=>window.copied)).includes('Emby'));
+    await page.keyboard.press('Escape');
     await page.locator('#valid .item-card-title').evaluate(el=>el.remove());
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert.equal(await applied.count(),1);
     assert.equal(await applied.locator('img').getAttribute('src'),saved);
+    // A second browser can identify a Studio write-back without a cached selection.
+    await page.addInitScript(()=>{localStorage.setItem('theme','no-override')});
+    await page.reload();
+    const files=loadCatalog().find(t=>t.id==='sun-macos').icons.slice(0,2).map(i=>'/uploads/sunny-icons/'+i.small+'.png');
+    await page.route('**/uploads/sunny-icons/*',route=>route.fulfill({status:204}));
+    await page.evaluate(paths=>{
+      for(const [index,id] of ['valid','wide'].entries()){
+        const img=new Image();
+        img.src=(index?location.origin:'')+paths[index];
+        document.getElementById(id).querySelector('.item-icon').replaceChildren(img);
+      }
+    },files);
+    await mountForm();
+    await open.click();
+    assert.equal(await picker.getByLabel('选择图标主题').locator('option:checked').innerText(),'Macos · 使用中');
+    await page.keyboard.press('Escape');
     assert.deepEqual(errors,[]);
     await page.close();
     console.log(variant,'native editor passed');

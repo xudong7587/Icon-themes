@@ -73,7 +73,72 @@ try {
     const shot=async name=>{if(artifacts)await page.screenshot({path:join(artifacts,mode+'-'+name+'.png')});};
     const launcher=button('选择图标主题').locator('img');
     assert.equal(await launcher.evaluate(async i=>{await i.decode();return i.naturalWidth;}),256);
-    await button('选择图标主题').click();
+    const shortcut=button('打开 Icon-themes');
+    if(dock){
+      assert.equal(await shortcut.count(),0);
+      await button('选择图标主题').click();
+    }else{
+      await shortcut.waitFor();
+      assert.equal(await shortcut.count(),1);
+      // Reproduce the normal dense grid, the host's edit mode and a missing
+      // toolbar without ever unmounting the last widget to hide a shortcut.
+      const grid=page.locator('.sun-main');
+      const tile=page.locator('test-studio');
+      await grid.evaluate(main=>{
+        const container=document.createElement('div');
+        container.className='item-card-container item-card-no-drag';
+        const item=main.querySelector('.item-card-box');
+        item.before(container);
+        container.append(item);
+      });
+      await shortcut.waitFor();
+      await tile.waitFor({state:'hidden'});
+      const container=grid.locator('.item-card-container');
+      await container.evaluate(el=>el.className='item-card-container item-card-move');
+      await tile.waitFor();
+      await container.evaluate(el=>el.className='item-card-container item-card-no-drag');
+      await tile.waitFor({state:'hidden'});
+      await grid.locator('.fixed-element').evaluate(bar=>bar.hidden=true);
+      await tile.waitFor();
+      await grid.locator('.fixed-element').evaluate(bar=>bar.hidden=false);
+      await tile.waitFor({state:'hidden'});
+      await shortcut.click();
+      await button('连接设置').click();
+      const desktop=page.getByRole('switch',{name:'显示桌面图标'});
+      assert.equal(await desktop.getAttribute('aria-checked'),'false');
+      await desktop.click();
+      await tile.waitFor();
+      assert.equal(await desktop.getAttribute('aria-checked'),'true');
+      await button('取消').click();
+      await shortcut.click();
+      assert.equal(await shortcut.locator('img').count(),0);
+      assert.deepEqual(await shortcut.locator('svg').evaluate(el=>[
+        el.getBoundingClientRect().width,el.getBoundingClientRect().height,
+        getComputedStyle(el).stroke,el.querySelectorAll('circle').length
+      ]),[21,21,'rgb(255, 255, 255)',4]);
+      for(const width of [1440,390,320,1440]){
+        await page.setViewportSize({width,height:940});
+        const rect=await shortcut.boundingBox();
+        assert.ok(rect.y>=0 && rect.y<60 && rect.x>=width-180 && rect.x+rect.width<=width);
+      }
+      await shortcut.press('Enter');
+      const narrow=page.locator('section.dock');
+      await narrow.locator('article').nth(5).waitFor();
+      const initial=await narrow.boundingBox();
+      assert.equal(initial.width,320);
+      assert.ok(initial.y>=(await shortcut.boundingBox()).y+42);
+      assert.match(await narrow.evaluate(el=>getComputedStyle(el).backdropFilter),/blur/);
+      await button('全屏').click();
+      assert.deepEqual(await narrow.boundingBox(),{x:8,y:8,width:1424,height:924});
+      await button('还原').click();
+      await narrow.locator('.sample img').first().click();
+      assert.deepEqual(await narrow.boundingBox(),{x:8,y:8,width:1424,height:924});
+      await narrow.locator('.back').click();
+      assert.deepEqual(await narrow.boundingBox(),initial);
+      await page.mouse.click(55,340);
+      await narrow.waitFor({state:'detached'});
+      await button('选择图标主题').click();
+    }
     const local=page.locator('.library');
     const rail=page.getByRole('separator',{name:'调整主题面板宽度'});
     const panel=page.locator('section[aria-label="图标主题"]');
@@ -106,6 +171,7 @@ try {
     await page.reload();
     await skin.nth(1).waitFor({state:'attached'});
     await button('选择图标主题').click();
+    await button('连接设置').click();
     await button('恢复原图').click();
     await skin.first().waitFor({state:'detached'});
     assert.equal(await page.locator('#valid span').evaluate(i=>getComputedStyle(i).visibility),'visible');
@@ -137,6 +203,8 @@ try {
     await url.fill(origin);
     await button('连接').click();
     const picker=page.frameLocator('iframe');
+    const coverageRequests=[];
+    page.on('request',r=>{if(r.url()===origin+'/picker/coverage')coverageRequests.push(r.url())});
     const code=await picker.locator('#themes strong').innerText();
     const [approve]=await Promise.all([context.waitForEvent('page'),picker.getByText('连接主题工作室',{exact:true}).click()]);
     await approve.fill('#password',password);await approve.click('button');
@@ -153,11 +221,19 @@ try {
       const box=el.getBoundingClientRect(), name=el.previousElementSibling.getBoundingClientRect();
       return box.left>=name.right && box.left-name.right<=8 && parseFloat(getComputedStyle(el).borderRadius)>=box.height/2;
     }));
-    await picker.getByText('补齐 Mock Gateway').waitFor();
+    assert.equal(await picker.locator('#gaps').count(),0);
+    assert.equal(await picker.getByText('补齐 Mock Gateway').count(),0);
+    assert.deepEqual(coverageRequests,[]);
     let writes=0;
     page.on('request',req=>{if(req.url()===origin+'/picker/apply')writes++});
     await card.locator('.apply-local').click();
     const suggest=page.getByRole('region',{name:'匹配替代图标'});
+    await button('查看与匹配').waitFor({timeout:20000});
+    assert.equal(await suggest.count(),0);
+    assert.equal(await page.locator('dialog.viewport:modal').count(),0);
+    await button('查看与匹配').click();
+    assert.equal(await suggest.count(),0);
+    await button('调整匹配').click();
     await suggest.waitFor({timeout:20000}).catch(async error=>{
       console.error(await page.locator('aside').allTextContents(),await card.locator('output').allTextContents());
       throw error;
@@ -222,6 +298,8 @@ try {
       await overview.locator('figure').first().waitFor();
       await rail.waitFor({state:'hidden'});
       assert.ok(await width()>beforeFull.width);
+      const viewport=page.viewportSize();
+      assert.deepEqual(await panel.boundingBox(),{x:8,y:8,width:viewport.width-16,height:viewport.height-16});
       assert.deepEqual(await summary(),collapsed);
       assert.equal(requests.length,1);
       assert.equal(requests[0].compact,true);
@@ -312,6 +390,7 @@ try {
       await button('连接设置').click();await button('取消配对').click();
       await picker.locator('#themes strong').waitFor();
     }
+    assert.deepEqual(coverageRequests,[]);
     await context.close();
     console.log(mode+' ZIP passed');
   }

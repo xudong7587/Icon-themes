@@ -1,6 +1,6 @@
-// Offline integration only. The store package uses the documented window API instead.
+// The optional dock variant uses a dedicated bottom-right launcher.
 import {ThemeCard as StandardCard} from './card.js';
-import {StudioPanel} from './themes.js';
+import {bindFloatingPanel} from './themes.js';
 
 export class ThemeCard extends StandardCard {
   connectedCallback() {
@@ -24,7 +24,7 @@ export class ThemeCard extends StandardCard {
     image.draggable = false;
     image.src = this.getAssetPath('icon.png');
     launcher.append(image);
-    launcher.onclick = this.toggle;
+    this.releasePanel=bindFloatingPanel(launcher,()=>this);
     document.body.append(launcher);
     this.launcher = launcher;
     this.tile = tile;
@@ -37,30 +37,8 @@ export class ThemeCard extends StandardCard {
       this.launcher.firstElementChild.src = this.getAssetPath('icon.png');
     }
   }
-  toggle = () => {
-    if (this.panel) return this.close();
-    this.host = document.createElement('div');
-    document.body.append(this.host);
-    this.panel = new StudioPanel(this.host, this, {
-      anchor: this.launcher, close: this.close, applied: () => location.reload()
-    });
-    window.addEventListener('pointerdown',this.outside,true);
-    this.launcher.setAttribute('aria-expanded', 'true');
-  };
-  outside = event => {
-    if (!this.panel || this.panel.expanded || this.panel.drag || event.button!==0 || !event.isPrimary) return;
-    const path=event.composedPath();
-    if (path.includes(this.host) || path.includes(this.launcher) || path.some(node=>node.localName==='dialog')) return;
-    this.close();
-  };
-  close = () => {
-    window.removeEventListener('pointerdown',this.outside,true);
-    this.panel?.destroy(); this.panel = null;
-    this.host?.remove(); this.host = null;
-    this.launcher?.setAttribute('aria-expanded', 'false');
-  };
   disconnectedCallback() {
-    this.close();
+    this.releasePanel?.();
     this.launcher?.remove();
     if (this.tile) this.tile.style.display = this.previousDisplay;
     super.disconnectedCallback();

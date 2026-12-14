@@ -2,24 +2,48 @@
 // micro-app contents or page data leave the page. Keep the native nodes intact.
 import {restore,registry} from './community.js';
 import {privateTheme} from './private-theme.js';
+import {artworkLookup} from './chooser-state.js';
 import {readIconBinding} from '../../scripts/catalog-binding.mjs';
 export const themes = __LOCAL_THEMES__;
+const artworkKey=artworkLookup(themes);
 const clients = new Set();
 const listeners = new Set();
 const cacheKey = 'builtin-theme-v1';
 const findTheme = id => themes.find(t => t.id === id);
 const slug = text => text.normalize('NFKC').trim().toLowerCase().replace(/[\s._·‐‑–—-]/gu, '');
 const marker = __DOCK__ ? 'data-sunny-dock-icon' : 'data-sunny-icon';
+// Sun-Panel rounds both the square card and its icon wrapper. On wide
+// cards the icon itself is rounded, and the outer card also contains text.
+// Keep the rule for native pictures even before a theme is selected.
+let iconStyle;
+function showFullIcons() {
+  const square = '.sun-main .item-card-box:is(.item-card-size-1x1,.item-card-size-2x2) > .item-card-content';
+  const link = '.sun-main .item-card-box > .item-card-content > .app-icon';
+  const art = `.item-icon:is([${marker}],:has(img))`;
+  iconStyle = document.createElement('style');
+  iconStyle.textContent = `
+    ${square}:has(> .app-icon .item-icon[${marker}], > .app-icon .item-icon img),
+    ${link} .overflow-hidden:has(> .item-icon[${marker}], > .item-icon img),
+    ${link} ${art},
+    ${link} .item-icon .n-image,
+    ${link} .item-icon img {
+      border-radius:0!important;
+      overflow:visible!important;
+      clip-path:none!important;
+      -webkit-mask:none!important;
+      mask:none!important;
+    }`;
+  document.head.append(iconStyle);
+}
 let current = '', version = 0, pending = false;
 let active;
-let overrides=new Map(), candidates=[], dismissed=false;
+let overrides=new Map(), candidates=[];
 const choiceKey=id=>'theme-picks-v1:'+id;
 // A fallback identifies the service on a card. Its artwork comes from the
-// active theme. Keep the "later" setting independent for each theme.
+// active theme.
 const bindingsKey='theme-card-services-v2';
 let available=new Set();
 export function unmatchedCards(){return candidates}
-export function offerMatches(){return !dismissed && candidates.some(c=>!c.key)}
 async function readChoices(theme,cache){
   const result=new Map();
   if(!theme)return {result};
@@ -36,19 +60,14 @@ async function readChoices(theme,cache){
     if(!shared && result.size) {
       try {await cache.set(bindingsKey,{links:[...result]});}catch{}
     }
-    return {result,dismissed:value?.dismissed===true};
+    return {result};
   }catch{return {result}}
 }
-async function saveChoices(cache,later=false){
+async function saveChoices(cache){
   try{
     if(!cache)throw Error();
-    if(later)await cache.set(choiceKey(current),{dismissed});
-    else await cache.set(bindingsKey,{links:[...overrides]});
+    await cache.set(bindingsKey,{links:[...overrides]});
   }catch{throw Error('本页已生效，浏览器未能保存图标匹配')}
-}
-export function dismissMatches(cache){
-  dismissed=true;
-  return saveChoices(cache,true);
 }
 export function chooseIcon(theme,targetId,key,cache){
   if(theme!==active || !candidates.some(c=>c.id===targetId))throw Error('卡片或主题已更改，请重新选择');
@@ -84,36 +103,60 @@ function reset() {
   for (const icon of painted) icon.removeAttribute(marker);
   painted.clear(); rules.clear(); ready.clear();
 }
-function repaint() {
-  if (!current || !sheet) return;
-  const next = new Set(), gaps=new Map();
+function* nativeCards() {
   for (const box of document.querySelectorAll('.sun-main .item-card-box')) {
     const link = box.querySelector(':scope > .item-card-content > .app-icon');
     if (!link) continue;
     const names = box.querySelector(':scope > .item-card-title') || link.querySelector('.n-ellipsis .font-semibold');
     const icons = link.querySelectorAll('.item-icon');
     if (icons.length !== 1) continue;
+    const raw=icons[0].querySelector('img')?.getAttribute('src');
+    const src=raw?.startsWith(location.origin+'/uploads/') ? raw.slice(location.origin.length) : raw;
+    const name=names?.textContent.trim(),binding=readIconBinding(src);
+    yield {box,icon:icons[0],name,src,binding,legacy:binding ? undefined : artworkKey(src)};
+  }
+}
+// Only index titles of cards actually bound on this page. Keep these extra
+// names in the picker, never in the public registry or automatic skin rules.
+export function projectAliases(sources) {
+  const projects=new Map();
+  function add(key,name){
+    if(!key || !name || name.length>256)return;
+    if(!projects.has(key))projects.set(key,new Set());
+    projects.get(key).add(name);
+  }
+  for(const {name,binding,src,legacy} of nativeCards()){
+    add(binding?.key || legacy,name);
+    if(sources && /^\/uploads\/sunny-icons\/[a-f0-9]{64}\.png(?:#icon-themes-key=[a-z0-9-]{1,64})?$/.test(src))
+      sources.push(src);
+  }
+  for(const {id,name} of candidates)add(overrides.get(id),name);
+  return projects;
+}
+function repaint() {
+  if (!current || !sheet) return;
+  const next = new Set(), gaps=new Map();
+  for(const {box,icon,name,binding,legacy} of nativeCards()){
     // A native choice survives title changes, hidden labels and duplicate
     // names. When this theme lacks the chosen key, keep the saved picture.
-    const src=icons[0].querySelector('img')?.getAttribute('src');
-    const binding=readIconBinding(src?.startsWith(location.origin+'/uploads/') ? src.slice(location.origin.length) : src);
     if(binding?.themeId===current)continue;
-    const name = names?.textContent.trim();
-    if(!binding?.key && !name)continue;
-    let key=binding?.key || rules.get(slug(name));
-    if(!key && name.length<=256){
+    const named=name && rules.get(slug(name));
+    let key=binding?.key || named || legacy;
+    if(!binding?.key && name && name.length<=256 && (!key || overrides.size)){
       // The host does not always expose a stable card ID. Never inspect the
       // associated URL. Group identical titles and show their count to the user.
       const group=box.closest('.item-card-group-box')
         ?.querySelector(':scope > .item-card-group-title-box .item-card-group-title-title')?.textContent.trim().slice(0,128);
       const id=JSON.stringify([group||'',name]);
       const choice=overrides.get(id);
-      if(available.has(choice))key=choice;
-      if(gaps.has(id))gaps.get(id).count++;
-      else gaps.set(id,{id,name,key,group,count:1});
+      // Respect an earlier manual pick even if a new alias was added.
+      if(choice)key=available.has(choice)?choice:undefined;
+      if(!key || choice){
+        if(gaps.has(id))gaps.get(id).count++;
+        else gaps.set(id,{id,name,key,group,count:1});
+      }
     }
     if (!key || !ready.has(key)) continue;
-    const icon = icons[0];
     if (icon.getAttribute(marker) !== key) icon.setAttribute(marker,key);
     next.add(icon);
   }
@@ -139,7 +182,6 @@ function install(theme,choices) {
   current = active?.id || '';
   candidates=[];
   overrides=choices?.result || new Map();
-  dismissed=!!choices?.dismissed;
   if (current) {
     const css = [];
     for (const row of theme.items) {
@@ -168,7 +210,6 @@ function install(theme,choices) {
   }
   notify();
 }
-export function countPainted() { return painted.size; }
 export async function changeTheme(id,cache,community) {
   const theme = findTheme(id) || (community?.saved && community.id===id ? community : undefined);
   if (id && !theme) throw Error('未找到内置主题');
@@ -186,6 +227,7 @@ export function attachCard(card) {
   if (clients.has(card)) return;
   clients.add(card);
   if (clients.size !== 1) return;
+  showFullIcons();
   const started = version;
   const cache = card.spCtx?.api?.localCache?.user;
   cache?.get(cacheKey).then(async id=>{
@@ -196,5 +238,8 @@ export function attachCard(card) {
 }
 export function detachCard(card) {
   clients.delete(card);
-  if (!clients.size) install();
+  if (!clients.size) {
+    iconStyle?.remove(); iconStyle = undefined;
+    install();
+  }
 }
