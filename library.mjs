@@ -3,7 +3,7 @@ import {sunThemeOrder,loadCatalog,assetBytes,normalizeKeyword,keywords,matchSugg
 import {canonical,checkIndex,indexURL,readParts,readPreview} from './scripts/catalog-market.mjs';
 import {hash,readGitHub,validateArtwork} from './scripts/catalog-share.mjs';
 import {PNG} from 'pngjs';
-import {previousIos4} from './scripts/catalog-ios4.mjs';
+import {previousBuiltins,earlierBuiltins} from './scripts/catalog-previous.mjs';
 
 let cache;
 function catalog(){
@@ -105,7 +105,7 @@ function community(repo,registry,reserved,read){
   }
   return {index,currentIndex,find,preview,download,checkCurrent};
 }
-export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=process.env.MARKET_REPO||'',read=readGitHub}){
+export function library({db,nas,storeFile,picture,items,bundles=catalog(),marketRepo=process.env.MARKET_REPO||'',read=readGitHub}){
   const available=bundles.filter(t=>t.platform===(nas?'nas':'sun'));
   db.exec(`CREATE TABLE IF NOT EXISTS catalog_installs(
     slug TEXT PRIMARY KEY,version INTEGER NOT NULL,theme INTEGER);
@@ -208,6 +208,7 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
   // Add new drawings only to an installation with the complete original set.
   // Never infer ownership from its title or replace a customized drawing.
   const original=nas?[]:matchSuggestions().filter(s=>s.batch===0).map(s=>s.key);
+  const priorKeys=new Set(db.prepare('SELECT key FROM catalog_keys').all().map(r=>r.key));
   function extendOriginal(t,installed){
     if(nas||!installed.theme||installed.version!==t.version||t.icons.length<=original.length)return;
     const row=db.prepare('SELECT * FROM themes WHERE id=?').get(installed.theme);
@@ -216,7 +217,9 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
     if(Object.keys(icons).length!==original.length ||
        !original.every(key=>icons[byKey.get(key)?.id]))return;
     const added=t.icons.filter(i=>!original.includes(i.key));
-    if(added.length+original.length!==t.icons.length)return;
+    // A 161-item installation pruned to 67 still has the later catalog
+    // keys. Do not mistake that selection for a pre-expansion installation.
+    if(added.length+original.length!==t.icons.length||added.some(i=>priorKeys.has(i.key)))return;
     db.exec('BEGIN IMMEDIATE');
     try{
       editor.details??={};
@@ -233,35 +236,60 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
       db.exec('COMMIT');
     }catch(err){db.exec('ROLLBACK');throw err}
   }
-  function updateIos4(t,installed){
-    if(t.id!=='sun-ios4'||t.version!==2||![1,2].includes(installed.version)||!installed.theme)return;
-    const row=db.prepare('SELECT id,icons FROM themes WHERE id=?').get(installed.theme);
-    if(!row||receipts.all().some(r=>r.theme===row.id&&r.slug!==t.id))return;
-    const icons=JSON.parse(row.icons);
-    const repairs=[];
-    for(const i of t.icons){
-      const prior=previousIos4.get(i.key);
-      if(!prior)continue;
-      const mapped=byKey.get(i.key);
-      if(mapped&&installed.version===2)continue;
-      // Early installations could bind an app directly to a Sun-Panel card
-      // before a catalog key existed. Recover only a unique known name with
-      // the matching original bytes, never an ambiguous or reassigned card.
-      const item=mapped||resolveItem(i.title);
-      if(!item||!prior.includes(icons[item.id]))continue;
-      if(!mapped&&db.prepare('SELECT 1 FROM catalog_keys WHERE item=?').get(item.id))continue;
-      repairs.push({i,item,mapped});
-    }
-    if(!repairs.length&&installed.version===2)return;
+  // Only the release with re-cut artwork upgrades known, unchanged files
+  // in place. Other market editions retain the explicit "save as new" flow.
+  function updateOutlines(t,installed){
+    const previous=previousBuiltins[t.id];
+    if(nas||!previous||!installed.theme||t.version!==previous.version+1||
+       installed.version<1||installed.version>t.version)return;
+    // Earlier iOS4 upgrades could miss a card that had no unique binding.
+    const legacyOnly=installed.version===t.version;
+    if(legacyOnly&&t.id!=='sun-ios4')return;
     db.exec('BEGIN IMMEDIATE');
     try{
-      for(const {i,item,mapped} of repairs){
+      const row=db.prepare(`SELECT t.id,t.icons FROM themes t JOIN catalog_installs c ON c.theme=t.id
+        WHERE c.slug=? AND c.version=? AND t.id=?
+        AND NOT EXISTS(SELECT 1 FROM catalog_installs other WHERE other.theme=t.id AND other.slug<>c.slug)`)
+        .get(t.id,installed.version,installed.theme);
+      if(!row){db.exec('ROLLBACK');return}
+      const icons=JSON.parse(row.icons);
+      const conflict=db.prepare('SELECT 1 FROM catalog_keys WHERE (item=? AND key<>?) OR (key=? AND item<>?)');
+      let changed=false;
+      for(const i of t.icons){
+        const earlier=earlierBuiltins[t.id]?.get(i.key);
+        if(legacyOnly&&!earlier)continue;
+        const mapped=byKey.get(i.key);
+        if(legacyOnly&&mapped)continue;
+        const item=mapped||resolveItem(i.title);
+        if(!item||conflict.get(item.id,i.key,i.key,item.id))continue;
+        if(item.ref?.startsWith('catalog:')&&item.ref!=='catalog:'+i.key)continue;
+        const old=icons[item.id];
+        if(!old||old===i.master)continue;
+        const shipped=!legacyOnly&&previous.icons[i.key]?.includes(old);
+        // A bound item deliberately switched back to a v1 drawing after
+        // the v2 replacement is a user choice, not a missed upgrade.
+        const legacyMatch=(!mapped||installed.version===1)&&earlier?.includes(old);
+        if(!shipped&&!legacyMatch)continue;
+        // A user may have edited the exported hard link in place without
+        // changing the identifier in SQLite. Check the stored bytes too.
+        if(picture){
+          const file=picture(old);
+          if(!file||hash(file.bytes)!==old)continue;
+        }
         if(!mapped)db.prepare('INSERT INTO catalog_keys VALUES(?,?)').run(i.key,item.id);
         storeArtwork(i);
         icons[item.id]=i.master;
+        changed=true;
       }
-      db.prepare('UPDATE themes SET icons=? WHERE id=?').run(JSON.stringify(icons),row.id);
-      db.prepare('UPDATE catalog_installs SET version=? WHERE slug=?').run(t.version,t.id);
+      if(changed){
+        // Keep the old content-addressed files and a receipt for rollback.
+        db.exec(`CREATE TABLE IF NOT EXISTS catalog_outline_backups(
+          slug TEXT,theme INTEGER,version INTEGER,icons TEXT,PRIMARY KEY(slug,theme,version))`);
+        db.prepare('INSERT OR IGNORE INTO catalog_outline_backups VALUES(?,?,?,?)')
+          .run(t.id,row.id,installed.version,row.icons);
+        db.prepare('UPDATE themes SET icons=? WHERE id=?').run(JSON.stringify(icons),row.id);
+      }
+      if(!legacyOnly)db.prepare('UPDATE catalog_installs SET version=? WHERE slug=?').run(t.version,t.id);
       db.exec('COMMIT');
     }catch(err){db.exec('ROLLBACK');throw err}
   }
@@ -270,7 +298,7 @@ export function library({db,nas,storeFile,items,bundles=catalog(),marketRepo=pro
     const installed=bySlug.get(t.id);
     if(!installed)install(t,true);
     else {
-      updateIos4(t,installed);
+      updateOutlines(t,installed);
       extendOriginal(t,bySlug.get(t.id));
     }
   }

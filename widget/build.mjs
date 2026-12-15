@@ -8,6 +8,7 @@ import {components} from './config/components.config.js';
 import sharp from 'sharp';
 import {assetBytes, loadCatalog, keywords} from '../scripts/catalog.mjs';
 import {indexURL} from '../scripts/catalog-market.mjs';
+import {previousBuiltins,earlierBuiltins} from '../scripts/catalog-previous.mjs';
 
 const apiVersion = JSON.parse(readFileSync('node_modules/@sun-panel/micro-app/package.json')).version;
 const repo=process.env.MARKET_REPO || '';
@@ -35,13 +36,22 @@ const bundled = loadCatalog().filter(t=>t.platform==='sun' && t.builtin).map(t=>
   items:t.icons.map(({key,title,aliases,small}) => {
     const file='icons/'+small+'.webp';
     assets.set(file, small);
-    return {key,name:title,aliases,file};
+    const previous=[previousBuiltins[t.id]?.icons[key]?.[1],earlierBuiltins[t.id]?.get(key)?.[1]]
+      .filter(hash=>hash && hash!==small);
+    return {key,name:title,aliases,file,previous:previous.length?previous:undefined};
   })
 }));
 const queue=[...assets];
 // Only the native picker uses these pre-encoded files. Keep a single primary
 // item per service for the gallery, automatic matching and preview preloads.
 const alternatives=JSON.parse(readFileSync('alternatives.json','utf8'));
+// Look up the previous WebP by the revised asset hash at build time.
+// Reordering alternatives later must never redirect a saved choice.
+const previous=JSON.parse(readFileSync('src/previous-alternatives.json','utf8'));
+for(const [id,old] of Object.entries(previous)){
+  if(!/^[a-f0-9]{64}$/.test(id) || typeof old!=='string' || !/^[a-f0-9]{64}$/.test(old) || id===old)
+    throw Error('备选图历史摘要无效');
+}
 const files=new Set(readdirSync('alternatives',{withFileTypes:true}).map(entry=>{
   if(!entry.isFile())throw Error('备选图目录只能包含普通文件');
   return entry.name;
@@ -53,6 +63,12 @@ for(const [slug,rows] of Object.entries(alternatives)){
     const item=theme.items.find(i=>i.key===key);
     if(!item || !Array.isArray(ids) || !ids.length || new Set(ids).size!==ids.length)
       throw Error('备选图项目无效或重复 '+slug+'/'+key);
+    const prior=ids.map(id=>previous[id] || null);
+    const known=prior.filter(Boolean);
+    if(known.length){
+      if(new Set([...ids,...known]).size!==ids.length+known.length)throw Error('备选图历史摘要冲突 '+slug+'/'+key);
+      item.previousAlternatives=prior;
+    }
     item.alternatives=ids.map(id=>{
       if(typeof id!=='string' || !/^[a-f0-9]{64}$/.test(id))throw Error('备选图标识无效');
       const file='icons/'+id+'.webp';
@@ -70,7 +86,7 @@ if(files.size)throw Error('备选图目录有未登记的文件 '+[...files][0])
 await Promise.all(Array.from({length:4}, async()=>{
   while(queue.length){
     const [name,id]=queue.pop(),bytes=assetBytes(id,256);
-    assets.set(name, await sharp(bytes).webp({quality:54,alphaQuality:69,effort:6}).toBuffer());
+    assets.set(name, await sharp(bytes).webp({quality:57,alphaQuality:100,effort:4}).toBuffer());
   }
 }));
 for (const dock of [false, true]) {

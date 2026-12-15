@@ -3,12 +3,13 @@
   "license": "GPL-3.0-only",
   "private": true,
   "type": "module",
-  "version": "1.7.0",
+  "version": "1.7.2",
   "scripts": {
     "pack": "node build.mjs",
     "test": "npm run pack && node --test test/*.test.mjs",
     "test:ui": "node test/browser.mjs",
     "test:standalone": "node test/standalone.mjs",
+    "test:paint": "node test/first-paint.mjs",
     "test:editor": "node test/editor.mjs",
     "test:market": "node test/market.mjs"
   },

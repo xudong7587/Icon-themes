@@ -1,8 +1,25 @@
-# 参与主题共建
+# 参与 SunPanel 图标开发
 
-主题市场接受 SunPanel 主题。你可以给已有主题补一枚图标、补充一个名称别名，也可以投稿整套新设计。绿联主题随工作室提供，暂不进入市场。
+想先做一枚图，可以从下表选一条路径。已有画稿可以直接使用，不要求安装工作室或接入图片服务。需要生成时，请看[提示词体系与六套风格模板](docs/prompts.md)。绿联主题随工作室提供，暂不进入市场。
 
-作者自己保存作品，主项目只收录审核通过的清单链接。普通安装者不需要 GitHub 账号。作者可使用独立公开仓库或模板 fork，无需把仓库令牌交给工作室。
+| 想做什么 | 要准备什么 | 交到哪里 |
+| --- | --- | --- |
+| 改善匹配 | 应用标识、确切别名或功能标签。新应用再补用途与图形建议 | 在主仓库提 Pull Request，修改[应用表](catalog/keywords.json)和相应的[说明](catalog/suggestions.json) |
+| 补一枚默认图或备选图 | 目标主题、应用标识、用途、透明 PNG、亮暗预览、来源和许可 | [交给原主题作者](#只想补一枚图或别名)，内置图可在[项目 Issues](https://github.com/xudong7587/Icon-themes/issues/new)提交 |
+| 发布新社区主题 | [48 项必备图稿](#新主题至少覆盖这-48-项)、清单和分片 | [从工作室导出](#从工作室导出)或[用已有 PNG 打包](#用已有-png-打包)，在作者仓库发布后[申请审核](#发起投稿) |
+
+## 图标如何匹配
+
+例如 `sun-macos` 和 `sun-frosted` 各有一张 `gitea`。主题 ID 区分画风，应用标识 `key` 区分项目。点「从 Icon-themes 获取」并在 Sun-Panel 保存后，图片地址会携带所选标识。即使把卡片改名为「我的仓库」，换主题时也能按 `gitea` 找图。新主题缺图时仍保留已保存的图片。
+
+内置主题的[清单](catalog/themes)按应用标识引用默认 PNG 的内容摘要。打包时，微应用把默认图转成 WebP，再按[备选索引](widget/alternatives.json)将同一项目的其他画法放在一起。自动匹配使用默认图，手选的备选另记图稿摘要。工作室的生成候选只用于选稿，不会自动进入微应用。社区清单中每个应用只有一张图，不能把备选当成新应用重复登记。
+
+## 制作和验收
+
+1. 在工作室「图标生成 → SunPanel 图标 → 匹配新图标」填写名称和功能，选择缺图的主题。已有图可在「我的主题」中编辑，点对应行的「生成三张」。先挑一枚检查，满意后再保存，试稿可「保存为新主题」。
+2. 三联图按水平方向等分三格，逐格检查透明通道。去掉相邻残片、浅色底和轮廓外的光晕。保留杯柄孔洞、标志负空间、玻璃内部的半透明层。不要直接套用圆角蒙版处理异形物件。
+3. 内置图将可见主体等比缩放到长边 240 像素，放在 256 × 256 透明画布中央，长边方向两端各留 8 像素。市场接受 256 × 256 的 8 位 RGBA PNG，非隔行，只含 `IHDR`、`IDAT`、`IEND` 块，每张最多 288 KiB。
+4. 在白底和近黑底分别看 256 像素原图与 32 像素小图，和同套其他图并排核对视觉大小。每张备选也要检查。若有测试实例，再试按名称、别名和功能搜索，选图保存，改名，换主题并切回。
 
 ## 功能标签
 
@@ -49,6 +66,25 @@ docker compose cp studio:/data/share-tide-1 ../share-tide-1
 
 每次使用一个新目录。请检查图标、公开名称、署名和授权，再将输出目录中的 `theme.json` 和全部 `part-*.json` 一起提交到自己的公开仓库。整套导出只读 256 × 256 PNG，生成四张 64 × 64 预览，未登记的私人应用不会上传。缺少必备图标、重名或图稿损坏时先按提示修正。旧双尺寸导出和 `catalog-pack.mjs` 仅供维护者本地整理，禁止将包含原图的备份用作公开投稿。
 
+## 用已有 PNG 打包
+
+手绘或用其他工具做完整套后，可以直接调用工作室的打包函数。在源码根目录用 Node.js 24 执行 `npm ci`。将要发布的文件放在 `.local/tide-png/`，文件名必须是标准标识加 `.png`，例如 `emby.png`。替换示例中的主题 ID、名称、署名、分类和版本号，选择尚不存在的输出目录。
+
+```sh
+node --input-type=module <<'JS'
+import {readdirSync, readFileSync} from 'node:fs'
+import {writeTheme} from './scripts/catalog-share.mjs'
+const dir = '.local/tide-png'
+const icons = readdirSync(dir).filter(file => file.endsWith('.png')).sort()
+  .map(file => ({key: file.slice(0, -4), bytes: readFileSync(dir + '/' + file)}))
+writeTheme('.local/share-tide-1', {
+  id: 'sun-tide', name: '潮汐', author: '公开署名', category: '玻璃', version: 1
+}, icons)
+JS
+```
+
+该命令只在本机生成文件，按名称排序后的前四张会用作预览。确认没有私人图稿，公开仓库只放 `.local/share-tide-1/` 中的清单和分片以及必要的署名、许可说明。使用自己的主题 ID，勿占用已收录的社区或内置 ID。
+
 ## 发起投稿
 
 在 GitHub 打开 `theme.json` 后按 **Y**，复制带 40 位提交编号的[永久链接](https://docs.github.com/en/repositories/working-with-files/using-files/getting-permanent-links-to-files)。仓库根目录可直接使用，也可放到最多五层的子目录，每层使用英文字母、数字、下划线或连字符。
@@ -59,7 +95,7 @@ docker compose cp studio:/data/share-tide-1 ../share-tide-1
 
 ## 只想补一枚图或别名
 
-单图投稿不要求完成整套，例子只导出 `immich.png`，上限为 256 × 256。先确认应用标识和目标主题，再把文件发给该主题的作者，由作者整合进下一版。
+单图投稿不要求完成整套。已有符合规格的 PNG 可以直接交稿。若在工作室制作，先用[导出命令](#从工作室导出)里的两条 `--list` 核对编号。下例只导出 `immich.png`。这里的 `--key` 由你指定，务必确认它与所选图稿对应。
 
 ```sh
 docker compose exec -T studio node scripts/catalog-export.mjs --market \
@@ -67,7 +103,11 @@ docker compose exec -T studio node scripts/catalog-export.mjs --market \
 docker compose cp studio:/data/share-immich ../share-immich
 ```
 
-若只是多一种叫法，在 [关键词表](catalog/keywords.json) 对应的 `aliases` 中补充通用名称。全新应用应先通过主仓库贡献新的关键词和[说明](catalog/suggestions.json)，新应用默认选填。不要公开私有站点地址、参考图、会话、提示词、密钥、原图库或数据库。
+交稿时可以这样写，并附上 PNG 和深浅两张预览。
+
+> 我为 Macos（`sun-macos`）绘制了一枚 Gitea（`gitea`）备选图。请保留当前默认图。图稿来源为［作品链接］，署名为［公开署名］，允许再分发的依据是［许可或授权说明］。
+
+若只是多一种叫法，在[关键词表](catalog/keywords.json)对应的 `aliases` 中补充通用名称。全新应用应先通过主仓库贡献新的关键词和[说明](catalog/suggestions.json)，新应用默认选填。不要公开私有站点地址、参考图、会话、私人提示词、密钥、原图库或数据库。
 
 ## 本机验证
 

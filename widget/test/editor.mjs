@@ -99,6 +99,23 @@ try {
       assert.ok((await picker.boundingBox()).height<full.height-70);
       const filtered=await search.boundingBox();
       assert.ok(Math.abs(control.y-filtered.y)<1 && Math.abs(control.x-filtered.x)<1);
+      const develop=picker.getByRole('button',{name:'参与图标开发'});
+      const guide=picker.getByRole('region',{name:'参与 SunPanel 图标开发'});
+      await develop.press('Enter');
+      await guide.waitFor();
+      assert.equal(await develop.getAttribute('aria-expanded'),'true');
+      assert.match(await guide.innerText(),/固定标识[\s\S]*256 × 256[\s\S]*48 个必备应用[\s\S]*审核通过/);
+      assert.ok(await picker.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+      assert.ok(await guide.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+      for(const [name,file] of [['贡献指南','CONTRIBUTING.md'],['提示词体系','docs/prompts.md']]){
+        const link=guide.getByRole('link',{name:new RegExp(name)});
+        assert.equal(await link.getAttribute('href'),'https://github.com/xudong7587/Icon-themes/blob/main/'+file);
+        assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
+      }
+      if(artifacts)await picker.screenshot({path:join(artifacts,variant+'-develop-'+width+'.png')});
+      await develop.click();
+      await guide.waitFor({state:'detached'});
+      assert.equal(await search.inputValue(),'反代');
       await page.keyboard.press('Escape');
       await picker.waitFor({state:'detached'});
       assert.equal(await address.inputValue(),'/original.png');
@@ -249,6 +266,22 @@ try {
     assert.equal(await address.inputValue(),selected);
     await showNative(selected);
     await page.locator('#valid .item-icon['+marker+']').waitFor({state:'detached'});
+    // Simulate an existing card from 1.7.1. Its old WebP fragment must
+    // resolve to the cleaned variant without rewriting the native field.
+    const previous=selected.split('&alt=')[0]+'&alt=720c6e00dc887c1f9ce60ac5d068f4cf5fae0eb9d405f1575e6f5c14e4d0eae9';
+    await showNative(previous);
+    await page.locator('#valid .item-icon['+marker+'^="icon-themes@"]').waitFor();
+    assert.ok((await shown.evaluate(el=>getComputedStyle(el).backgroundImage)).includes(altUrl));
+    assert.equal(await shown.locator('img').getAttribute('src'),previous);
+    await address.fill(previous);
+    await open.click();
+    assert.equal(await alternate.getAttribute('aria-pressed'),'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await address.inputValue(),previous);
+    const unknown=previous.split('&alt=')[0]+'&alt='+'f'.repeat(64);
+    await showNative(unknown);
+    await page.locator('#valid .item-icon['+marker+']').waitFor({state:'detached'});
+    assert.equal(await shown.locator('img').getAttribute('src'),unknown);
     // A same-ID ordinary key must be repainted on a same-theme revision.
     await showNative(selected.split('&alt=')[0]);
     await page.locator('#valid .item-icon['+marker+'=icon-themes]').waitFor();

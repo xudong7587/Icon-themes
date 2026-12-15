@@ -349,14 +349,34 @@ async function market(){
  const box=page('主题市场','market');box.className='market-panel panel';
  await mountMarket(box,{request:(op,data)=>request('/sun/'+op,data),onOpen:id=>{scope='sun';return themes(id)}});
 }
+function contributionGuide(){
+ const guide=el('details',undefined,'contribution-guide');
+ guide.append(el('summary','参与 SunPanel 图标开发'));
+ for(const [title,text] of [
+  ['图标怎样匹配','同一应用在各套主题里共用一个标识，例如 Gitea 对应 gitea。微应用按标识换图，别名帮助识别项目，功能标签帮助搜索。'],
+  ['制作与检查','缺图时用「匹配新图标」。重画已有图时，在「我的主题」编辑并点「生成三张」。三选一后保存。导出 256 × 256 透明 PNG，在深浅背景检查白边、光晕和残片。'],
+  ['补一枚图','为内置主题补图时，将主体按比例缩放到长边 240 像素并居中。把 PNG、目标主题、应用标识、来源和授权发给主题作者，注明用作默认图或备选。'],
+  ['发布整套主题','为 48 个必备应用分别绘图。按投稿指南导出清单和分片，放入自己的公开仓库。在「主题市场 → 投稿主题」粘贴固定提交的 theme.json 链接，到 GitHub 确认创建 Issue。审核通过后，其他人就能在市场安装。']
+ ]){
+  const line=el('p');line.append(el('strong',title),text);guide.append(line);
+ }
+ const links=el('div',undefined,'guide-links');
+ for(const [title,path] of [['投稿指南','CONTRIBUTING.md'],['提示词体系','docs/prompts.md']]){
+  const link=el('a',title+' ↗','inline-link');
+  link.href='https://github.com/xudong7587/Icon-themes/blob/main/'+path;
+  link.target='_blank';link.rel='noopener noreferrer';links.append(link);
+ }
+ guide.append(links);
+ return guide;
+}
 function tutorial(){
  const content=dialog('第一次制作图标');
  const steps=el('ol',undefined,'tutorial-steps');
  const topics=[
-  ['先看看内置主题','打开「我的主题」预览图标。要应用到 SunPanel，先在系统设置连接并同步应用列表。已有主题可以直接使用。'],
+  ['先看看内置主题','打开「我的主题」预览图标。工作室升级时会更新未经修改的 SunPanel 内置图标，保留你的修改，跳过已删除的图标。'],
   ['配置图片服务','在「系统设置 → 图片服务」填写自己的 API Key。生成时会把名称、功能、提示词和所选参考图发送给 OpenAI，可能产生费用。'],
   ['选择生成方式','制作新风格选「生成整套主题」。已有主题缺少应用时选「匹配新图标」，填名称和功能，按需上传参考图。'],
-  ['每套挑一张','选择一个或多个主题。每套得到 3 个候选，选好后保存到原主题。回到「我的主题」点应用，才会替换设备图标。']
+  ['每套挑一张','每套生成 3 个候选，选好后保存。要写入 SunPanel，请先在系统设置连接并同步应用列表，再到「我的主题」点「应用」并确认。']
  ];
  topics.forEach(([title,text],i)=>{
   const row=el('li'),details=el('div');
@@ -365,7 +385,7 @@ function tutorial(){
  const actions=el('div',undefined,'guide-actions');
  const next=fn=>()=>{$('sheet').close();fn?.()};
  actions.append(button('先看主题',next(()=>$('gallery').click())),button('匹配新图标',next(()=>matchIcon())),button('配置图片服务',next(()=>{settingsSection='image';$('preferences').click()}),'mini-btn primary'));
- content.append(steps,actions);
+ content.append(steps,contributionGuide(),actions);
 }
 
 let settingsSection='image';

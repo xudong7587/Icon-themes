@@ -1,12 +1,26 @@
 import {lookupService} from './recommend.js';
 import {readStudioIcon} from '../../scripts/catalog-binding.mjs';
 
+// A card stores the SHA of the selected WebP. Only a known revision in
+// this exact service's set can stand in for its original embedded picture.
+export function revisedAlternate(item,alt) {
+  if(!alt || !item?.previousAlternatives)return;
+  const index=item.previousAlternatives.indexOf(alt);
+  if(index>=0)return item.alternatives[index];
+}
+
+function* artwork(themes) {
+  for(const theme of themes)for(const {key,file,previous} of theme.items){
+    if(file)yield {theme,key,file};
+    for(const hash of previous||[])yield {theme,key,file:'icons/'+hash+'.webp'};
+  }
+}
+
 // Earlier Studio exports have no service fragment. Recover the service
 // from a bundled image only if every use of those pixels agrees on its key.
 export function artworkLookup(themes) {
   const owners=new Map();
-  for(const theme of themes)for(const {key,file} of theme.items) {
-    if(!file)continue;
+  for(const {key,file} of artwork(themes)) {
     if(!owners.has(file))owners.set(file,key);
     else if(owners.get(file)!==key)owners.set(file,undefined);
   }
@@ -31,7 +45,7 @@ export function writtenTheme(themes,sources) {
   }
   if(!files.size || (!latest && files.size<2))return;
   const owner=new Map();
-  for(const theme of themes)for(const {file} of theme.items) {
+  for(const {theme,file} of artwork(themes)) {
     if(!files.has(file))continue;
     owner.set(file,owner.has(file)&&owner.get(file)!==theme?null:theme);
   }
@@ -83,6 +97,6 @@ export function singlePrompt({theme,name,query,fromChip,projects},registry,theme
     (service && service.title!==target?'对应项目为「'+service.title+'」。':'')+
     (purpose?'核心功能为「'+purpose+'」。':'')+style+
     '如果没有明确的品牌标识，用一个能表达核心功能的简洁图形代替。'+
-    '正面居中，主体完整，占画布约 90%，缩小后轮廓仍清晰。画布 1:1，轮廓外背景完全透明，边缘干净，无烟雾、白边或棋盘格。'+
+    '正面居中，主体完整，占画布约 90%，缩小后轮廓仍清晰。画布 1:1，轮廓外背景完全透明，高光留在轮廓内，边缘无光晕、杂点、烟雾、白边或棋盘格。'+
     '只输出一枚 256 × 256 PNG 图标，不加额外文字、水印、角标或悬浮按钮，不做多图拼贴或样机展示。';
 }

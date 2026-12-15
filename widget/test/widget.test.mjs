@@ -1,6 +1,6 @@
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
-import {loadCatalog} from '../../scripts/catalog.mjs';
+import {assetBytes,loadCatalog} from '../../scripts/catalog.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -14,6 +14,24 @@ const variants=JSON.parse(readFileSync(new URL('../alternatives.json',import.met
 const drawings=new Set(Object.values(variants).flatMap(rows=>Object.values(rows).flat()));
 const builtins=loadCatalog().filter(t=>t.platform==='sun'&&t.builtin);
 const primaries=new Set(builtins.flatMap(t=>t.icons.map(i=>i.small)));
+// A WebP encoder can blur or quantize an otherwise clean PNG outline.
+// Check the delivered pixels, including faint nonzero alpha on the outside.
+async function checkOutline(id,bytes){
+  const {data,info}=await sharp(bytes).raw().toBuffer({resolveWithObject:true});
+  assert.deepEqual([info.width,info.height,info.channels],[256,256,4],id);
+  const source=primaries.has(id) && await sharp(assetBytes(id,256)).extractChannel('alpha').raw().toBuffer();
+  let left=256,top=256,right=-1,bottom=-1;
+  for(let i=0;i<256*256;i++){
+    const alpha=data[4*i+3];
+    if(source && source[i]!==alpha)assert.fail(id+' 默认图转 WebP 后透明度改变，像素 '+i);
+    if(!alpha)continue;
+    const x=i%256,y=Math.floor(i/256);
+    left=Math.min(left,x);right=Math.max(right,x);
+    top=Math.min(top,y);bottom=Math.max(bottom,y);
+  }
+  assert.ok(left>=8 && top>=8 && right<=247 && bottom<=247,id+' 透明边距不足 8 像素');
+  assert.equal(Math.max(right-left+1,bottom-top+1),240,id+' 主体长边不符');
+}
 test('备选只属于对应的内置风格主题和应用，不改变每套的项目数',()=>{
   assert.deepEqual(Object.keys(variants).sort(),builtins.map(t=>t.id).filter(id=>id!=='sun-original').sort());
   for (const theme of builtins) {
@@ -62,11 +80,10 @@ for (const dock of [false, true]) {
       const bytes=file.getData();
       assert.equal(bytes.toString('ascii',8,12),'WEBP');
       const id=file.entryName.slice(6,-5);
+      await checkOutline(id,bytes);
       if(drawings.has(id)){
         extraBytes+=file.header.compressedSize;
         assert.equal(createHash('sha256').update(bytes).digest('hex'),id);
-        const {info}=await sharp(bytes).raw().toBuffer({resolveWithObject:true});
-        assert.deepEqual([info.width,info.height,info.channels],[256,256,4]);
       }
     }
     // Retain the original budget for the program and primary theme artwork.

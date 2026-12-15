@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {keywords,loadCatalog} from '../../scripts/catalog.mjs';
-import {artworkLookup,writtenTheme,singlePrompt} from '../src/chooser-state.js';
+import {artworkLookup,writtenTheme,singlePrompt,revisedAlternate} from '../src/chooser-state.js';
 import {readIconBinding,readStudioIcon} from '../../scripts/catalog-binding.mjs';
 
 const registry=keywords();
@@ -12,6 +12,29 @@ const mac=themes.find(t=>t.id==='sun-macos');
 const ios=themes.find(t=>t.id==='sun-ios4');
 const image=(t,n)=>'/uploads/sunny-icons/'+t.items[n].file.slice(6,-5)+'.png';
 const prompt=values=>singlePrompt({theme:ios,name:'',query:'',...values},registry,themes);
+
+test('重裁前的工作室图稿仍可定位项目和主题，冲突时不猜测',()=>{
+  const old='a'.repeat(64), recent='b'.repeat(64);
+  const before='/uploads/sunny-icons/'+old+'.png';
+  const row={key:'gitea',file:'icons/'+recent+'.webp',previous:[old]};
+  const revised={items:[row]};
+  assert.equal(artworkLookup([revised])(before),'gitea');
+  const batch=before+'#icon-themes-write=1781111111000';
+  assert.equal(writtenTheme([revised],[batch]),revised);
+  const conflict={items:[{key:'another',file:'icons/'+old+'.webp'}]};
+  assert.equal(artworkLookup([revised,conflict])(before),undefined);
+  assert.equal(writtenTheme([revised,conflict],[batch]),undefined);
+});
+
+test('备选更新需命中本项目的旧图摘要，未知备选保留卡片自带图片',()=>{
+  const old='c'.repeat(64), revised='icons/'+'d'.repeat(64)+'.webp';
+  const row={alternatives:['other',revised],previousAlternatives:[null,old]};
+  assert.equal(revisedAlternate(row,old),revised);
+  assert.equal(revisedAlternate(row,'e'.repeat(64)),undefined);
+  assert.equal(revisedAlternate(row,'d'.repeat(64)),undefined);
+  assert.equal(revisedAlternate(row,null),undefined);
+  assert.equal(revisedAlternate(undefined,old),undefined);
+});
 
 test('旧图仅在同源工作室路径且图稿对应唯一项目时自动识别',()=>{
   const lookup=artworkLookup(themes);

@@ -365,7 +365,7 @@ test('iOS4 修订图标均使用一致的透明圆角和居中边距', async () 
     assert.ok(mask.equals(alpha),key);
     assert.equal(mask[20*256+20],0);
     assert.equal(mask[128*256+128],255);
-    for (const j of [5,250])assert.equal(mask[j*256+128]+mask[128*256+j],0);
-    for (const j of [6,249])assert.equal(mask[j*256+128]+mask[128*256+j],510);
+    for (const j of [7,248])assert.equal(mask[j*256+128]+mask[128*256+j],0);
+    for (const j of [8,247])assert.equal(mask[j*256+128]+mask[128*256+j],510);
   }
 });

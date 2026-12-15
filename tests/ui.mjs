@@ -91,6 +91,27 @@ try{
   assert.deepEqual(await brandLinks(),links);
   await by('.theme-card').first().waitFor();
   await capture('guide');
+  const guide=by('.contribution-guide');
+  const summary=guide.locator('summary');
+  assert.equal(await summary.innerText(),'参与 SunPanel 图标开发');
+  assert.equal(await guide.evaluate(node=>node.open),false);
+  await summary.press('Enter');
+  assert.match(await guide.innerText(),/Gitea 对应 gitea[\s\S]*256 × 256[\s\S]*备选[\s\S]*48 个必备应用[\s\S]*theme\.json/);
+  for(const [name,path] of [['投稿指南','CONTRIBUTING.md'],['提示词体系','docs/prompts.md']]){
+    const link=guide.getByRole('link',{name});
+    assert.equal(await link.getAttribute('href'),'https://github.com/xudong7587/Icon-themes/blob/main/'+path);
+    assert.equal(await link.getAttribute('target'),'_blank');
+    assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
+  }
+  for(const width of [1440,390,320]){
+    await page.setViewportSize({width,height:844});
+    await guide.getByRole('link',{name:'提示词体系'}).scrollIntoViewIfNeeded();
+    assert.ok(await by('#sheet,#content,.contribution-guide').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth)));
+    await capture('contribute-'+width);
+  }
+  await summary.press('Space');
+  assert.equal(await guide.evaluate(node=>node.open),false);
+  await page.setViewportSize({width:1440,height:920});
   await page.keyboard.press('Escape');
   await page.reload();
   await by('.theme-card').first().waitFor();

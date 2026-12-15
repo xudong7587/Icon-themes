@@ -53,8 +53,15 @@ export function checkIndex(data,registry,reserved) {
 export function imageBytes(base64,edge) {
   check(typeof base64==='string' && base64.length<= (edge===64?32768:393216) &&
     base64.length%4===0 && /^[a-zA-Z0-9+/]+={0,2}$/.test(base64));
-  const binary=atob(base64);
-  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  // Avoid building an intermediate array of boxed numbers for every PNG
+  // when restoring a full Studio theme from IndexedDB.
+  let bytes;
+  if(typeof Uint8Array.fromBase64==='function')bytes=Uint8Array.fromBase64(base64);
+  else{
+    const binary=atob(base64);
+    bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  }
   const view=new DataView(bytes.buffer);
   check(bytes.length>=57 && view.getUint32(0)===0x89504e47 && view.getUint32(4)===0x0d0a1a0a &&
     view.getUint32(8)===13 && view.getUint32(12)===0x49484452 && view.getUint32(16)===edge &&

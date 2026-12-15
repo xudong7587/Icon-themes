@@ -72,6 +72,13 @@ dialog::backdrop {background:#12213c52}
 .pick-links{font-size:12px;justify-content:space-between;flex-wrap:wrap;gap:0 4px}
 .pick-links button,.pick-links a{color:var(--pick-tint);padding:4px 1px}
 .pick-links a:hover{text-decoration:underline;text-underline-offset:3px}
+.pick-links button[aria-expanded=true]{background:var(--pick-soft)}
+.pick-guide{border-block:1px solid var(--pick-line);font-size:13px;line-height:1.6;padding-bottom:6px}
+.pick-guide p,.pick-guide ol{margin:6px 0}
+.pick-guide ol{padding-inline-start:1.5em}
+.pick-guide li+li{margin-top:5px}
+.pick-guide a{color:var(--pick-tint);text-decoration:underline;text-underline-offset:3px}
+.pick-guide a+a{margin-inline-start:8px}
 .pick-results h4{margin:12px 0 7px;font-size:13px}
 .pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,86px),1fr));gap:6px}
 .pick-grid button.pick-tile{display:flex;flex-direction:column;justify-content:flex-start;min-width:0;gap:3px;padding:8px 3px;text-align:center}

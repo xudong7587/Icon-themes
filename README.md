@@ -2,7 +2,7 @@
 
 在自己的 Docker 主机上管理 SunPanel 和绿联 NAS 图标。装好即可预览、下载和使用内置图稿。连接设备后，工作室会列出缺少图标的应用。需要新图时，你可以按每套主题原有的提示词分别生成。
 
-[下载安装包](https://github.com/xudong7587/Icon-themes/releases/latest) · [免容器安装 Icon-themes](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [贡献主题或单枚图标](CONTRIBUTING.md)
+[下载安装包](https://github.com/xudong7587/Icon-themes/releases/latest) · [免容器安装 Icon-themes](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
 
 ![SunPanel 主题市场，支持分类、搜索和预览](docs/preview/market.png)
 
@@ -11,19 +11,21 @@
 | SunPanel | 6 套风格主题各 161 枚，另有「项目原标」136 枚 | 我的主题、主题市场、图标生成、Sun-Panel V2 微应用 |
 | 绿联 NAS | 5 套，每套 62 枚 | 我的主题、图标生成 |
 
-[工作室 1.3.0 和插件 1.7.0](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.0) 内置七套 SunPanel 主题。[项目原标](docs/originals.md)收录公开项目的标志，覆盖全部 48 个必备应用，略过个人服务和缺少可靠图稿的项目。
+[工作室 1.3.1 和插件 1.7.2](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.1) 内置七套 SunPanel 主题。[项目原标](docs/originals.md)收录公开项目的标志，覆盖全部 48 个必备应用，略过个人服务和缺少可靠图稿的项目。
 
-只想取用 PNG 时，可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.0/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.0/sun-original-136-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
+只想取用 PNG 时，可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.1/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.1/sun-original-136-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
 
 内置主题依次为 Macos、光感玻璃、iOS4、拟物、磨砂玻璃、新拟态、项目原标。插件保留手动调整过的顺序。添加或编辑链接时，点击「从 Icon-themes 获取」即可搜索六套风格中的 1,937 个备选图标。
 
-**自动同步工作室的修改**。微应用升级到 1.7.0、工作室升级到 1.3.0 后，打开调色板的设置，选择「自己的工作室」。配对后，在想跟随的主题上点一次「本机应用」。以后在工作室保存这套主题，导航页就会自动更新本机图标，无需重新打包。手动选过的备选会保留。[查看同步范围和关闭方式](docs/plugin.md#自动同步当前主题)
+**自动同步工作室的修改**。微应用升级到 1.7.2、工作室升级到 1.3.1 后，打开调色板的设置，选择「自己的工作室」。配对后，在想跟随的主题上点一次「本机应用」。以后在工作室保存这套主题，导航页就会自动更新本机图标，无需重新打包。手动选过的备选会保留。[查看同步范围和关闭方式](docs/plugin.md#自动同步当前主题)
+
+**本版升级说明**　七套主题的默认图和备选已重新裁切。工作室升级前请备份数据卷，并为新图预留一套图包的空间。首次启动时仅更新能核对为旧版内置图的项目，保留已改、已删和另存的内容。旧图文件和升级前的对应关系仍保存在本机。已写入 Sun-Panel 的图片不会自动改写。
 
 ## 只想给导航页换图标
 
 在现有 Sun-Panel V2 中安装 [Icon-themes](docs/plugin.md) 并添加小部件，就能直接选用内置主题。无需另装工作室、提供 Token 或配置图片 API。点主题卡片上的任一预览图标可全屏浏览，点环形箭头应用主题，只改变当前浏览器内的图标外观。需要设计新图、保存自己的主题或批量写入服务器时，再部署下面的工作室。
 
-1.7.0 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
+1.7.2 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
 
 添加或编辑项目时，选择「图标风格 → 图片」，在「本地上传」右侧点「从 Icon-themes 获取」。标题可以稍后填写。比如搜「反代」选中 Lucky，再回到 Sun-Panel 保存。以后切换主题，这张卡片会跟着显示新主题的 Lucky。新主题缺少 Lucky 时，保留卡片已保存的图片。
 
@@ -33,13 +35,22 @@
 
 > 为我的网络电台设计一枚 iOS 4 复古拟物图标。以圆角方形收音机机身为主体，保留金属旋钮、扬声器网孔和细微倒角。左上柔光，短接触阴影。适合时将原 Logo 嵌入原有铭牌并沿用品牌色。不要额外角标、文字或水印。透明背景，正面居中，导出 256 × 256 PNG。
 
+## 参与 SunPanel 图标开发
+
+从一枚图就能开始。假设你的卡片叫「家庭代码库」，在「从 Icon-themes 获取」里选了 Gitea。保存后，卡片图片会带上应用标识 `gitea`。切换主题时，微应用用同一个标识查找新图，找不到就保留已保存的图片。内置默认图和备选图共用应用标识，手选的备选还会记录具体图稿，切回原主题时仍能显示。
+
+1. **找对项目。** 在[应用表](catalog/keywords.json)查 `key`。例如「Gitea Git」是同一项目的别名，可用于自动匹配。「代码托管」是功能标签，只用于搜索和推荐。缺少别名时只需改应用表。新增项目还要写一条[用途和画法建议](catalog/suggestions.json)。
+2. **制作图稿。** 可以手绘，也可以在微应用复制单图提示词。Docker 工作室里用「匹配新图标」补缺，重画已有图时到「我的主题」编辑，点「生成三张」，选好后「保存为新主题」。点右上角问号可随时展开「参与 SunPanel 图标开发」。[提示词体系](docs/prompts.md)提供六套风格、参考图用法和三联图示例。
+3. **检查成品。** 分别检查默认图与每张备选。沿真实外轮廓清除残片和光晕，保留玻璃内部透色与标志的镂空。内置图按比例缩放到长边 240 像素，居中放进 256 × 256 的透明 PNG，在亮底、暗底以及 32 像素小图下检查。
+4. **选择投稿方式。** [单图或备选](CONTRIBUTING.md#只想补一枚图或别名)请注明主题、应用标识、用途、来源和授权，交给主题作者。内置图由维护者审核并随版本发布。[新社区主题](CONTRIBUTING.md#新主题至少覆盖这-48-项)须为 48 个必备应用分别绘图。自用、单图和别名没有这个数量要求。
+
 ## 用 Docker 镜像安装
 
-在 Linux AMD64 主机上，将 [1.3.0 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.0/sunny-icon-studio-1.3.0-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.0/compose.yaml) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.0/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
+在 Linux AMD64 主机上，将 [1.3.1 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.1/sunny-icon-studio-1.3.1-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.1/compose.yaml) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.1/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-docker load -i sunny-icon-studio-1.3.0-linux-amd64.tar
+docker load -i sunny-icon-studio-1.3.1-linux-amd64.tar
 docker compose up -d
 docker compose exec studio cat /data/admin-password
 ```
@@ -61,7 +72,7 @@ docker compose exec studio cat /data/admin-password
 
 公开源码与发行镜像都带有「项目原标」主题，只收录 256 × 256 图标。生成新图使用的 Logo 参考库单独提供[来源记录](docs/logos.md)，不随公开包附带原始图片缓存。`npm run logos` 从清单里的固定来源获取图片，校验后写入 `catalog/logos/`。仅有离线环境时，可在能联网的机器上准备好后复制进入构建目录。跳过这一步仍可运行工作室，缺少图片的项目使用手动上传或文字生成。
 
-打开 [http://localhost:18780](http://localhost:18780)，输入最后一条命令显示的随机初始密码。登录后可以在「系统设置 → 账号」修改。首次导入的默认小图共约 107 MiB，尺寸为 256 × 256。用 `docker compose ps` 查看状态。首次进入会出现生成教程，随时可以点右上角问号重新打开。
+打开 [http://localhost:18780](http://localhost:18780)，输入最后一条命令显示的随机初始密码。登录后可以在「系统设置 → 账号」修改。首次导入的默认小图共约 96 MiB，尺寸为 256 × 256。用 `docker compose ps` 查看状态。首次进入会出现生成教程，随时可以点右上角问号重新打开。
 
 ## 在 Chrome 中安装工作室
 
@@ -161,11 +172,9 @@ docker compose -f compose.yaml -f compose.ugreen.yaml up -d --build
 
 ## 共建主题市场
 
-内置主题可以离线使用。社区图稿由作者在自己的公开仓库托管，主仓库只维护[审核目录](market/index.json)。点击「投稿主题」可预填 GitHub Issue，由投稿人确认发送。联网插件和工作室直接读取审核通过的版本，列表只显示主题名和四枚预览，打开或应用时才下载整套。工作室不会自动上传站点、图稿或提示词。
+按[贡献指南](CONTRIBUTING.md)导出并检查 `theme.json` 和全部 `part-*.json`，一起放进自己的公开仓库。在 GitHub 打开 `theme.json`，按 **Y** 复制含 40 位提交编号的永久链接。在「主题市场 → 投稿主题」粘贴链接，点击「去 GitHub 确认」，补充图稿来源、署名及再分发授权后创建 Issue。工作室不会代发或自动上传图稿。
 
-- 新主题须包含 [48 个必备应用](CONTRIBUTING.md#新主题至少覆盖这-48-项)，可以继续增加。每个必备应用使用独立图稿，别名仅用来匹配。
-- 可以单独补一枚图标，或为现有应用补一个常见别名。按[贡献指南](CONTRIBUTING.md)导出、打包和校验，再提交公开素材。
-- 应用名称、商标与第三方图稿的权利归各自权利人。发布或投稿前需核对图稿来源和再分发授权。
+维护者[审核图稿](docs/market-plan.md)后将该版本的固定链接和摘要登记到[市场目录](market/index.json)。联网微应用和工作室先展示四枚预览，打开或应用时才下载整套并校验摘要。更新时沿用原主题 ID、递增版本，再提交新的永久链接。内置主题可以离线使用。
 
 ## 本地开发和检查
 

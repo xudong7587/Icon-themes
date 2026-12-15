@@ -2,11 +2,23 @@ import {html,render,nothing} from 'lit';
 import {rankIcons} from './recommend.js';
 import {registry} from './community.js';
 import {themes,appliedTheme,subscribe,projectAliases,unmatchedCards,chooseIcon} from './local-theme.js';
-import {writtenTheme,singlePrompt} from './chooser-state.js';
+import {revisedAlternate,writtenTheme,singlePrompt} from './chooser-state.js';
 import {close as closeIcon,icon} from './icons.js';
 import styles from './chooser.css?inline';
 
-const installURL='https://github.com/xudong7587/Icon-themes#从源码安装';
+const repository='https://github.com/xudong7587/Icon-themes';
+const installURL=repository+'#从源码安装';
+const guide=html`<section class="pick-guide" aria-label="参与 SunPanel 图标开发">
+  <h4>图标怎样跟着主题切换？</h4>
+  <p>每个应用都有固定标识，例如 Gitea 的标识是 gitea。搜索时可用名称、别名或功能。保存后，切换主题会按标识找图，切回时还会记住你选的备选图。</p>
+  <ol>
+    <li><strong>选项目。</strong>在贡献指南里查应用标识。只补一个常用别名也可以参与。</li>
+    <li><strong>做图标。</strong>选好主题，输入项目名，复制提示词绘图，或在 Docker 工作室生成候选。清理轮廓，主体长边缩放到 240 像素，居中导出 256 × 256 透明 PNG，在深浅背景检查杂边和光晕。</li>
+    <li><strong>交作品。</strong>单图连同标识、来源和授权交给主题作者。新主题需覆盖 48 个必备应用。用工作室导出清单和分片，发布到公开仓库，再到「主题市场 → 投稿主题」提交清单的固定版本链接，确认创建 GitHub Issue。审核通过后进入市场。</li>
+  </ol>
+  <a target="_blank" rel="noopener noreferrer" href=${repository+'/blob/main/CONTRIBUTING.md'}>贡献指南 ↗</a>
+  <a target="_blank" rel="noopener noreferrer" href=${repository+'/blob/main/docs/prompts.md'}>提示词体系 ↗</a>
+</section>`;
 const searchIcon=icon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6');
 const copyIcon=icon('M9 8h11v13H9zM5 16H3V3h11v2');
 const allExamples=['音乐播放器','搜索','视频播放器','数据库管理','网络服务'];
@@ -19,7 +31,7 @@ const stateFor=(theme,name,projects=projectAliases())=>({theme,name,projects,que
 function results(state,asset,draw,pick,editor=false) {
   const {theme,name,query}=state;
   const update=(value,fromChip=false)=>{
-    Object.assign(state,{query:value,fromChip,more:false,copy:'',fallback:'',message:''});
+    Object.assign(state,{query:value,fromChip,more:false,guide:false,copy:'',fallback:'',message:''});
     draw();
   };
   const tags=new Set(theme.items.flatMap(tagsFor));
@@ -106,12 +118,15 @@ function results(state,asset,draw,pick,editor=false) {
     <div class="pick-examples" aria-label="常用关键词">${examples.map(word=>html`
       <button type="button" aria-pressed=${String(query===word)} @click=${()=>update(word,true)}>${word}</button>`)}</div>
     <div class="pick-links">
-      <a target="_blank" rel="noopener noreferrer" href=${installURL}>不想凑合？安装 Docker 自己设计 ↗</a>
+      <a target="_blank" rel="noopener noreferrer" href=${installURL}>${editor?'安装 Docker 工作室 ↗':'不想凑合？安装 Docker 自己设计 ↗'}</a>
+      ${editor?html`<button type="button" aria-expanded=${String(!!state.guide)}
+        @click=${()=>{state.guide=!state.guide;draw()}}>参与图标开发${icon(state.guide?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>`:nothing}
       <button type="button" @click=${copy} aria-live="polite">${copyIcon}${state.copy||'自己去别的 AI 生成 · 复制提示词'}</button>
     </div>
     ${state.fallback?html`<textarea readonly rows="4" aria-label="单枚图标提示词" @focus=${e=>e.target.select()} .value=${state.fallback}></textarea>`:nothing}
     ${state.message?html`<div class="pick-message" role="status">${state.message}</div>`:nothing}
     <div class="pick-results">
+      ${state.guide?guide:nothing}
       ${empty && searching?html`<div class="pick-note" role="status">${editor?'没有找到相关图标，换个关键词或清空搜索。':'没有找到相关图标，换个关键词或从下方挑选。'}</div>`:nothing}
       ${selected?tiles('当前选择',[{item:selected}]):nothing}
       ${tiles('本主题匹配',matches)}
@@ -199,7 +214,8 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset) {
   const initial=current || available.find(theme=>theme.id===binding?.themeId) || available[0];
   const editorState=(theme,{query='',fromChip=false}={})=>({...stateFor(theme,name.trim(),projects),
     chosen:binding?.key,query,fromChip,
-    alternate:binding?.alt && (theme.id===binding.themeId || theme.base===binding.themeId)?'icons/'+binding.alt+'.webp':undefined});
+    alternate:binding?.alt && (theme.id===binding.themeId || theme.base===binding.themeId)?
+      revisedAlternate(theme.items.find(item=>item.key===binding.key),binding.alt) || 'icons/'+binding.alt+'.webp':undefined});
   let state=editorState(initial);
   // Restoring a saved Studio or market theme validates the PNGs asynchronously.
   // Follow that choice even if the native form opened first, but don't undo a

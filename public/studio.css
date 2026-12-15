@@ -350,6 +350,13 @@ html[data-material=metal][data-theme=dark]{--sunny-material-fallback:url(/appear
 .tutorial-steps li>span{font:600 14px/30px system-ui;color:var(--accent);background:var(--tint);width:30px;flex:none;text-align:center;border-radius:50%}
 .tutorial-steps p{font-size:14px;line-height:1.65;color:var(--text-2);padding-top:4px}
 .tutorial-steps strong{font-size:15px}
+#content details.contribution-guide{padding:4px 0 0}
+.contribution-guide summary{font-size:14px;font-weight:600;line-height:44px;color:var(--accent)}
+.contribution-guide summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.contribution-guide p{font-size:14px;line-height:1.65;color:var(--text-2)}
+.contribution-guide strong{display:block;color:var(--text)}
+.guide-links{display:flex;gap:0 24px;flex-wrap:wrap}
+.guide-links a{min-height:44px}
 .guide-actions,.gap-actions,.theme-gaps{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .guide-actions{justify-content:flex-end;border-top:1px solid var(--stroke);padding-top:16px}
 .theme-gaps{padding:16px 20px;justify-content:space-between}
