@@ -23,6 +23,9 @@ try {
     const {microAppId,version}=appConfig(dock);
     const {filename,bytes,zip}=archives.get(dock);
     const manifest=JSON.parse(zip.readAsText('app.json'));
+    const script=zip.readAsText('main.js');
+    assert.ok(script.includes('localCache'));
+    assert.ok(!/\b(?:indexedDB|localStorage|sessionStorage|caches|openDatabase)\b/i.test(script));
     assert.equal(manifest.microAppId,microAppId);
     assert.equal(manifest.version,version);
     assert.deepEqual(manifest.networkDomains,repo?['raw.githubusercontent.com']:[]);

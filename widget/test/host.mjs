@@ -4,6 +4,27 @@ import {join} from 'node:path';
 import AdmZip from 'adm-zip';
 import {appConfig} from '../config/app.config.js';
 
+// Keep large SDK snapshots across reloads, isolated to one test dashboard.
+// Playwright installs bindings in subframes too, so check the caller in Node.
+export async function mockUserCache(page,origin) {
+  const data=new Map();
+  await page.exposeBinding('testCacheAccess',({frame},op,key,value)=>{
+    if(frame!==page.mainFrame() || new URL(frame.url()).origin!==origin)
+      throw Error('Only the test dashboard may use its cache');
+    if(op==='get')return data.get(key);
+    if(op==='set'){data.set(key,value);return}
+    throw Error('Unexpected localCache operation');
+  });
+  await page.addInitScript(host=>{
+    if(window!==window.top || location.origin!==host)return;
+    window.testUserCache={
+      get:key=>window.testCacheAccess('get',key),
+      set:(key,value)=>window.testCacheAccess('set',key,value)
+    };
+  },origin);
+  return data;
+}
+
 export function createHost(packages='packages') {
   const archives=new Map([true,false].map(dock=>{
     const {microAppId,version}=appConfig(dock);

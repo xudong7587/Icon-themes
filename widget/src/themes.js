@@ -1,7 +1,7 @@
 import {gallery,releaseIcons,themeControls} from './gallery.js';
 import {makeOrder} from './order.js';
 import {desktop} from './desktop.js';
-import {subscribe,changeTheme,selectedTheme,themes,appliedTheme,studioSelection} from './local-theme.js';
+import {subscribe,changeTheme,selectedTheme,themes,appliedTheme,studioSelection,needsReapply} from './local-theme.js';
 import {enabled,catalog,observePreviews} from './community.js';
 import {rememberPair,observePanel} from './studio-writes.js';
 import {SunPanelPageElement} from '@sun-panel/micro-app';
@@ -277,7 +277,7 @@ export class StudioPanel {
       const theme=await studioSelection(raw,origin,this.profile,follow,keys);
       if(this.destroyed || this.frame!==frame || this.studio!==origin || !this.ready || this.local)return;
       try {await changeTheme(theme.id,this.cache,theme)}
-      catch(error){if(appliedTheme()!==theme)throw error;this.localError=error.message}
+      catch(error){if(appliedTheme()!==theme)throw error;this.studioError=this.localError=error.message}
     }catch(error){
       this.studioError=error.message==='请先在工作室中区分重名图标'?error.message:'无法验证这套主题的 256 像素图标，请检查名称和图片后再试。';
     }finally{this.checking=false;if(!this.destroyed)this.draw()}
@@ -573,6 +573,8 @@ export class StudioPanel {
           <button @click=${()=>this.connect(this.studio)}>重试连接</button></aside>`:nothing}
         ${!this.local && !this.settings && !this.market && !this.overview && !this.review && this.ready && appliedTheme()?.private ?
           html`<aside>${appliedTheme().name} · ${appliedTheme().saved?.follow?'本机自动同步':'仅本机'} <button @click=${this.openReview}>查看与匹配</button></aside>`:nothing}
+        ${!this.local && !this.settings && this.ready && !this.market && !this.checking && needsReapply(this.profile)?
+          html`<aside role="status">缓存已升级。请在原主题上再点一次「本机应用」，恢复本机图标。</aside>`:nothing}
         ${!this.local && !this.settings && (this.studioError || this.checking)?
           html`<aside role="status">${this.studioError || '正在校验工作室图标…'}</aside>`:nothing}
         ${(this.local || this.review) && !this.settings ? gallery(this) : nothing}

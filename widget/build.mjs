@@ -103,6 +103,9 @@ for (const dock of [false, true]) {
     }
   }).then(([result]) => result);
   if (output.length !== 1 || output[0].type !== 'chunk' || output[0].imports.length) throw Error('插件必须为独立入口');
+  // Audit the final bundle, including bundled dependencies, for both launchers.
+  if (/\b(?:indexedDB|localStorage|sessionStorage|caches|openDatabase)\b/i.test(output[0].code))
+    throw Error('微应用存储必须使用 Sun-Panel 官方 localCache');
   const zip = new AdmZip();
   const add = (name, data) => {
     const entry = zip.addFile(name, Buffer.from(data));

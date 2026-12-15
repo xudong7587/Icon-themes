@@ -1,7 +1,7 @@
 # Icon-themes · 商店发布资料
 
-- 开发者为 Sunny，标识为 `sunny`。应用 ID 为 `sunny-icon-themes`，版本为 `1.7.2`。
-- 只提交[标准版安装包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.1/sunny-icon-themes-1.7.2.zip)审核。分类为美化，免费，无应用内购买。商店版本通过审核后才会上架。
+- 开发者为 Sunny，标识为 `sunny`。应用 ID 为 `sunny-icon-themes`，版本为 `1.7.3`。
+- 只提交[标准版安装包](https://github.com/xudong7587/Icon-themes/releases/download/widget-v1.7.3/sunny-icon-themes-1.7.3.zip)审核。分类为美化，免费，无应用内购买。商店版本通过审核后才会上架。
 
 ## 应用简介
 

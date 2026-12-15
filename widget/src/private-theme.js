@@ -29,6 +29,10 @@ function identifier(value) {
   return hash.toString(16).padStart(32,'0');
 }
 
+export function studioIdentifier(origin,profile,id) {
+  return 'sun-private-'+identifier(JSON.stringify([origin,profile,id]));
+}
+
 const crcTable=Uint32Array.from({length:256},(_,n)=>{
   for(let b=0;b<8;b++)n=(n>>>1)^((n&1)?0xedb88320:0);
   return n;
@@ -130,5 +134,5 @@ export async function privateTheme(raw,studio,profile,registry,keys) {
   check(Array.isArray(raw.items) && raw.items.length>0 && raw.items.length<=512,'工作室主题需要 1–512 个图标');
   const items=mapItems(raw.items,registry,keys);
   for(let i=0;i<items.length;i+=4)await Promise.all(items.slice(i,i+4).map(decode));
-  return {id:'sun-private-'+identifier(JSON.stringify([origin,profile,id])),name,private:true,revision,items};
+  return {id:studioIdentifier(origin,profile,id),name,private:true,revision,items};
 }

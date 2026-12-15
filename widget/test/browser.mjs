@@ -9,7 +9,7 @@ import {randomBytes} from 'node:crypto';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {createHost} from './host.mjs';
+import {createHost,mockUserCache} from './host.mjs';
 import {loadCatalog} from '../../scripts/catalog.mjs';
 
 const tmp=mkdtempSync(join(realpathSync(tmpdir()),'studio-widget-'));
@@ -65,6 +65,7 @@ try {
     const mode=dock?'dock':'standard';
     const context=await browser.newContext({viewport:{width:1440,height:940},reducedMotion:'reduce',colorScheme:dock?'light':'dark'});
     const page=await context.newPage();
+    const userCache=await mockUserCache(page,host);
     context.on('weberror',e=>{errors.push(e.error().message);console.error(e.error())});
     page.setDefaultTimeout(8500);
     page.on('console',m=>{if(m.type()==='error' && !m.text().includes('status of 401'))console.warn(m.text())});
@@ -385,7 +386,11 @@ try {
       // This variant is opened inside the platform's window; the host
       // closes it by unmounting the page component.
       await page.locator('.wrapper').evaluate(el=>el.remove());
-      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mock-builtin-theme-v1'))?.kind==='studio-ref-v1');
+      const saved=userCache.get('builtin-theme-v1');
+      assert.equal(saved.kind,'studio');
+      assert.match(saved.follow.id,/^[a-f0-9]{32}$/);
+      assert.match(saved.payload.items[0].src,/^data:image\/png;base64,/);
+      assert.equal('handle' in saved,false);
       const comeBack=()=>page.evaluate(()=>{
         window.dispatchEvent(new Event('blur'));
         window.dispatchEvent(new Event('focus'));
@@ -448,6 +453,10 @@ try {
       await button('查看与匹配').waitFor({timeout:20000});
       await skin.nth(1).waitFor({state:'attached'});
       await button('关闭主题面板').click();
+      await page.evaluate(()=>document.body.appendChild(document.createElement('dialog')).showModal());
+      // Let an earlier idle sync finish before checking that the open
+      // dialog blocks new focus-triggered requests.
+      await page.locator('iframe').first().waitFor({state:'detached',timeout:20000});
       const {changed}=await post('/sun/applyTheme',{theme:id});
       assert.equal(changed,1);
       const panelDB=new DatabaseSync(join(conf,'database/database.db'),{readOnly:true});
@@ -464,7 +473,6 @@ try {
         window.dispatchEvent(new Event('blur'));
         window.dispatchEvent(new Event('focus'));
       });
-      await page.evaluate(()=>document.body.appendChild(document.createElement('dialog')).showModal());
       await comeBack();
       assert.equal(await page.locator('iframe').count(),0);
       await page.locator('dialog').evaluate(el=>el.remove());
@@ -472,7 +480,8 @@ try {
         page.waitForResponse(r=>r.url()===origin+'/picker/status'),page.waitForEvent('load'),comeBack()
       ]);
       assert.equal(status.status(),200);
-      await page.waitForFunction(()=>localStorage.getItem('mock-builtin-theme-v1')==='""');
+      await page.waitForFunction(async()=>(await window.testUserCache.get('builtin-theme-v1'))==='');
+      assert.equal(userCache.get('builtin-theme-v1'),'');
       assert.equal(await skin.count(),0);
       assert.equal(await page.locator('#valid img').getAttribute('src'),src);
       assert.equal(await page.locator('#valid img').evaluate(async img=>{await img.decode();return img.naturalWidth}),256);

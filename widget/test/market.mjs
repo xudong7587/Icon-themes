@@ -9,7 +9,7 @@ import {chromium} from 'playwright';
 import {assetPath,keywords,loadCatalog} from '../../scripts/catalog.mjs';
 import {review,writeTheme} from '../../scripts/catalog-share.mjs';
 import {indexURL,checkIndex,pinnedURL} from '../../scripts/catalog-market.mjs';
-import {createHost} from './host.mjs';
+import {createHost,mockUserCache} from './host.mjs';
 
 const repo='fixture/market';
 const path='https://raw.githubusercontent.com/artist/collection/'+'b'.repeat(40)+'/glass/';
@@ -70,23 +70,10 @@ try{
       if(failure==='corrupt' && target.endsWith('part-0.json'))value.reverse();
       return dock?{data:value,status:200}:JSON.stringify(value);
     });
+    await mockUserCache(page,origin);
     await page.addInitScript(()=>{
       if(window.top!==window)return;
       window.testNetwork={request:window.requestMarket};
-      const store=new Promise(resolve=>{
-        const req=indexedDB.open('mock',1);
-        req.onupgradeneeded=()=>req.result.createObjectStore('user');
-        req.onsuccess=()=>resolve(req.result);
-      });
-      const access=async(key,value)=>{
-        const db=await store;
-        return new Promise((resolve,reject)=>{
-          const tx=db.transaction('user','readwrite'),s=tx.objectStore('user');
-          const r=value===undefined?s.get(key):s.put(value,key);
-          tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);
-        });
-      };
-      window.testUserCache={get:access,set:access};
     });
     const button=name=>page.getByRole('button',{name,exact:true});
     const action=button('应用 测试主题');

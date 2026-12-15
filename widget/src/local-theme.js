@@ -70,7 +70,8 @@ function showFullIcons() {
   document.head.append(iconStyle);
 }
 let current = '', version = 0;
-let afterWrite=0,stopChecking;
+let afterWrite=0,stopChecking,legacyProfile;
+export const needsReapply=profile=>!!profile && legacyProfile===profile;
 let active;
 let overrides=new Map(), candidates=[];
 const choiceKey=id=>'theme-picks-v1:'+id;
@@ -320,6 +321,7 @@ function install(theme,choices,baseline=0) {
   ++generation;
   watcher?.disconnect();watcher=undefined;
   rules.clear();assets.clear();
+  legacyProfile=undefined;
   active=clients.size ? theme : undefined;
   available=new Set(active?.items.map(i=>i.key));
   current = active?.id || '';
@@ -389,6 +391,11 @@ export function attachCard(card) {
     const baseline=Number.isSafeInteger(saved.afterWrite)?saved.afterWrite:0;
     const latest=latestWrite(true);
     if(latest>baseline)return forgetOlder(cache,latest);
+    if(saved.kind==='studio-ref-v1'){
+      legacyProfile=saved.profile;
+      notify();
+      return;
+    }
     const id=baseline?saved.choice:saved;
     const theme=await readTheme(id,cache);
     const choices=await readChoices(theme,cache);
