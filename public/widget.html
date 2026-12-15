@@ -41,7 +41,7 @@ body:has(.overview[open],#marketWindow[open]) #picker{visibility:hidden}
 #themes button:hover,#themes button:focus-visible,.overview button:hover,#marketWindow>header button:hover{background:#ffffff24}
 #themes button:disabled{opacity:.55}
 #themes [hidden],#notice:empty,#themes output:empty,html:not(.names) :is(#themes,.overview) figcaption{display:none}
-#notice{max-width:1560px;margin:0 auto 9px;font:13px/1.6 system-ui}
+#notice,#followNote{max-width:1560px;margin:0 auto 9px;font:13px/1.6 system-ui}
 #themes output{display:block;margin-top:8px;font-size:13px;overflow-wrap:anywhere}
 .icons{display:grid;grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));gap:5px}
 #themes article:not(.empty) .icons:empty{height:calc((100cqi + 5px) * 3 / var(--columns,4) - 5px)}
@@ -82,6 +82,7 @@ body:has(.overview[open],#marketWindow[open]) #picker{visibility:hidden}
 </style>
 <main id="picker">
   <p role="status" id="notice"></p>
+  <p id="followNote" hidden>点「本机应用」后，此浏览器会自动同步所选主题的图标。</p>
   <div id="themes"></div>
 </main>
 <dialog id="marketWindow" aria-labelledby="marketTitle">

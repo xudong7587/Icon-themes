@@ -21,64 +21,103 @@ function idle() {
     .some(field=>field.value);
 }
 
-export function watchStudioWrites(cache,latestWrite) {
+function frameRequest(studio,profile,request,live,signal) {
+  const sync=request.type==='picker-sync';
+  return new Promise(resolve=>{
+    const frame=live||document.createElement('iframe');
+    function finish(value) {
+      clearTimeout(timer);
+      window.removeEventListener('message',receive);
+      signal.removeEventListener('abort',cancel);
+      if(!live)frame.remove();
+      resolve(value);
+    }
+    function receive({source,origin,data}) {
+      if(source!==frame.contentWindow || origin!==studio)return;
+      if(sync ? data?.type==='picker-synced' && data.id===request.id : data?.type==='picker-status')finish(data);
+    }
+    const cancel=()=>finish();
+    const timer=setTimeout(cancel,sync?60000:4500);
+    const ask=()=>frame.contentWindow?.postMessage(request,studio);
+    signal.addEventListener('abort',cancel,{once:true});
+    window.addEventListener('message',receive);
+    if(live)return ask();
+    frame.hidden=true;
+    frame.referrerPolicy='no-referrer';
+    frame.sandbox='allow-scripts allow-same-origin';
+    frame.onerror=cancel;
+    frame.onload=ask;
+    frame.src=studio+'/widget-status#'+profile;
+    document.body.append(frame);
+  });
+}
+
+export function watchStudioWrites(cache,latestWrite,current,update) {
   if(!cache)return;
-  let disposed=false,away=false,serial=0,cancel;
-  const check=async()=>{
-    if(!away || !idle())return;
-    // Closing a focused picker can return focus just before the frame is
-    // removed. A later return must not wait for that dead frame to reply.
-    away=false;
-    const ticket=++serial;
-    cancel?.();
+  let disposed=false,away=false,inFlight;
+  async function check(returning=false){
+    const previous=current(),follow=previous?.saved?.follow;
+    if(disposed || !idle() || (!returning && (!follow || inFlight)))return;
+    // A foreground change supersedes an old poll. Only one check may
+    // publish artwork or reload a dashboard for a new server-side write.
+    inFlight?.abort();
+    const controller=inFlight=new AbortController();
+    const {signal}=controller;
     try{
       const [source,status]=await Promise.all([cache.get('panel-v2'),cache.get(statusKey)]);
-      if(disposed||ticket!==serial||!status||!matches(status,source)||!idle())return;
+      if(signal.aborted || !status || !matches(status,source) || !idle())return;
       const {studio,profile}=status;
       const url=new URL(studio);
       if(url.origin!==studio || url.origin===location.origin || !['https:','http:'].includes(url.protocol) ||
         (location.protocol==='https:'&&url.protocol!=='https:') || !/^[a-f0-9]{32}$/.test(profile))return;
-      const live=[...panels].find(p=>p.ready&&!p.local&&p.studio===studio&&p.profile===profile)?.frame;
-      if(panels.size&&!live)return;
-      const write=await new Promise(resolve=>{
-        const frame=live||document.createElement('iframe');
-        const finish=value=>{
-          clearTimeout(timer);window.removeEventListener('message',receive);
-          if(!live)frame.remove();
-          cancel=undefined;resolve(value);
-        };
-        const receive=event=>{
-          if(event.source===frame.contentWindow && event.origin===studio && event.data?.type==='picker-status')
-            finish(event.data.write);
-        };
-        cancel=()=>finish();
-        const timer=setTimeout(cancel,4500);
-        const ask=()=>frame.contentWindow?.postMessage('picker-check',studio);
-        window.addEventListener('message',receive);
-        if(live)return ask();
-        frame.hidden=true;frame.referrerPolicy='no-referrer';
-        frame.sandbox='allow-scripts allow-same-origin';
-        frame.src=studio+'/widget-status#'+profile;
-        frame.onload=ask;
-        document.body.append(frame);
-      });
-      if(disposed || !Number.isSafeInteger(write) || write<=status.write || !idle() ||
-          !matches(status,await cache.get('panel-v2')) || ticket!==serial)return;
-      // Remember the check even if only another group has a matching
-      // card. Never loop if the dashboard has no stamped images.
-      await cache.set(statusKey,{...status,write});
-      if(!disposed && ticket===serial && idle() && write>latestWrite())location.reload();
-    }catch{}
-  };
+      const compatible=()=>!signal.aborted && idle() && current()===previous &&
+        [...panels].every(p=>!p.local && p.ready && p.studio===studio && p.profile===profile);
+      const valid=async()=>{
+        if(!compatible())return false;
+        const [settings,pair]=await Promise.all([cache.get('panel-v2'),cache.get(statusKey)]);
+        return compatible() && matches(status,settings) && matches(pair,settings) && pair.write===status.write;
+      };
+      async function newer(write){
+        if(!Number.isSafeInteger(write) || write<=status.write)return false;
+        if(await valid()){
+          await cache.set(statusKey,{...status,write});
+          if(compatible() && write>latestWrite())location.reload();
+        }
+        return true;
+      }
+      if(!compatible())return;
+      if(returning){
+        const live=[...panels][0]?.frame;
+        const result=await frameRequest(studio,profile,'picker-check',live,signal);
+        if(!result || await newer(result.write))return;
+      }
+      if(!follow || !matches(previous.source,source) || !compatible())return;
+      const request={type:'picker-sync',id:follow.id,revision:previous.revision};
+      const result=await frameRequest(studio,profile,request,null,signal);
+      if(!result || await newer(result.write) || !result.theme || !await valid())return;
+      await update(previous,result,valid);
+    }catch{ /* Offline or stale: retain the last validated theme. */ }
+    finally{if(inFlight===controller)inFlight=undefined}
+  }
   const leave=()=>{away=true};
-  const visibility=()=>document.hidden?leave():check();
+  const focus=()=>{
+    if(away && idle()){away=false;void check(true)}
+  };
+  const visibility=()=>document.hidden?leave():focus();
+  const refresh=()=>{if(current()?.saved?.follow)void check()};
+  const reconnect=()=>{if(current()?.saved?.follow)void check(true)};
+  const timer=setInterval(refresh,15000);
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('blur',leave);
-  window.addEventListener('focus',check);
-  return ()=>{
-    disposed=true;cancel?.();
+  window.addEventListener('focus',focus);
+  window.addEventListener('online',reconnect);
+  return Object.assign(()=>{
+    disposed=true;
+    inFlight?.abort();
+    clearInterval(timer);
     document.removeEventListener('visibilitychange',visibility);
     window.removeEventListener('blur',leave);
-    window.removeEventListener('focus',check);
-  };
+    window.removeEventListener('focus',focus);
+    window.removeEventListener('online',reconnect);
+  },{refresh});
 }

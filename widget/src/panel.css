@@ -31,6 +31,11 @@ button,a {display:inline-flex;align-items:center;justify-content:center;gap:6px;
 .names {width:auto;margin-right:auto;padding:0 4px;white-space:nowrap;font-weight:600}
 header button:not(.names),header a{flex:none}
 header>button,header>a{opacity:.95}
+.settings span{display:none}
+@container(min-width:310px){
+  header .settings{width:auto;padding:0 6px;gap:4px}
+  .settings span{display:inline;font-size:12px;white-space:nowrap}
+}
 .theme-controls{display:flex;gap:6px;flex-wrap:wrap}
 form .theme-controls{margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #ffffff29}
 form .theme-controls button{background:#ffffff12;flex:1;white-space:nowrap;padding-inline:6px}

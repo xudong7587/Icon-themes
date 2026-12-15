@@ -62,25 +62,37 @@ async function decode({src}) {
   }catch{throw Error('工作室图标必须是完整的 256×256 PNG');}
 }
 
-function mapItems(input,registry) {
+function mapItems(input,registry,keys) {
+  // Old installations can have two titles differing only in case. Prefer
+  // an explicit catalog identity to guessing ownership from a display name.
+  if(keys!==undefined)check(Array.isArray(keys)&&keys.length===input.length);
+  const assigned=new Set();
   const owners=new Map(),names=new Set();
   let total=0;
   const rows=[];
-  for(const item of input){
+  for(const [i,item] of input.entries()){
     exact(item,['name','src']);
-    const name=label(item.name,100),token=fold(name),src=item.src;
+    const key=keys?.[i];
+    if(keys && key!==null){
+      check(typeof key==='string' && key.length<=64 && slug.test(key) && !assigned.has(key));
+      assigned.add(key);
+    }
+    const original=label(item.name,100),src=item.src;
+    const known=registry.get(key),inferred=lookupService(registry,original);
+    const service=known || inferred;
+    const name=known && inferred && inferred.key!==key?known.title:original;
+    const token=fold(name);
     check(token && !names.has(token),'请先在工作室中区分重名图标');
     names.add(token);
     check(typeof src==='string' && src.startsWith(prefix) && src.length<=prefix.length+393216,'工作室图标地址或大小无效');
     total+=src.length+encoder.encode(item.name).length;
     check(total<=64*1024*1024,'工作室主题超过 64 MiB');
-    const service=lookupService(registry,name);
     rows.push({name,src,token,service});
     // Keep a separate drawing for each explicit alias. Assign the standard
     // key to its own name first, then its title, then a stable alias.
     if(service){
       const key=fold(service.key),owner=owners.get(key);
-      const priority=token===key?2:token===fold(service.title)?1:0;
+      const priority=known?3:token===key?2:token===fold(service.title)?1:0;
       if(!owner || priority>owner.priority || (priority===owner.priority && token<owner.token))
         owners.set(key,{token,priority});
     }
@@ -106,7 +118,7 @@ function mapItems(input,registry) {
   });
 }
 
-export async function privateTheme(raw,studio,profile,registry) {
+export async function privateTheme(raw,studio,profile,registry,keys) {
   exact(raw,['id','name','revision','items']);
   const {id,revision}=raw,name=label(raw.name,80);
   check(Number.isSafeInteger(id) && id>0 && typeof revision==='string' && /^[a-f0-9]{64}$/i.test(revision));
@@ -116,7 +128,7 @@ export async function privateTheme(raw,studio,profile,registry) {
   try{origin=new URL(studio).origin;}catch{throw Error('工作室来源无效');}
   check(studio===origin || studio===origin+'/','工作室来源无效');
   check(Array.isArray(raw.items) && raw.items.length>0 && raw.items.length<=512,'工作室主题需要 1–512 个图标');
-  const items=mapItems(raw.items,registry);
+  const items=mapItems(raw.items,registry,keys);
   for(let i=0;i<items.length;i+=4)await Promise.all(items.slice(i,i+4).map(decode));
   return {id:'sun-private-'+identifier(JSON.stringify([origin,profile,id])),name,private:true,revision,items};
 }

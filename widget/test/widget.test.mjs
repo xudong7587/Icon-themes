@@ -5,12 +5,37 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import AdmZip from 'adm-zip';
+import sharp from 'sharp';
+import {createHash} from 'node:crypto';
 import {createPicker} from '../../picker.mjs';
 import {appConfig} from '../config/app.config.js';
 
+const variants=JSON.parse(readFileSync(new URL('../alternatives.json',import.meta.url)));
+const drawings=new Set(Object.values(variants).flatMap(rows=>Object.values(rows).flat()));
+const builtins=loadCatalog().filter(t=>t.platform==='sun'&&t.builtin);
+const primaries=new Set(builtins.flatMap(t=>t.icons.map(i=>i.small)));
+test('备选只属于对应的内置风格主题和应用，不改变每套的项目数',()=>{
+  assert.deepEqual(Object.keys(variants).sort(),builtins.map(t=>t.id).filter(id=>id!=='sun-original').sort());
+  for (const theme of builtins) {
+    if(theme.id==='sun-original')continue;
+    const rows=variants[theme.id];
+    // Check from the catalog side too. An adopted icon with a lost sheet ID
+    // would otherwise disappear from the manifest and escape every check.
+    for(const {key} of theme.icons){
+      assert.ok(rows[key]?.length>=2,theme.id+'/'+key+' 应保留同组备选');
+    }
+    for(const [key,ids] of Object.entries(rows)){
+      assert.ok(theme.icons.some(item=>item.key===key));
+      assert.ok(ids.length && new Set(ids).size===ids.length);
+      for(const id of ids)assert.ok(!primaries.has(id));
+    }
+  }
+  assert.equal(variants['sun-skeuomorphic']['icon-themes'].length,3);
+});
+
 for (const dock of [false, true]) {
   const config=appConfig(dock);
-  test('分发包校验 '+config.microAppId,()=>{
+  test('分发包校验 '+config.microAppId,async()=>{
     const archive=new AdmZip(fileURLToPath(new URL('../packages/'+config.microAppId+'-'+config.version+'.zip',import.meta.url)));
     const meta=JSON.parse(archive.readAsText('app.json')), js=archive.readAsText('main.js');
     assert.deepEqual(meta.permissions,['iframe']);
@@ -27,13 +52,25 @@ for (const dock of [false, true]) {
     assert.equal(js.includes('打开 Icon-themes'),!dock);
     assert.equal(js.includes('.item-card-box'),true);
     assert.ok(meta.appInfo.appName.startsWith('Icon-themes'));
-    assert.ok(archive.toBuffer().length<6*1024**2);
+    const size=archive.toBuffer().length;
+    assert.ok(size<15*1024**2);
     const images=archive.getEntries().filter(f=>f.entryName.startsWith('icons/'));
-    assert.equal(images.length,new Set(loadCatalog().filter(t=>t.platform==='sun'&&t.builtin).flatMap(t=>t.icons.map(i=>i.small))).size);
+    assert.deepEqual(new Set(images.map(f=>f.entryName)),new Set([...primaries,...drawings].map(id=>'icons/'+id+'.webp')));
+    let extraBytes=0;
     for(const file of images){
       assert.match(file.entryName,/^icons\/[a-f0-9]{64}\.webp$/);
-      assert.equal(file.getData().toString('ascii',8,12),'WEBP');
+      const bytes=file.getData();
+      assert.equal(bytes.toString('ascii',8,12),'WEBP');
+      const id=file.entryName.slice(6,-5);
+      if(drawings.has(id)){
+        extraBytes+=file.header.compressedSize;
+        assert.equal(createHash('sha256').update(bytes).digest('hex'),id);
+        const {info}=await sharp(bytes).raw().toBuffer({resolveWithObject:true});
+        assert.deepEqual([info.width,info.height,info.channels],[256,256,4]);
+      }
     }
+    // Retain the original budget for the program and primary theme artwork.
+    assert.ok(size-extraBytes<6*1024**2);
     assert.ok(!js.includes('nas-luminous') && !js.includes('主题提示词'));
     assert.doesNotMatch(js,/\bXMLHttpRequest\b|192\.168\./);
     for (const file of ['main','themes','card','dock','local-theme','gallery']) {

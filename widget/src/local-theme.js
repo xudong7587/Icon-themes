@@ -5,6 +5,7 @@ import {privateTheme} from './private-theme.js';
 import {artworkLookup} from './chooser-state.js';
 import {readIconBinding,readStudioIcon} from '../../scripts/catalog-binding.mjs';
 import {watchStudioWrites} from './studio-writes.js';
+import {readStudio,saveStudio} from './studio-cache.js';
 export const themes = __LOCAL_THEMES__;
 const artworkKey=artworkLookup(themes);
 const clients = new Set();
@@ -88,6 +89,24 @@ export function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 export function selectedTheme() { return current; }
+// The iframe only supplies a catalog slug and service keys. Resolve artwork
+// paths exclusively from our own package, never from a remote theme.
+export async function studioSelection(raw,studio,profile,follow,keys){
+  const theme=await privateTheme(raw,studio,profile,registry,keys);
+  const saved={kind:'studio',id:theme.id,payload:raw};
+  if(keys!==undefined)saved.keys=keys;
+  if(follow && typeof follow.id==='string' && /^[a-f0-9]{32}$/.test(follow.id)){
+    const base=findTheme(follow.base);
+    saved.follow={id:follow.id,base:base?.id||''};
+    theme.source={studio,profile};
+    if(base){
+      theme.base=base.id;
+      const services=new Map(base.items.map(item=>[item.key,item.alternatives]));
+      for(const item of theme.items)item.alternatives=services.get(item.key);
+    }
+  }
+  return {...theme,saved};
+}
 // The SDK scopes this snapshot to the signed-in user. Revalidate it against
 // the paired installation on reload, including the source and profile.
 async function readTheme(value,cache) {
@@ -95,8 +114,8 @@ async function readTheme(value,cache) {
   if(value?.kind!=='studio')return restore(value,themes);
   const settings=await cache.get('panel-v2');
   if(!settings?.studio || !settings.profile)return;
-  const theme=await privateTheme(value.payload,settings.studio,settings.profile,registry);
-  if(theme.id===value.id)return {...theme,saved:value};
+  const theme=await studioSelection(value.payload,settings.studio,settings.profile,value.follow,value.keys);
+  if(theme.id===value.id)return theme;
 }
 function notify() { for (const fn of listeners) fn(); }
 function reset() {
@@ -130,7 +149,7 @@ function latestWrite(wholeOnly=false){
 async function forgetOlder(cache,write) {
   try{
     const saved=await cache?.get(cacheKey);
-    if(saved && !(saved.afterWrite>=write))await cache.set(cacheKey,'');
+    if(saved && !(saved.afterWrite>=write))await saveStudio(cache,cacheKey,'');
   }catch{}
 }
 // Only index titles of cards actually bound on this page. Keep these extra
@@ -161,7 +180,10 @@ function repaint() {
     }
     // A native choice survives title changes, hidden labels and duplicate
     // names. When this theme lacks the chosen key, keep the saved picture.
-    if(binding?.themeId===current)continue;
+    // A service's default can change without changing the theme ID. Preserve
+    // only deliberate alternate picks and older images with no service key.
+    if(binding?.themeId===current && (!binding.key || binding.alt))continue;
+    if(binding?.alt && active.base && binding.themeId===active.base)continue;
     const named=name && rules.get(slug(name));
     let key=binding?.key || named || legacy;
     if(!binding?.key && name && name.length<=256 && (!key || overrides.size)){
@@ -241,12 +263,17 @@ export async function changeTheme(id,cache,community) {
   const choices=await readChoices(theme,cache);
   if(stamp!==version)return;
   const baseline=latestWrite();
-  install(theme,choices,baseline);
+  // Publish the new selection before marking it applied. In particular a
+  // reload immediately after restoring originals must never revive a skin.
+  let stored=true;
   try {
     if (!cache) throw Error();
-    const choice=theme?.saved || current;
-    await cache.set(cacheKey,choice && baseline ? {afterWrite:baseline,choice} : choice);
-  } catch { throw Error('已在当前页面生效，但浏览器未能保存偏好'); }
+    const choice=theme?.saved || id;
+    await saveStudio(cache,cacheKey,choice && baseline ? {afterWrite:baseline,choice} : choice);
+  } catch {stored=false}
+  if(stamp!==version)return;
+  install(theme,choices,baseline);
+  if(!stored)throw Error('已在当前页面生效，但浏览器未能保存偏好');
 }
 export function attachCard(card) {
   if (clients.has(card)) return;
@@ -255,8 +282,19 @@ export function attachCard(card) {
   showFullIcons();
   const started = version;
   const cache = card.spCtx?.api?.localCache?.user;
-  stopChecking=watchStudioWrites(cache,latestWrite);
-  cache?.get(cacheKey).then(async saved=>{
+  stopChecking=watchStudioWrites(cache,latestWrite,appliedTheme,async(previous,data,valid)=>{
+    const stamp=version;
+    const {studio,profile}=previous.source;
+    if(data.theme?.id!==previous.saved.payload.id || data.theme.revision===previous.revision)return;
+    const next=await studioSelection(data.theme,studio,profile,previous.saved.follow,data.keys);
+    if(next.id!==previous.id || !await valid() || active!==previous || version!==stamp)return;
+    // Keep the explicit application's write baseline. A single later Studio
+    // write must continue to win over a passive refresh, even after reload.
+    const baseline=afterWrite;
+    await saveStudio(cache,cacheKey,baseline?{afterWrite:baseline,choice:next.saved}:next.saved);
+    if(await valid() && active===previous && version===stamp)install(next,{result:overrides},baseline);
+  });
+  readStudio(cache,cacheKey).then(async saved=>{
     if(!saved || version!==started || !clients.has(card))return;
     const baseline=Number.isSafeInteger(saved.afterWrite)?saved.afterWrite:0;
     const latest=latestWrite(true);
@@ -264,7 +302,10 @@ export function attachCard(card) {
     const id=baseline?saved.choice:saved;
     const theme=await readTheme(id,cache);
     const choices=await readChoices(theme,cache);
-    if (version === started && clients.has(card) && theme) install(theme,choices,baseline);
+    if (version === started && clients.has(card) && theme) {
+      install(theme,choices,baseline);
+      if(theme.saved?.follow)stopChecking?.refresh();
+    }
   }).catch(()=>{});
 }
 export function detachCard(card) {

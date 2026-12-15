@@ -75,6 +75,18 @@ test('全部标准名称和别名在私有图稿中仍指向原服务',async t=>
     for(const text of [key,title,...aliases])assert.equal(rules.get(fold(text)),key,text);
 });
 
+test('不同标准项目可保留同名卡片，旧工作室的同名数据仍拒绝歧义',async t=>{
+  decoder(t);
+  const value={...raw,items:items('Lucky','lucky','私有服务')};
+  const read=keys=>privateTheme(value,origin,profile,registry,keys);
+  const theme=await read(['lucky','emby',null]);
+  assert.deepEqual(theme.items.slice(0,2).map(i=>i.key),['lucky','emby']);
+  assert.equal(theme.items[1].name,registry.get('emby').title);
+  assert.match(theme.items[2].key,/^custom-/);
+  for(const keys of [undefined,[],['lucky','lucky',null],['lucky','a/b',null]])
+    await assert.rejects(read(keys));
+});
+
 test('只接受规范的根来源、账号、输入结构、编号、名称和版本',async t=>{
   const count=decoder(t);
   for(const address of ['file:///tmp/test','https://user@host','http://host/route','https://host?x','http://[','//host','']) {

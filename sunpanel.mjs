@@ -3,7 +3,7 @@ import {createHash,randomBytes} from 'node:crypto';
 import {createMatch} from './match.mjs';
 import {library} from './library.mjs';
 import {defaultUpdates} from './scripts/catalog-updates.mjs';
-import {loadCatalog,matchSuggestions,normalizeKeyword} from './scripts/catalog.mjs';
+import {keywords,loadCatalog,matchSuggestions,normalizeKeyword,sunThemeOrder} from './scripts/catalog.mjs';
 import {copyFileSync,linkSync,mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync,existsSync,statSync} from 'node:fs';
 const defaultStyle='生成三个独立的应用图标，背景完全透明。';
 export function sunPanel(dir,generate,local,bridge,credentials,sheets){
@@ -14,6 +14,14 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
  CREATE TABLE IF NOT EXISTS images(id TEXT PRIMARY KEY,mime TEXT,bytes BLOB);
  CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY,title TEXT,ref TEXT UNIQUE,image TEXT);
  CREATE TABLE IF NOT EXISTS themes(id INTEGER PRIMARY KEY,name TEXT,icons TEXT);`);
+ // A deleted theme's integer ID can be reused. Revoke its grants in the
+ // same transaction, including when the theme is deleted outside the picker.
+ if(!nas)db.exec(`CREATE TABLE IF NOT EXISTS picker_follows(
+   session TEXT PRIMARY KEY,context TEXT UNIQUE NOT NULL,grant_hash TEXT NOT NULL,
+   theme INTEGER NOT NULL,expires INTEGER NOT NULL);
+   CREATE TRIGGER IF NOT EXISTS picker_forget_theme AFTER DELETE ON themes BEGIN
+    DELETE FROM picker_follows WHERE theme=old.id;
+   END;`);
  if(!db.prepare('PRAGMA table_info(themes)').all().some(c=>c.name==='editor'))db.exec("ALTER TABLE themes ADD COLUMN editor TEXT");
  const get=k=>k==='token'&&credentials?credentials.read():db.prepare('SELECT v FROM settings WHERE k=?').get(k)?.v||'';
  const set=(k,v)=>k==='token'&&credentials?credentials.save(v):db.prepare('INSERT OR REPLACE INTO settings VALUES(?,?)').run(k,v);
@@ -521,6 +529,29 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
   if(changed.length)set('sunWrite',String(write));
   return changed;
  }
- const pickerItems=()=>db.prepare('SELECT id,title FROM items ORDER BY id').all();
- return {action,picture,draftImage,smallFor,pickerItems,lastWrite,close:()=>{if(styles!==db)styles.close();db.close()}};
+ const standardKeys=nas?null:keywords();
+ function pickerItems(withKeys=false){
+  if(!withKeys)return db.prepare('SELECT id,title FROM items ORDER BY id').all();
+  const rows=db.prepare(`SELECT i.id,i.title,CASE WHEN count(c.key)=1 THEN min(c.key) END AS key
+   FROM items i LEFT JOIN catalog_keys c ON c.item=i.id GROUP BY i.id ORDER BY i.id`).all();
+  for(const row of rows)if(!standardKeys.has(row.key))row.key=null;
+  return rows;
+ }
+ function forgetPicker(session,context=null){
+  db.prepare('DELETE FROM picker_follows WHERE session=? OR context=?').run(session,context);
+ }
+ function followPicker(session,context,grant,theme,revision,expires){
+  const row=db.prepare('SELECT icons FROM themes WHERE id=?').get(theme);
+  if(!row||createHash('sha256').update(row.icons).digest('hex')!==revision)throw Error('主题已更新，请刷新后重试');
+  const receipts=db.prepare('SELECT slug FROM catalog_installs WHERE theme=?').all(theme);
+  db.prepare('DELETE FROM picker_follows WHERE expires<=?').run(Date.now());
+  db.prepare('INSERT OR REPLACE INTO picker_follows VALUES(?,?,?,?,?)').run(session,context,grant,theme,expires);
+  return receipts.length===1 && sunThemeOrder.includes(receipts[0].slug)?receipts[0].slug:'';
+ }
+ function followingPicker(session,context,grant){
+  const row=db.prepare(`SELECT t.id,t.name,t.icons FROM picker_follows f JOIN themes t ON t.id=f.theme
+   WHERE f.session=? AND f.context=? AND f.grant_hash=? AND f.expires>?`).get(session,context,grant,Date.now());
+  if(row)return {id:row.id,name:row.name,icons:JSON.parse(row.icons)};
+ }
+ return {action,picture,draftImage,smallFor,pickerItems,lastWrite,forgetPicker,followPicker,followingPicker,close:()=>{if(styles!==db)styles.close();db.close()}};
 }

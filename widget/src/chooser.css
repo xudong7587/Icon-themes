@@ -80,6 +80,19 @@ dialog::backdrop {background:#12213c52}
 .pick-grid strong,.pick-grid small{font:500 12px/1.4 system-ui,sans-serif;color:inherit;max-width:100%;overflow:hidden}
 .pick-grid strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
 .pick-grid small{color:var(--pick-muted);font-size:11px;white-space:nowrap;text-overflow:ellipsis}
+.pick-grid.variants{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:10px}
+@container(min-width:550px){
+  .pick-grid.variants{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+.pick-project{min-width:0;grid-column:span 3}
+.pick-project>div:first-child{display:flex;align-items:baseline;gap:8px;margin:0 4px 3px}
+.pick-project strong{font-size:13px;font-weight:600}
+.pick-project small{flex:none;max-width:38%}
+.pick-choices{display:flex;gap:4px}
+.pick-choices button.pick-tile{flex:1;max-width:92px;padding:5px}
+.pick-choices img{max-width:56px;margin:0}
+.pick-choices small{max-width:100%}
+.pick-choices [aria-pressed=true] small{color:var(--pick-tint);font-weight:600}
 @container(min-width:460px){
   .pick-grid.few{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
   .pick-grid.few img{max-width:88px}
@@ -90,9 +103,14 @@ dialog::backdrop {background:#12213c52}
 .pick-message,.pick-note{margin-top:8px;font-size:13px;overflow-wrap:anywhere;color:var(--pick-muted)}
 @container (max-width:400px){
   .pick-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .pick-grid.variants{row-gap:8px}
+  .pick-choices img{max-width:52px}
   .pick-target{flex-wrap:wrap}
   .pick-target select{width:calc(100% - 70px)}
   .pick-target>span{max-width:100%}
+  .editor .pick-target{flex-wrap:nowrap}
+  .editor .pick-target select{width:0;flex:1}
+  .editor .pick-target>span{max-width:26%}
   .pick-links{gap:0 8px}
 }
 @media(max-width:540px){

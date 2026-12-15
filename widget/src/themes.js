@@ -1,9 +1,8 @@
 import {gallery,releaseIcons,themeControls} from './gallery.js';
 import {makeOrder} from './order.js';
 import {desktop} from './desktop.js';
-import {subscribe,changeTheme,selectedTheme,themes,appliedTheme} from './local-theme.js';
-import {enabled,catalog,observePreviews,registry} from './community.js';
-import {privateTheme} from './private-theme.js';
+import {subscribe,changeTheme,selectedTheme,themes,appliedTheme,studioSelection} from './local-theme.js';
+import {enabled,catalog,observePreviews} from './community.js';
 import {rememberPair,observePanel} from './studio-writes.js';
 import {SunPanelPageElement} from '@sun-panel/micro-app';
 import {html, render, css, nothing} from 'lit';
@@ -268,16 +267,15 @@ export class StudioPanel {
     }
     grid.style.setProperty('--tile',Math.min(side,112)+'px');
   }
-  async receiveTheme(raw) {
+  async receiveTheme({theme:raw,follow,keys}) {
     if(!this.ready || this.checking || this.settings || this.market)return;
     const frame=this.frame, origin=this.studio;
     this.checking=true;
     this.studioError=this.localError='';
     this.draw();
     try {
-      const theme=await privateTheme(raw,origin,this.profile,registry);
+      const theme=await studioSelection(raw,origin,this.profile,follow,keys);
       if(this.destroyed || this.frame!==frame || this.studio!==origin || !this.ready || this.local)return;
-      theme.saved={kind:'studio',id:theme.id,payload:raw};
       try {await changeTheme(theme.id,this.cache,theme)}
       catch(error){if(appliedTheme()!==theme)throw error;this.localError=error.message}
     }catch(error){
@@ -303,7 +301,7 @@ export class StudioPanel {
       this.overview = event.data.open===true;
       this.draw();
     }
-    if(event.data?.type==='picker-local-theme')this.receiveTheme(event.data.theme);
+    if(event.data?.type==='picker-local-theme')this.receiveTheme(event.data);
     if (event.data?.type === 'picker-market') {
       this.market = event.data.open === true;
       this.draw();
@@ -311,7 +309,7 @@ export class StudioPanel {
     }
   };
   sendMode = () => {
-    this.send('picker-supports-local');
+    this.send('picker-supports-local',{sync:1});
     this.send('picker-names', {show: !!this.names});
     this.send('picker-full', {full: !!(this.full || this.hostFullscreen)});
   };
@@ -506,6 +504,7 @@ export class StudioPanel {
   draw() {
     const fullLabel = this.full ? '还原' : (this.anchor ? '全屏' : '铺满窗口');
     const home=this.studio || studioHome;
+    const sourceLabel=this.local ? (this.market && enabled?'市场':'内置') : '工作室';
     render(html`
       <style>${style}${chooserStyle}</style>
       <dialog class="viewport" open aria-label="图标主题" @cancel=${event=>{event.preventDefault();this.dismiss()}}>
@@ -516,8 +515,9 @@ export class StudioPanel {
         <header>
           <button class="names" role="switch" aria-label="名称" title="显示图标名称" aria-checked=${String(!!this.names)} ?disabled=${this.settings || (!this.local && this.market)}
             @click=${() => {this.names = !this.names; this.draw(); this.persist(); this.sendMode()}}>名称<i></i></button>
-          <button class="settings" title="设置" aria-label="连接设置" aria-pressed=${String(this.settings)} ?disabled=${this.overview}
-            @click=${this.toggleSettings}>${icons.settings}</button>
+          <button class="settings" title=${this.local && !this.market?'当前使用内置图标，连接自己的工作室可使用已保存的修改':'主题来源与设置'}
+            aria-label="连接设置" aria-pressed=${String(this.settings)} ?disabled=${this.overview}
+            @click=${this.toggleSettings}><span>${sourceLabel}</span>${icons.settings}</button>
           <button class="market" title=${this.ready || this.local ? '主题市场' : '连接工作室后浏览主题市场'} aria-label="主题市场"
             aria-pressed=${String(!!this.market)} ?disabled=${(!this.local && !this.ready) || this.settings || this.overview}
             @click=${this.toggleMarket}>${icons.market}</button>
@@ -550,13 +550,13 @@ export class StudioPanel {
             <button type="button" aria-pressed=${String(this.source==='studio')} @click=${()=>{this.source='studio';this.draw()}}>自己的工作室</button>
           </div>
           ${this.source==='studio'?html`
-            <label>工作室地址<input type="url" name="studio" .value=${this.studio} required placeholder="https://studio.example.com" autocomplete="off" /></label>
+            <label>工作室地址<input type="url" name="studio" .value=${home} required placeholder="https://studio.example.com" autocomplete="off" /></label>
             <p>只连接自己信任的服务。在工作室容器中允许当前 Sun-Panel 来源嵌入，再核对配对码。</p>
             <code>SUNPANEL_WIDGET_PUBLIC_ORIGIN=<wbr>${location.origin}</code>
           `:html`
             <p>内置主题即装即用，无需部署 Docker。${enabled?'打开市场时从 GitHub 读取已审核的主题目录，无需登录。':'当前为离线包，使用 GitHub 市场请安装联网包。'}</p>
             ${enabled?html`<a class="repo" href=${'https://github.com/'+__MARKET_REPO__} target="_blank" rel="noopener noreferrer">${__MARKET_REPO__} ↗</a>`:nothing}
-            <p>切换来源会保留工作室的地址和配对。</p>
+            <p>内置主题随插件更新。要使用容器里修改过的图标，请切换到「自己的工作室」，配对后点「本机应用」。切换来源会保留配对。</p>
           `}
           <div class="source-actions">
           <button type="submit">${this.source==='studio'?'连接':enabled?'使用 GitHub 主题库':'使用内置主题'}</button>
@@ -572,7 +572,7 @@ export class StudioPanel {
         ${this.fallback && !this.settings?html`<aside role="status">工作室未响应，已临时使用${enabled?' GitHub 主题库':'内置主题'}。请检查地址和嵌入白名单。
           <button @click=${()=>this.connect(this.studio)}>重试连接</button></aside>`:nothing}
         ${!this.local && !this.settings && !this.market && !this.overview && !this.review && this.ready && appliedTheme()?.private ?
-          html`<aside>${appliedTheme().name} · 仅本机 <button @click=${this.openReview}>查看与匹配</button></aside>`:nothing}
+          html`<aside>${appliedTheme().name} · ${appliedTheme().saved?.follow?'本机自动同步':'仅本机'} <button @click=${this.openReview}>查看与匹配</button></aside>`:nothing}
         ${!this.local && !this.settings && (this.studioError || this.checking)?
           html`<aside role="status">${this.studioError || '正在校验工作室图标…'}</aside>`:nothing}
         ${(this.local || this.review) && !this.settings ? gallery(this) : nothing}

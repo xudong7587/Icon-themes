@@ -1,6 +1,7 @@
 import {build} from 'vite';
 import AdmZip from 'adm-zip';
-import {readFileSync, mkdirSync, chmodSync} from 'node:fs';
+import {readFileSync, readdirSync, mkdirSync, chmodSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {appConfig} from './config/app.config.js';
 import {components} from './config/components.config.js';
@@ -38,6 +39,34 @@ const bundled = loadCatalog().filter(t=>t.platform==='sun' && t.builtin).map(t=>
   })
 }));
 const queue=[...assets];
+// Only the native picker uses these pre-encoded files. Keep a single primary
+// item per service for the gallery, automatic matching and preview preloads.
+const alternatives=JSON.parse(readFileSync('alternatives.json','utf8'));
+const files=new Set(readdirSync('alternatives',{withFileTypes:true}).map(entry=>{
+  if(!entry.isFile())throw Error('备选图目录只能包含普通文件');
+  return entry.name;
+}));
+for(const [slug,rows] of Object.entries(alternatives)){
+  const theme=bundled.find(t=>t.id===slug);
+  if(!theme || slug==='sun-original')throw Error('未知的备选图主题 '+slug);
+  for(const [key,ids] of Object.entries(rows)){
+    const item=theme.items.find(i=>i.key===key);
+    if(!item || !Array.isArray(ids) || !ids.length || new Set(ids).size!==ids.length)
+      throw Error('备选图项目无效或重复 '+slug+'/'+key);
+    item.alternatives=ids.map(id=>{
+      if(typeof id!=='string' || !/^[a-f0-9]{64}$/.test(id))throw Error('备选图标识无效');
+      const file='icons/'+id+'.webp';
+      if(!assets.has(file)){
+        const data=readFileSync('alternatives/'+id+'.webp');
+        if(createHash('sha256').update(data).digest('hex')!==id)throw Error('备选图摘要不符 '+id);
+        assets.set(file,data);
+        files.delete(id+'.webp');
+      }
+      return file;
+    });
+  }
+}
+if(files.size)throw Error('备选图目录有未登记的文件 '+[...files][0]);
 await Promise.all(Array.from({length:4}, async()=>{
   while(queue.length){
     const [name,id]=queue.pop(),bytes=assetBytes(id,256);

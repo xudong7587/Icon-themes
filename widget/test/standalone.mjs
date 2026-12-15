@@ -72,11 +72,16 @@ try {
     const assist=library.getByRole('region',{name:'匹配替代图标'});
     const radius=selector=>page.locator(selector).evaluate(el=>getComputedStyle(el).borderRadius);
     const applied=async theme=>{
+      // A switch preserves the same service markers until the new choice
+      // has been persisted. Wait for the actual artwork on both cards.
+      const samples=[['valid','emby'],['wide','lucky']].map(([id,key])=>
+        [id,fileFor(theme.icons.find(item=>item.key===key))]);
+      await page.waitForFunction(rows=>rows.every(([id,file])=>
+        getComputedStyle(document.querySelector('#'+id+' .item-icon')).backgroundImage.includes(file)),samples);
       await skin.nth(1).waitFor({state:'attached'});
       assert.equal(await skin.count(),2);
-      for (const [id,key] of [['valid','emby'],['wide','lucky']]) {
+      for (const [id,file] of samples) {
         const icon=page.locator('#'+id+' .item-icon');
-        const file=fileFor(theme.icons.find(item=>item.key===key));
         assert.equal(await icon.evaluate(el=>getComputedStyle(el).backgroundImage),'url("'+origin+base+'/'+file+'")');
       }
       for (const id of ['unmatched','foreign']) {
@@ -241,6 +246,8 @@ try {
     const chosen=async(active=theme)=>{
       const pick=active.icons.find(item=>item.key==='navidrome');
       await replacement.waitFor({state:'attached'});
+      await page.waitForFunction(file=>getComputedStyle(document.querySelector('#unmatched .item-icon'))
+        .backgroundImage.includes(file),fileFor(pick));
       await skin.nth(2).waitFor({state:'attached'});
       assert.equal(await skin.count(),3);
       assert.equal(await replacement.evaluate(el=>getComputedStyle(el).backgroundImage),

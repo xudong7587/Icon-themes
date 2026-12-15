@@ -27,14 +27,17 @@ const style=`
 
 // Use a self-contained value rather than a temporary blob URL or a path into
 // the plugin installation. Sun-Panel only persists it on explicit form Save.
-async function iconAddress({src,themeId,key}) {
+async function iconAddress({src,themeId,key,alternate}) {
   if (typeof src!=='string' || !validTheme(themeId) || !validKey(key))
     throw Error('图标来源不正确，请重新选择');
-  if (!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(src)) {
+  const binding=new URLSearchParams({'icon-themes':themeId,key});
+  if (alternate || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(src)) {
     const uri=new URL(src,location.href);
+    const asset=/\/icons\/([a-f0-9]{64})\.webp$/.exec(uri.pathname);
     if (uri.origin!==location.origin || uri.username || uri.password ||
-        !/^https?:$/.test(uri.protocol) || !/\/icons\/[a-f0-9]{64}\.webp$/.test(uri.pathname))
+        !/^https?:$/.test(uri.protocol) || !asset)
       throw Error('图标地址不属于当前主题');
+    if (alternate) binding.set('alt',asset[1]);
   }
   const image=new Image();
   image.src=src;
@@ -45,7 +48,7 @@ async function iconAddress({src,themeId,key}) {
   canvas.getContext('2d').drawImage(image,0,0);
   const data=canvas.toDataURL('image/webp',0.94);
   if (!/^data:image\/(webp|png);base64,/.test(data)) throw Error('浏览器无法转换该图标');
-  return data+'#'+new URLSearchParams({'icon-themes':themeId,key});
+  return data+'#'+binding;
 }
 
 function mount(upload,openPicker) {

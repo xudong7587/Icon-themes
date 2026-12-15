@@ -1,3 +1,4 @@
+import {readLocalTheme} from './picker-local.js';
 import {enhanceLiquidGlass} from './picker-glass.js';
 const glass=e=>enhanceLiquidGlass(e,{variant:'glass'});
 const element=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
@@ -32,7 +33,7 @@ function showOverview(name,grid,onClose) {
   grid.className='overview-grid';
   dialog.append(header,grid);document.body.append(dialog);dialog.showModal();grid.scrollTop=0;
   announce({type:'picker-overview',open:true});
-  let total;
+  let total,restoreTop=0;
   function fit() {
     if (!total) return;
     const gap=4,caption=document.documentElement.classList.contains('names')?14:0;
@@ -61,6 +62,11 @@ function showOverview(name,grid,onClose) {
     dialog,
     update(entries,count) {
       if (!dialog.open) return;
+      if (!Number.isFinite(count) && total!=null) {
+        restoreTop=grid.scrollTop;
+        total=undefined;
+        title.textContent=name;
+      }
       if (Number.isFinite(count) && total!==count) {
         total=count;
         title.textContent=name+' · '+total+' 个图标';
@@ -68,6 +74,10 @@ function showOverview(name,grid,onClose) {
       }
       progress.textContent=total==null?'正在载入…':entries.length<total?entries.length+' / '+total:'';
       paintIcons(grid,entries,entries.length);
+      if (restoreTop && entries.length===total) {
+        grid.scrollTop=restoreTop;
+        restoreTop=0;
+      }
     },
     error(message) {progress.textContent=message;}
   };
@@ -180,13 +190,14 @@ function actionIcon(button,label,shape){
    button.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+shape+'</svg>';
   }
 const approve=document.querySelector('#approve'), themes=document.querySelector('#themes');
-const notice=document.querySelector('#notice');
+const notice=document.querySelector('#notice'), followNote=document.querySelector('#followNote');
 const market=document.querySelector('#marketWindow'), root=document.querySelector('#marketRoot');
 const shortCode=code=>code.slice(0,8).toUpperCase();
 const disposers=[];
+const refreshCards=new Map();
 const report=error=>{notice.textContent=error.message};
 let token='', paired=false, signature='', pending=null, parentOrigin='*';
-let supportsLocal=false, applying=false;
+let supportsLocal=false, supportsSync=false, applying=false;
 try { token=localStorage.getItem(tokenKey)||''; } catch {}
 function announce(message) {
   if (parent!==window) parent.postMessage(message,parentOrigin);
@@ -225,6 +236,8 @@ if (approve) {
       call('status').then(({write})=>announce({type:'picker-status',write})).catch(()=>announce({type:'picker-status'}));
     if (data?.type==='picker-supports-local' && !compact && /^https?:\/\//.test(parentOrigin)) {
       supportsLocal=true;
+      supportsSync=data.sync===1 && !!profile;
+      followNote.hidden=!paired || !supportsSync;
       if (paired) themes.querySelectorAll('.apply-local').forEach(button=>button.hidden=false);
     }
     if (data?.type==='picker-overview' && data.open===false) document.querySelector('dialog.overview[open]')?.close();
@@ -241,7 +254,7 @@ if (approve) {
     announce({type:'picker-market',open:false});
   };
   const refresh=()=>{
-    if (!document.hidden && !applying && !market.open && !document.querySelector('.sorting,dialog.overview[open]')) load().catch(report);
+    if (!document.hidden && !applying && !market.open && !document.querySelector('.sorting')) load().catch(report);
   };
   refresh();
   window.addEventListener('focus',refresh);
@@ -273,6 +286,7 @@ async function openMarket() {
 
 function clearCards() {
   for (const dispose of disposers.splice(0)) dispose();
+  refreshCards.clear();
   themes.replaceChildren();
   signature='';
 }
@@ -298,6 +312,7 @@ async function unpair() {
 async function connect() {
   paired=false;
   clearCards();
+  followNote.hidden=true;
   announce({type:'picker-ready',paired:false});
   if (compact) {notice.textContent='图标主题'; return;}
   const {code,proof}=await call('pair');
@@ -311,7 +326,7 @@ async function connect() {
   for (;;) {
     await new Promise(resolve=>setTimeout(resolve,1600));
     try {
-      const result=await call('exchange',{code,proof});
+      const result=await call('exchange',{code,proof,origin:parentOrigin,profile:profile.slice(1)});
       if (result.token) {
         storeToken(result.token);
         return renderThemes();
@@ -339,11 +354,15 @@ async function renderThemes() {
   }
   if (!paired) {
     paired=true;
+    followNote.hidden=!supportsSync;
     announce({type:'picker-ready',paired:true,write:result.write});
   }
-  const next=JSON.stringify(result.themes);
+  const next=JSON.stringify(result.themes.map(t=>[t.id,t.name]));
   notice.textContent=result.themes.length?'':'暂无主题，打开右上角的主题市场安装';
-  if (next===signature) return;
+  if (next===signature) {
+    for (const theme of result.themes) refreshCards.get(theme.id)(theme);
+    return;
+  }
   clearCards();
   let order=[];
   try {order=JSON.parse(localStorage.getItem(orderKey)||'[]')} catch {}
@@ -354,45 +373,20 @@ async function renderThemes() {
   signature=next;
 }
 
-function localName(value,max) {
-  if (typeof value!=='string' || !value.trim() || value.length>max || value.includes(token) ||
-      /[<>\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]|\/\/|(?:data|blob|file):|(?:github_pat_|gh[pousr]_|sk-[\w-]{10,})|(?:api[ _-]?key|password|token|secret)\s*[:=]/i.test(value)) {
-    throw Error('请在工作室检查主题和图标名称，移除网址或密钥后重试');
-  }
-  return value.trim();
-}
-
-// A capability message only reveals the button. Never accept a theme ID or
-// a request to transfer artwork from the embedding page.
-async function shareLocal({id,name,revision},status) {
+// A capability message only reveals the button. Only a trusted click can
+// choose the theme and grant access to its future revisions.
+async function shareLocal({id,name,revision},status,sync) {
   const origin=parentOrigin, session=token;
   const active=()=>paired && session && token===session && status.isConnected &&
-    supportsLocal && parent!==window && origin!=='*' && parentOrigin===origin;
-  if (!active() || !Number.isSafeInteger(id) || id<=0 || typeof revision!=='string' ||
-      !/^[a-f0-9]{64}$/.test(revision)) throw Error('无法读取主题，请重新连接');
-  const theme={id,name:localName(name,80),revision,items:[]};
-  const message={type:'picker-local-theme',theme}, encoder=new TextEncoder();
-  let total, bytes=encoder.encode(JSON.stringify(message)).length;
-  do {
-    const offset=theme.items.length;
-    const page=await call('preview',{theme:id,revision,offset});
-    if (!active()) return;
-    if (!Number.isInteger(page.total) || page.total<1 || page.total>512) throw Error('本机应用支持 1–512 个图标');
-    total??=page.total;
-    if (page.revision!==revision || page.total!==total || !Array.isArray(page.icons) ||
-        page.icons.length!==Math.min(8,total-offset)) throw Error('主题已更新，请刷新后重试');
-    for (const {name,src} of page.icons) {
-      if (typeof src!=='string' || src.length>393216+22 || !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(src)) {
-        throw Error('预览图标无效，请在工作室重新保存');
-      }
-      const item={name:localName(name,256),src};
-      bytes+=src.length+encoder.encode(JSON.stringify({name:item.name,src:''})).length+(theme.items.length?1:0);
-      if (bytes>64*1024*1024) throw Error('主题超过本机应用的 64 MiB 上限');
-      theme.items.push(item);
-    }
-    status.textContent='正在读取图标 '+theme.items.length+' / '+total;
-  } while (theme.items.length<total);
-  parent.postMessage(message,origin);
+    supportsLocal && supportsSync===sync && parent!==window && origin!=='*' && parentOrigin===origin;
+  const payload=await readLocalTheme({id,name,revision},session,
+    offset=>call('preview',{theme:id,revision,offset,...(sync?{keys:true}:{})}),active,sync,
+    (count,total)=>status.textContent='正在读取图标 '+count+' / '+total);
+  if (!payload || !active()) return;
+  if (sync) payload.follow=await call('follow',{theme:id,revision,profile:profile.slice(1),origin});
+  else await call('follow',{clear:true});
+  if (!active()) return;
+  parent.postMessage({type:'picker-local-theme',...payload},origin);
   status.textContent='已发送到本机插件';
 }
 
@@ -403,6 +397,16 @@ function setApplying(value) {
 
 function renderCard(theme,warm) {
   const card=element('article'), icons=element('div'), status=element('output');
+  // A click may come immediately after a save in another tab, before the
+  // next poll. Do not use a list request that predates the click.
+  async function current() {
+    if (pending) await pending;
+    if (!paired || !card.isConnected) return false;
+    await load();
+    if (paired && card.isConnected) return true;
+    if (paired) notice.textContent='主题列表已变化，请重新选择';
+    return false;
+  }
   const more=element('button'),apply=element('button'),handle=element('button'),count=element('small');
   actionIcon(more,'查看更多图标','<path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h6v6h-6z"/>');
   actionIcon(apply,'写入 SunPanel','<path d="M20 9a8 8 0 1 0 .2 5M20 3v6h-6"/>');
@@ -429,8 +433,9 @@ function renderCard(theme,warm) {
     local.onclick=async event=>{
       if (!event.isTrusted || applying || !paired || !supportsLocal) return;
       setApplying(true);
+      const sync=supportsSync;
       status.textContent='正在读取图标…';
-      try {await shareLocal(theme,status);}
+      try {if (await current()) await shareLocal(theme,status,sync);}
       catch (err) {status.textContent=err.message;}
       finally {setApplying(false);}
     };
@@ -484,6 +489,20 @@ function renderCard(theme,warm) {
     request?.abort();
     request=null;
   }
+  // Keep the dialog and the unaffected cards alive. Retire all old pages,
+  // including any open IndexedDB read, before painting a new revision.
+  refreshCards.set(theme.id,next=>{
+    if (theme.revision===next.revision) return;
+    stop();
+    restoring=false;
+    theme=next;
+    entries.length=0;
+    total=Infinity;
+    status.textContent='';
+    update();
+    if (!overview?.dialog.open) grid.replaceChildren();
+    if (visible || overview?.dialog.open || warm) fill();
+  });
   const observer=new IntersectionObserver(entries=>{
     visible=entries.some(e=>e.isIntersecting);
     if (visible) fill();
@@ -492,7 +511,7 @@ function renderCard(theme,warm) {
   // A blocked storage backend must not delay showing the first row.
   Promise.race([cachedPreviews().then(db=>db?.get(theme)),new Promise(done=>setTimeout(done,120))])
     .catch(()=>undefined).then(row=>{
-      if(!card.isConnected)return;
+      if(!card.isConnected || !restoring)return;
       restoring=false;
       if(row){total=row.total;entries.push(...row.entries);update();}
       if(visible || overview?.dialog.open || warm)fill();
@@ -534,6 +553,7 @@ function renderCard(theme,warm) {
     setApplying(true);
     status.textContent='正在应用…';
     try {
+      if (!await current()) return;
       const result=await call('apply',{theme:theme.id});
       status.textContent='已应用 '+result.applied+' 个图标，刷新 SunPanel 查看';
       if (result.changed) announce('sunny-theme-applied');

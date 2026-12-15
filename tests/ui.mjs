@@ -148,6 +148,8 @@ try{
   // A second session adds a drawing and replaces a preview. Keep the open
   // sheet, scroll, search and all unchanged image elements in this session.
   const studio=new DatabaseSync(join(dir,'sunpanel.db'));
+  // The preview server can still be reading the same temporary database.
+  studio.exec('PRAGMA busy_timeout=3000');
   let checks=0,folders=0;
   const traffic=req=>{
     if(req.url()===origin+'/sun/themeChanges')checks++;

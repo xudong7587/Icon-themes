@@ -25,9 +25,17 @@ export function readIconBinding(src) {
   }
   if (!/^data:image\/(?:webp|png);base64,/.test(src)) return;
   const index=src.indexOf('#');
-  if (index<0 || src.length-index>160 || !src.startsWith('#icon-themes=',index)) return;
+  if (index<0 || src.length-index>224 || !src.startsWith('#icon-themes=',index)) return;
   const fields=new URLSearchParams(src.slice(index+1));
   const themeId=fields.get('icon-themes'), key=fields.get('key')??undefined;
-  if (!validTheme(themeId) || (key!==undefined && !validKey(key)) || fields.size!==(key?2:1)) return;
+  if (!validTheme(themeId) || (key!==undefined && !validKey(key))) return;
+  // An alternate is tied to the service and the selected artwork, never its
+  // position in a particular release. The saved image remains self-contained.
+  const alt=fields.get('alt');
+  if (alt!==null) {
+    if (!key || fields.size!==3 || !/^[a-f0-9]{64}$/.test(alt)) return;
+    return {themeId,key,alt};
+  }
+  if (fields.size!==(key?2:1)) return;
   return {themeId,key};
 }

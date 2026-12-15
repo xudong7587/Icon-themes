@@ -10,7 +10,7 @@ const installURL='https://github.com/xudong7587/Icon-themes#从源码安装';
 const searchIcon=icon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6');
 const copyIcon=icon('M9 8h11v13H9zM5 16H3V3h11v2');
 const allExamples=['音乐播放器','搜索','视频播放器','数据库管理','网络服务'];
-const imageURL=(item,asset)=>item.src || new URL(asset(item.file),location.href).href;
+const imageURL=(item,asset,alternate)=>!alternate && item.src || new URL(asset(alternate || item.file),location.href).href;
 const tagsFor=item=>registry.get(item.key)?.tags || item.tags || [];
 const stateFor=(theme,name,projects=projectAliases())=>({theme,name,projects,query:'',more:false,copy:'',message:'',fallback:''});
 
@@ -38,18 +38,35 @@ function results(state,asset,draw,pick,editor=false) {
   const unranked=inventory.filter(item=>!hits.has(item));
   const total=6;
   const empty=!ranked.length;
-  const tiles=(label,rows)=>rows.length?html`
-    <h4>${label}</h4>
-    <div class=${editor && searching && ranked.length<=3?'pick-grid few':'pick-grid'}>${rows.map(({item,reason})=>{
-      const tag=reason || tagsFor(item)[0];
-      return html`<button type="button" class="pick-tile" aria-label=${'选用 '+item.name}
-        aria-pressed=${String(state.chosen===item.key)}
-        title=${[item.name,...tagsFor(item)].join(' · ')} ?disabled=${state.busy}
-        @click=${()=>pick(item)}>
-        <img alt="" src=${imageURL(item,asset)} loading="lazy" decoding="async" draggable="false">
-        <strong>${item.name}</strong><small>${tag}</small>
-      </button>`;
-    })}</div>`:nothing;
+  // Rank each project once. Only the native editor can save a particular
+  // image. Manual matching continues to choose the service across themes.
+  const tile=({item,reason},caption,alternate)=>{
+    const label=alternate?item.name+' '+caption:item.name;
+    return html`<button type="button" class="pick-tile" aria-label=${'选用 '+label}
+      aria-pressed=${String(state.chosen===item.key && state.alternate===alternate)}
+      title=${[label,...tagsFor(item)].join(' · ')} ?disabled=${state.busy}
+      @click=${()=>pick(item,alternate)}>
+      <img alt="" src=${imageURL(item,asset,alternate)} loading="lazy" decoding="async" draggable="false">
+      ${caption?nothing:html`<strong>${item.name}</strong>`}<small>${caption || reason || tagsFor(item)[0]}</small>
+    </button>`;
+  };
+  const tiles=(label,rows)=>{
+    if(!rows.length)return nothing;
+    const grouped=editor && rows.some(row=>row.item.alternatives?.length);
+    const layout=grouped?'variants':editor && searching && ranked.length<=3?'few':'';
+    return html`<h4>${label}</h4>
+      <div class=${'pick-grid '+layout}>${rows.map(row=>{
+        if(!grouped || !row.item.alternatives?.length)return tile(row);
+        const {item,reason}=row;
+        return html`<div class="pick-project" role="group" aria-label=${item.name}>
+          <div><strong>${item.name}</strong><small>${reason || tagsFor(item)[0]}</small></div>
+          <div class="pick-choices">
+            ${tile(row,'默认')}
+            ${item.alternatives.map((file,i)=>tile(row,'备选 '+(i+1),file))}
+          </div>
+        </div>`;
+      })}</div>`;
+  };
   const copy=async event=>{
     const value=singlePrompt(state,registry,themes);
     if(!value) {
@@ -180,7 +197,9 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset) {
   style.textContent=styles;
   root.append(style,modal);
   const initial=current || available.find(theme=>theme.id===binding?.themeId) || available[0];
-  const editorState=(theme,{query='',fromChip=false}={})=>({...stateFor(theme,name.trim(),projects),chosen:binding?.key,query,fromChip});
+  const editorState=(theme,{query='',fromChip=false}={})=>({...stateFor(theme,name.trim(),projects),
+    chosen:binding?.key,query,fromChip,
+    alternate:binding?.alt && (theme.id===binding.themeId || theme.base===binding.themeId)?'icons/'+binding.alt+'.webp':undefined});
   let state=editorState(initial);
   // Restoring a saved Studio or market theme validates the PNGs asynchronously.
   // Follow that choice even if the native form opened first, but don't undo a
@@ -204,11 +223,12 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset) {
     modal.close();mount.remove();
     if(anchor.isConnected)anchor.focus({preventScroll:true});
   };
-  const pick=async item=>{
+  const pick=async (item,alternate)=>{
     if(state.busy)return;
     state.busy=true;state.message='正在填入图标…';draw();
     try{
-      await onSelect({src:imageURL(item,asset),key:item.key,name:item.name,themeId:state.theme.id,isOpen:()=>mount.isConnected&&modal.open});
+      await onSelect({src:imageURL(item,asset,alternate),alternate:!!alternate,key:item.key,name:item.name,
+        themeId:alternate && state.theme.base || state.theme.id,isOpen:()=>mount.isConnected&&modal.open});
       close();
     }catch(error){
       state.busy=false;

@@ -75,7 +75,6 @@ async function generate(name,description,style,signal,reference,direction){
 const bridge=sunBridge(conf,sessionDb,id=>sun.picture(id));
 const sun=sunPanel(dir,generate,null,bridge,{read:()=>config.SUNPANEL_TOKEN||'',save:value=>saveConfig({SUNPANEL_TOKEN:value})},candidateSheets(dir+'/images/sunpanel'));
 const ug=sunPanel(dir,generate,nas,null,null,candidateSheets(dir+'/images/nas-icons'));
-const picker=createPicker(sun,sessionDb,()=>config.ADMIN_SALT,lifetime);
 const stores={sun,nas:ug};
 const mime={'.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.html':'text/html; charset=utf-8','.webp':'image/webp'};
 // The browser fetches these even before sign-in, sometimes without cookies.
@@ -84,9 +83,11 @@ async function payload(req){
  let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>12000000)throw Error('请求过大');chunks.push(chunk)}return JSON.parse(Buffer.concat(chunks).toString()||'{}');
 }
 const port=Number(process.env.PORT||18780);
-const frameOrigins=[process.env.SUNPANEL_WIDGET_ORIGIN,process.env.SUNPANEL_WIDGET_PUBLIC_ORIGIN].filter(Boolean).map(value=>{
+const pickerOrigins=[process.env.SUNPANEL_WIDGET_ORIGIN,process.env.SUNPANEL_WIDGET_PUBLIC_ORIGIN].filter(Boolean).map(value=>{
  const u=new URL(value);if(!['http:','https:'].includes(u.protocol))throw Error('请检查插件的来源地址');return u.origin;
-}).join(' ')||"'self'";
+});
+const frameOrigins=pickerOrigins.join(' ')||"'self'";
+const picker=createPicker(sun,sessionDb,()=>config.ADMIN_SALT,lifetime,pickerOrigins.length?pickerOrigins:[origin]);
 http.createServer(async(req,res)=>{
  let route;try{route=new URL(req.url,'http://localhost').pathname}catch{res.writeHead(400);return res.end()}
  const widgetPage=route==='/widget'||route==='/widget-status';
@@ -102,7 +103,7 @@ http.createServer(async(req,res)=>{
    if(route==='/widget-status')return send(200,'<!doctype html><meta charset="utf-8"><script src="/picker-status.js"></script>',mime['.html']);
    if(widgetPage)return send(200,fs.readFileSync('public/widget.html'),mime['.html']);
    if(route==='/widget-connect')return send(200,fs.readFileSync('public/'+(auth?'widget-connect.html':'signin.html')),mime['.html']);
-   if(['/picker.js','/picker-status.js','/picker-glass.js','/market.css','/market.js'].includes(route))return send(200,fs.readFileSync('public'+route),mime[path.extname(route)]);
+   if(['/picker.js','/picker-status.js','/picker-local.js','/picker-glass.js','/market.css','/market.js'].includes(route))return send(200,fs.readFileSync('public'+route),mime[path.extname(route)]);
    const asset=route.match(/^\/market-asset\/([a-f0-9]{64})$/);
    if(asset){const bytes=marketImage(asset[1]);return bytes?send(200,bytes,mime['.png']):send(404,{})}
    if(route==='/')return send(200,fs.readFileSync('public/'+(auth?'studio.html':'signin.html')),mime['.html']);
@@ -121,7 +122,7 @@ http.createServer(async(req,res)=>{
   }
   if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return send(403,{error:'请求来源无效'});
   const data=await payload(req);
-  if(/^\/picker\/(pair|approve|exchange|list|status|preview|apply|market|install|coverage|unpair)$/.test(route)){
+  if(/^\/picker\/(pair|approve|exchange|list|status|preview|follow|sync|apply|market|install|coverage|unpair)$/.test(route)){
    const result=await picker(route.slice(8),data,auth,(req.headers.authorization||'').replace(/^Bearer /,''));
    return send(result.unauthorized?401:200,result);
   }

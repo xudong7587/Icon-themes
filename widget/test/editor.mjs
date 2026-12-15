@@ -2,6 +2,8 @@
 // packaged plugins. All traffic stays on the loopback fixture host.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
+import {mkdirSync} from 'node:fs';
+import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {createHost} from './host.mjs';
@@ -11,14 +13,20 @@ import {readIconBinding} from '../../scripts/catalog-binding.mjs';
 const legacy='data:image/webp;base64,AA==#icon-themes=sun-ios4';
 assert.deepEqual(readIconBinding(legacy),{themeId:'sun-ios4',key:undefined});
 assert.deepEqual(readIconBinding(legacy+'&key=home%2Dassistant'),{themeId:'sun-ios4',key:'home-assistant'});
+const alt='c'.repeat(64), choice=legacy+'&key=icon-themes&alt='+alt;
+assert.deepEqual(readIconBinding(choice),{themeId:'sun-ios4',key:'icon-themes',alt});
 const uploaded='/uploads/sunny-icons/'+'b'.repeat(64)+'.png#icon-themes-key=lucky';
 assert.deepEqual(readIconBinding(uploaded),{key:'lucky'});
 for(const value of [uploaded+'&key=emby',uploaded.replace('sunny-icons/','../'),uploaded.replace('lucky','-lucky'),
   'https://example.invalid/#icon-themes=sun-ios4&key=lucky',legacy+'&key=x&key=y',
+  legacy+'&alt='+alt,choice.slice(0,-1),choice+'e',choice+'&alt='+alt,choice+'&junk',uploaded+'&alt='+alt,
+  choice.replace(alt,alt.toUpperCase()),choice.replace(alt,'../image.webp'),choice.replace(alt,''),
   legacy+'&key=%22',legacy+'&key=',legacy+'&key='+'a'.repeat(65),undefined]){
   assert.equal(readIconBinding(value),undefined);
 }
 const {mock}=createHost(process.argv[2] || fileURLToPath(new URL('../packages',import.meta.url)));
+const artifacts=process.env.WIDGET_ARTIFACTS;
+if(artifacts)mkdirSync(artifacts,{recursive:true});
 const browser=await chromium.launch({headless:true});
 try {
   mock.listen(0,'127.0.0.1');
@@ -26,7 +34,8 @@ try {
   const origin='http://127.0.0.1:'+mock.address().port;
   for (const variant of ['standard','dock']) {
     const errors=[];
-    const page=await browser.newPage({viewport:{width:1440,height:920},serviceWorkers:'block'});
+    const page=await browser.newPage({viewport:{width:1440,height:920},serviceWorkers:'block',
+      colorScheme:variant==='dock'?'dark':'light',reducedMotion:'reduce'});
     page.setDefaultTimeout(6000);
     page.on('pageerror',error=>errors.push(error.message));
     await page.route('**/*',route=>{
@@ -83,8 +92,9 @@ try {
       assert.ok(await picker.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
       const full=await picker.boundingBox(),control=await search.boundingBox();
       await search.fill('反代');
-      const title=picker.getByRole('button',{name:'选用 Nginx Proxy Manager'}).locator('strong');
+      const title=picker.getByText('Nginx Proxy Manager',{exact:true});
       await title.waitFor();
+      if(artifacts)await picker.screenshot({path:join(artifacts,variant+'-editor-'+width+'.png')});
       assert.ok(await title.evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1));
       assert.ok((await picker.boundingBox()).height<full.height-70);
       const filtered=await search.boundingBox();
@@ -184,6 +194,94 @@ try {
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert.equal(await applied.count(),1);
     assert.equal(await applied.locator('img').getAttribute('src'),saved);
+
+    // Use the same item in both variants. Only the original theme should
+    // preserve an explicitly chosen alternate over its own default.
+    const marker='data-sunny-'+(variant==='dock'?'dock-':'')+'icon';
+    const shown=page.locator('#valid .item-icon');
+    const changeTheme=async id=>{
+      await page.evaluate(id=>localStorage.setItem('theme',id),id);
+      await page.reload();
+      await page.locator('#valid .item-icon['+marker+'=emby]').waitFor();
+    };
+    const showNative=async src=>{
+      await shown.evaluate((el,src)=>{
+        const img=new Image();
+        img.src=src;el.replaceChildren(img);
+        return img.decode();
+      },src);
+    };
+    await changeTheme('sun-skeuomorphic');
+    await mountForm();
+    await host.getByLabel('标题').fill('');
+    await open.click();
+    const theme=picker.getByLabel('选择图标主题');
+    const group=picker.getByRole('group',{name:'主题工作室',exact:true});
+    const primary=group.getByRole('button',{name:'选用 主题工作室',exact:true});
+    const alternate=group.getByRole('button',{name:'选用 主题工作室 备选 1',exact:true});
+    await alternate.waitFor({state:'attached'});
+    const all=picker.locator('img[loading=lazy]');
+    assert.ok(await all.evaluateAll(images=>images.length>161 && images.some(img=>!img.complete)));
+    for(const q of ['主题工作室','Sunny Icon Studio','图标设计']){
+      await search.fill(q);
+      await alternate.waitFor();
+      const sources=await group.locator('img').evaluateAll(images=>images.map(img=>img.src));
+      assert.ok(sources.length>=3);
+      assert.equal(new Set(sources).size,sources.length);
+      assert.ok(await group.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    }
+    const defaultUrl=await primary.locator('img').getAttribute('src');
+    const altUrl=await alternate.locator('img').getAttribute('src');
+    await alternate.press('Enter');
+    await picker.waitFor({state:'detached'});
+    const selected=await address.inputValue();
+    assert.deepEqual(readIconBinding(selected),{themeId:'sun-skeuomorphic',key:'icon-themes',alt:altUrl.match(/([a-f0-9]{64})\.webp$/)[1]});
+    assert.equal(await host.getAttribute('data-saved'),null);
+    await open.click();
+    assert.equal(await alternate.getAttribute('aria-pressed'),'true');
+    assert.equal(await primary.getAttribute('aria-pressed'),'false');
+    if(artifacts)await picker.screenshot({path:join(artifacts,variant+'-alternate.png')});
+    await theme.selectOption({label:'Macos'});
+    assert.equal(await picker.getByRole('button',{name:'选用 主题工作室',exact:true}).getAttribute('aria-pressed'),'true');
+    await theme.selectOption({index:0});
+    assert.equal(await alternate.getAttribute('aria-pressed'),'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await address.inputValue(),selected);
+    await showNative(selected);
+    await page.locator('#valid .item-icon['+marker+']').waitFor({state:'detached'});
+    // A same-ID ordinary key must be repainted on a same-theme revision.
+    await showNative(selected.split('&alt=')[0]);
+    await page.locator('#valid .item-icon['+marker+'=icon-themes]').waitFor();
+    assert.ok((await shown.evaluate(el=>getComputedStyle(el).backgroundImage)).includes(defaultUrl));
+    await showNative(selected.split('&key=')[0]);
+    await page.locator('#valid .item-icon['+marker+']').waitFor({state:'detached'});
+    await changeTheme('sun-macos');
+    await showNative(selected);
+    await page.locator('#valid .item-icon['+marker+'=icon-themes]').waitFor();
+    assert.equal(await shown.locator('img').getAttribute('src'),selected);
+    await changeTheme('sun-skeuomorphic');
+    await showNative(selected);
+    await page.locator('#valid .item-icon['+marker+']').waitFor({state:'detached'});
+    assert.equal(await shown.locator('img').evaluate(img=>getComputedStyle(img).visibility),'visible');
+    // Previously adopted Kimi artwork lost both siblings in the early
+    // Macos and skeuomorphic sets. Recommendations must not count as siblings.
+    await mountForm();
+    await host.getByLabel('标题').fill('Kimi');
+    await open.click();
+    await search.fill('kimi');
+    const kimi=picker.getByRole('group',{name:'Kimi',exact:true});
+    const kimiImages=()=>kimi.locator('img').evaluateAll(images=>images.map(img=>img.src));
+    const original=await kimiImages();
+    assert.equal(new Set(original).size,3);
+    await kimi.getByRole('button',{name:'选用 Kimi',exact:true}).click();
+    await picker.waitFor({state:'detached'});
+    await open.click();
+    assert.deepEqual(await kimiImages(),original);
+    await search.fill('kimi');
+    assert.deepEqual(await kimiImages(),original);
+    await theme.selectOption({label:'Macos'});
+    assert.equal(new Set(await kimiImages()).size,3);
+    await page.keyboard.press('Escape');
     // A second browser can identify a Studio write-back without a cached selection.
     await page.addInitScript(()=>{localStorage.setItem('theme','no-override')});
     await page.reload();

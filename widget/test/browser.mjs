@@ -202,13 +202,15 @@ try {
     await button('连接').click();assert.match(await page.locator('form output').innerText(),/根地址/);
     await url.fill(origin);
     await button('连接').click();
-    const picker=page.frameLocator('iframe');
+    const picker=page.frameLocator('iframe[src*="/widget#"]');
     const coverageRequests=[];
     page.on('request',r=>{if(r.url()===origin+'/picker/coverage')coverageRequests.push(r.url())});
     const code=await picker.locator('#themes strong').innerText();
     const [approve]=await Promise.all([context.waitForEvent('page'),picker.getByText('连接主题工作室',{exact:true}).click()]);
     await approve.fill('#password',password);await approve.click('button');
-    assert.equal(await approve.locator('#shortCode').innerText(),code);
+    // The approval page renders the empty element before its module fills it.
+    const displayedCode=approve.locator('#shortCode').filter({hasText:/\S/});
+    assert.equal(await displayedCode.innerText(),code);
     await approve.click('#approve');
     const card=picker.locator('#themes article').first();
     const shown=card.locator('figure:visible');
@@ -346,6 +348,73 @@ try {
       assert.equal(requests.length,loaded);
     }
     await page.unroute(routeURL);
+    if(!dock){
+      // Editing an existing Studio theme must invalidate both the open
+      // 96px overview and a subsequent local transfer before the next poll.
+      const theme=initial.find(t=>t.name==='拟物').id;
+      const book=picker.locator('#themes article[data-theme="'+theme+'"]');
+      const items=(await post('/sun/list',{})).items;
+      const item=name=>items.find(i=>i.title===name).id;
+      const replace=async (...names)=>{
+        const saved=await post('/sun/openTheme',{theme});
+        for(const [target,source] of names)saved.icons[item(target)]=saved.icons[item(source)];
+        const rows=Object.fromEntries(Object.entries(saved.icons).map(([id,image])=>[id,{image}]));
+        await post('/sun/editTheme',{theme,rows,name:saved.name,version:saved.version,style:saved.style,setLayout:1});
+      };
+      await book.locator('h2').click();
+      const studioIcon=overview.locator('img[alt="主题工作室"]');
+      const original=await studioIcon.getAttribute('src');
+      const emby=await overview.locator('img[alt="Emby"]').getAttribute('src');
+      assert.notEqual(original,emby);
+      await replace(['主题工作室','Emby']);
+      const frame=page.frames().find(f=>f.url().startsWith(origin+'/widget#'));
+      await frame.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      await frame.waitForFunction(src=>document.querySelector('dialog.overview[open] img[alt="主题工作室"]')?.src===src,emby);
+      await back.click();
+      const title=page.locator('#valid .item-card-title');
+      await title.evaluate(el=>el.textContent='主题工作室');
+      await book.locator('.apply-local').focus();
+      await replace(['主题工作室','Lucky'],['Emby','Lucky']);
+      await book.locator('.apply-local').click();
+      await page.waitForFunction(()=>{
+        const image=id=>getComputedStyle(document.querySelector('#'+id+' .item-icon')).backgroundImage;
+        return image('valid').includes('data:image/png') && image('valid')===image('wide');
+      },null,{timeout:20000});
+      // No open palette, no explicit reapply and no writes to Sun-Panel.
+      await page.locator('aside').filter({hasText:'本机自动同步'}).waitFor();
+      // This variant is opened inside the platform's window; the host
+      // closes it by unmounting the page component.
+      await page.locator('.wrapper').evaluate(el=>el.remove());
+      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mock-builtin-theme-v1'))?.kind==='studio-ref-v1');
+      const comeBack=()=>page.evaluate(()=>{
+        window.dispatchEvent(new Event('blur'));
+        window.dispatchEvent(new Event('focus'));
+      });
+      const synced=()=>page.waitForResponse(r=>r.url()===origin+'/picker/sync');
+      const [check]=await Promise.all([synced(),comeBack()]);
+      assert.deepEqual(Object.keys(await check.json()),['write']);
+      await replace(['主题工作室','Kimi']);
+      await comeBack();
+      await page.waitForFunction(()=>{
+        const image=id=>getComputedStyle(document.querySelector('#'+id+' .item-icon')).backgroundImage;
+        return image('valid').includes('data:image/png') && image('wide').includes('data:image/png') && image('valid')!==image('wide');
+      },null,{timeout:30000});
+      assert.equal(await title.innerText(),'主题工作室');
+      assert.equal(writes,0);
+      await replace(['主题工作室','Lucky']);
+      await button('选择图标主题').click();
+      await book.locator('img[alt="Lucky"]').waitFor();
+      await button('查看与匹配').click();
+      await button('恢复原图').click();
+      const lucky=await book.locator('img[alt="Lucky"]').getAttribute('src');
+      assert.notEqual(lucky,emby);
+      assert.equal(await book.locator('img[alt="Emby"]').getAttribute('src'),lucky);
+      await book.locator('h2').click();
+      assert.equal(await overview.locator('img[alt="Emby"]').getAttribute('src'),lucky);
+      assert.equal(await studioIcon.getAttribute('src'),lucky);
+      await back.click();
+      await title.evaluate(el=>el.textContent='Emby Server');
+    }
     await page.getByRole('switch').click();
     await card.locator('figcaption').first().waitFor();
     await button('主题市场').click();

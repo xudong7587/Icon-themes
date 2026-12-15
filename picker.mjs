@@ -54,10 +54,14 @@ function smallPng(pic,edge=256) {
   } catch {throw invalid;}
 }
 
-export function createPicker(sun, db, revision, lifetime) {
+const identifier=value=>typeof value==='string' && /^[a-f0-9]{32}$/.test(value);
+const digest=value=>typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
+export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=[]) {
   db.exec('CREATE TABLE IF NOT EXISTS picker_sessions (id TEXT PRIMARY KEY,expires INTEGER,revision TEXT)');
   // A previous pairing did not grant catalog installs. Require a fresh approval.
-  const scope = () => 'market-v1:' + revision();
+  const scope = () => 'market-v1:' + sessionRevision();
+  const context = data => identifier(data.profile) && allowedOrigins.includes(data.origin)
+    ? hash(JSON.stringify([data.origin,data.profile])) : null;
   const pending = new Map();
   // Only a paired request for a currently linked icon may consult this cache.
   // Images are content-addressed, so replacing an icon invalidates its preview.
@@ -98,16 +102,18 @@ export function createPicker(sun, db, revision, lifetime) {
       if (!valid || item.proof !== data.proof) throw Error('连接已超时');
       if (!item.approved) return {waiting:true};
       pending.delete(data.code);
-      const token = key();
+      const token = key(), binding=context(data);
+      if(binding)sun.forgetPicker?.(null,binding);
       db.prepare('DELETE FROM picker_sessions WHERE expires<=? OR revision<>?').run(now, scope());
       db.prepare('INSERT INTO picker_sessions VALUES(?,?,?)').run(hash(token), now + lifetime()*86400000, scope());
       return {token};
     }
-    if (!bearer || !db.prepare('SELECT 1 FROM picker_sessions WHERE id=? AND expires>? AND revision=?').get(hash(bearer), now, scope())) {
-      return {unauthorized:true};
-    }
+    const session=bearer && hash(bearer);
+    const paired=session && db.prepare('SELECT expires FROM picker_sessions WHERE id=? AND expires>? AND revision=?').get(session, now, scope());
+    if (!paired) return {unauthorized:true};
     if (route === 'unpair') {
-      db.prepare('DELETE FROM picker_sessions WHERE id=?').run(hash(bearer));
+      db.prepare('DELETE FROM picker_sessions WHERE id=?').run(session);
+      sun.forgetPicker?.(session);
       return {};
     }
     if (route === 'market' || route === 'install' || route === 'coverage') return sun.action(route, data);
@@ -122,20 +128,43 @@ export function createPicker(sun, db, revision, lifetime) {
         if (!result.applied) throw Error('请在工作室设置中连接 SunPanel');
         const applied = Object.keys(result.applied).length;
         if (!applied) throw Error('没有可应用的图标，请在工作室同步 SunPanel 图标');
+        sun.forgetPicker?.(session);
         return {applied, changed:result.changed};
       } finally { busy = false; }
     }
-    if (route !== 'preview') throw Error('未知操作');
-    const saved = await sun.action('openTheme', {theme:data.theme});
-    const local = data.revision!==undefined;
-    if ((local||data.ifRevision!==undefined) && (local?data.revision:data.ifRevision)!==hash(JSON.stringify(saved.icons))) throw Error('主题已更新，请刷新后重试');
+    if (route === 'follow') {
+      if(data.clear===true){sun.forgetPicker(session);return {};}
+      const binding=context(data);
+      if(!binding || !Number.isSafeInteger(data.theme) || data.theme<1 || !digest(data.revision))throw Error('无法同步，请重新连接主题工作室');
+      const id=randomBytes(16).toString('hex');
+      return {id,base:sun.followPicker(session,binding,hash(id),data.theme,data.revision,paired.expires)};
+    }
+    const sync=route==='sync';
+    if (!sync && route !== 'preview') throw Error('未知操作');
+    const write=sync?sun.lastWrite():undefined;
+    let saved;
+    if(sync){
+      // Never let the embedding page select a theme. Resolve the original
+      // grant again for every page, including after an unpair or deletion.
+      const binding=context(data);
+      if(!binding || !identifier(data.id) || !digest(data.revision) ||
+          Object.keys(data).some(k=>!['id','revision','origin','profile','offset','expected'].includes(k)))return {write};
+      saved=sun.followingPicker(session,binding,hash(data.id));
+      if(!saved)return {write};
+    }else saved=await sun.action('openTheme', {theme:data.theme});
+    const local = sync || data.revision!==undefined;
+    const revision=hash(JSON.stringify(saved.icons));
+    if(sync && revision===data.revision)return {write};
+    const expected=sync?data.expected:local?data.revision:data.ifRevision;
+    if ((expected!==undefined || (sync && data.offset)) && expected!==revision) throw Error('主题已更新，请刷新后重试');
     const compact=!local && data.compact===true;
-    const rows = sun.pickerItems().filter(i=>saved.icons[i.id]);
+    const withKeys=sync || local && data.keys===true;
+    const rows = sun.pickerItems(withKeys).filter(i=>saved.icons[i.id]);
     if (local && (!rows.length || rows.length>512)) throw Error('本机应用支持 1–512 个图标');
     if (local && rows.length!==Object.keys(saved.icons).length) throw Error('主题缺少图标，请在工作室重新保存');
     const offset = Number.isSafeInteger(data.offset) && data.offset >= 0 ? data.offset : 0;
-    const icons=[];
-    for (const i of rows.slice(offset,offset+(compact?24:8))){
+    const icons=[],batch=rows.slice(offset,offset+(compact?24:8));
+    for (const i of batch){
       const master=saved.icons[i.id], id=sun.smallFor(master)||master;
       if(compact){
         icons.push({name:i.title,src:preview(id)});
@@ -148,6 +177,7 @@ export function createPicker(sun, db, revision, lifetime) {
         pic?'data:'+pic.mime+';base64,'+pic.bytes.toString('base64'):null;
       icons.push({name:i.title,src});
     }
-    return {...(local?{revision:data.revision}:{}),total:rows.length,icons};
+    return {...(sync?{write,theme:{id:saved.id,name:saved.name,revision}}:{}),
+      ...(local?{revision}:{}),...(withKeys?{keys:batch.map(i=>i.key??null)}:{}),total:rows.length,icons};
   };
 }
