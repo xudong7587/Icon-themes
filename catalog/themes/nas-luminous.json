@@ -4,320 +4,320 @@
   "name": "光感玻璃",
   "author": "Sunny",
   "category": "玻璃",
-  "version": 1,
+  "version": 2,
   "builtin": true,
   "style": "**中文提示词**  \n为【应用名称】绘制一枚正视、居中的圆角方形图标，只保留玻璃面板和中央【品牌 Logo】，面板外完全透明。面板以**中性乳白色**为主，呈细腻柔润的半透质感，四角及大部分表面保持乳白。中央 Logo 保留原有品牌色、轮廓和留白，占面板宽度约三分之二，像一枚微微凸起的树脂徽记。**只在 Logo 底缘与面板接触的一小圈，让相邻色块映出极淡的同色反光，向外迅速淡回乳白。** 绿色标志映一点浅绿，黑白部分只留柔和的暖灰接触阴影，蓝色仅随 Logo 自身的蓝色细节出现。左上弧边带一线柔白高光，右下边缘以极浅的中性灰表现厚度。整套统一圆角、光向和视觉大小，避免冰蓝底色、蓝紫环境光、大面积渐变和外发光。输出贴合面板边界的透明 PNG。\n\n**English prompt**  \nCreate a centered, front-facing rounded-square icon for **[app name]**, keeping only the glass tile and the central **[brand logo]**, with full transparency outside the tile. Use **neutral milky-white glass** with a soft satin translucency. Keep the corners and most of the surface milky white. Preserve the logo’s original colors, silhouette, and negative space. Size it to roughly two-thirds of the tile width and give it the shallow relief of a molded resin emblem. **At the logo’s lower contact edge, let each colored detail cast a faint reflection of its own hue onto the glass, fading back to milky white within a narrow band.** A green mark leaves a whisper of green. Black and white details cast a soft warm-gray contact shadow. Blue appears only beside an actual blue detail in the logo. Trace the upper-left curve with a fine white highlight and define the lower-right edge with a pale neutral-gray shadow. Keep corner radius, lighting, and optical size consistent across the set. Avoid icy-blue base tones, blue-violet ambient light, broad gradients, and outer glow. Export as a transparent PNG cropped to the tile.\n\n在符合本套主题风格和本次参考方式的前提下，尽量在合适的位置融入原 Logo 的设计元素，尽量采用原 Logo 的色系。面板上只出现一次品牌主图形。三款的变化限于树脂厚度、底缘接触和玻璃透色，保持原轮廓和缺口一致，四角洁净留白。每格一个视觉主体，省去附加角标、悬浮按钮和重复的功能小图案。",
   "setLayout": 1,
   "icons": [
     {
       "key": "alist",
-      "master": "225d22fce8dcdcce6d1d837ea31de825fcb264329bf365b3fd838c31883d23ca",
-      "small": "9368683ebfba07356f824149a0d1bdf1047655ee693eb3f7d308319a332a19f2"
+      "master": "b591082906f322c6e4272b1707d4271c0fb04f85616e9377b444906c2ad2929f",
+      "small": "6cd5fc148964c4152d9376dd748948d497db8993695c882867bee06edbdffe0b"
     },
     {
       "key": "com.ugreen.aiconsole",
-      "master": "f30a339bd5a70cf23819afb2d071bdb45cc80f6b57fa27c0e861510f2df86026",
-      "small": "7e2a05c85530f5db0525aef2af6c9394e07129af1d40f7b0852156efa34499f4"
+      "master": "d0a8cf6478b08f84955f7db2a1c7f3d33566ff733a10d56cb2e1663a76a4657b",
+      "small": "354649915e79aa67911fc7bdb79a78c71f6c7024d92d15cd8fb1a36004f0d029"
     },
     {
       "key": "com.ugreen.antivirus",
-      "master": "f699c65324544488aec275f2f6efc31504183d7467f4f1085eb0181198f8af1f",
-      "small": "76ca5a5a71d2abdd8d906c361923d21d14044a033505fa3c732f77cd4e3bdb7a"
+      "master": "a803cd9b72bf189431439bafa8743da78f642dacf4bfacfd42c911a11cbb4e75",
+      "small": "a1d1136a52a438b31dd2c895e01877cc361cf17ccb9eb82812c0d8d378b4173d"
     },
     {
       "key": "com.ugreen.appmgr",
-      "master": "04494eee668a2d351e43486b1242d692af1e9c6665cadf9ebcb4953d03c90331",
-      "small": "46f86f52dc7283cdfd47c970c576b6d92b4d539ca1b4965707c48f6fa8b2a2de"
+      "master": "a7fbaee4b8dad4bf36d1826692480803321bb06974b045d5ba42353c66ac91f9",
+      "small": "57c31ea22d927827f0b339488f3d683b9d1ac6593ae3813ce483afa87400543a"
     },
     {
       "key": "com.ugreen.cameramgr",
-      "master": "8b1a468df7cc8dd215b90b9ca5457901d78e5c7bdf45a0b3eb1d6ce9a35f3514",
-      "small": "4689fc867366330a5dae63619b037bd44433db520aba047e09fc3b81d8500307"
+      "master": "035e3fc5a093ea84cdf2e8dc71fbec2b1049ee4a7b07f05751b566633e5719d8",
+      "small": "871e26bbf795be7745c241af3df17af24d1bef83cb41f6e9dfe30ab53a42ea29"
     },
     {
       "key": "com.ugreen.comic",
-      "master": "e7d92e448ab5178279d69da626e5e4280a2d61be03fa26578551f20042f78c28",
-      "small": "fe0a526592651787fa4f9820a8660b71878f094cbb743a3e59e1d01e5c90c1a9"
+      "master": "0b8f2c8aadb6e53e1d47ab6f268e6f6e04b8e72019d07ba8167c39b3c27b193c",
+      "small": "bb146081678f81eab2fb80b4e0f4edc6214339070a92615e20092991b654bd03"
     },
     {
       "key": "com.ugreen.contact",
-      "master": "1d1e2f3836e52f7c24c8e249cc3435f021b59879de7241dfeae4dc82cdd0dc16",
-      "small": "ca2a3489167439af08020ec48613d9032a2327642d518dc8a4c30e9d7040d184"
+      "master": "c01eed02f3c492bd984a62ad0ac25fef4a375764a32e5b4d1fb2421f81699736",
+      "small": "023b51257b5daade52ae2b7944ebfc493477acc6a816f631028aea149977ba77"
     },
     {
       "key": "com.ugreen.ctlmgr.index",
-      "master": "09445620b730aaba0edf0d3f7b9b2ac81b997aee801e79e245db52725a95bbe7",
-      "small": "ef768154e0ae3318310db48a73ce359d5cce8e5c5bf8793f02603a38fc06b48a"
+      "master": "90008562fda941b5bae9a1f8caabf284a72f2b4ca48f16e00b0ea5576c498f06",
+      "small": "81f6b0c9b310df87f0d31eae3854ac0a3e4c787cb1b17b573cf6a9e98f605746"
     },
     {
       "key": "com.ugreen.ctlmgr",
-      "master": "09445620b730aaba0edf0d3f7b9b2ac81b997aee801e79e245db52725a95bbe7",
-      "small": "ef768154e0ae3318310db48a73ce359d5cce8e5c5bf8793f02603a38fc06b48a"
+      "master": "90008562fda941b5bae9a1f8caabf284a72f2b4ca48f16e00b0ea5576c498f06",
+      "small": "81f6b0c9b310df87f0d31eae3854ac0a3e4c787cb1b17b573cf6a9e98f605746"
     },
     {
       "key": "com.ugreen.display.desktop",
-      "master": "f21aa2339c3b97e878948227691b26cacf49eed5c737f371249dbe839b40a03d",
-      "small": "25337469334d2079eb5df3cb1a264209dd4abb53717e630d0205d64c118823b6"
+      "master": "02076c529a5dcc2f6b37925159c9c1e58639b56d9ddcd02ddfb96446c441eb85",
+      "small": "9c3b89feebc9b4ed96c4c1d4095b4ea3a9177d1db6c2d27cab647ebc587e6452"
     },
     {
       "key": "com.ugreen.dlna",
-      "master": "ea461df6b37a93b83ef2365f57ffe68c1f2d27146cd82a39cba4a371825f4102",
-      "small": "6ed2d642330199ed24b5288ae2eb50f4e3b1914c171cbc4387ea36358be9b942"
+      "master": "f7c0cf494614e35419ed0320b9ce8c23914a94b2aaad47d5ebf499cd845fe193",
+      "small": "d2824331aa7826c4a13ac2074e7120d1b701f9247d18eb81aa37c330503db94a"
     },
     {
       "key": "com.ugreen.docker.easynvr",
-      "master": "32144638bdef8685d8f4b44a4cf8dc690d10193fc6c1452b1434a93601a79f28",
-      "small": "095010674f927dc10ad48bea334ec2123a7cea716a26d7453b5511d7ca82b20f"
+      "master": "80b0d01613eaaf0f9c1273f9e7331f4a57d2266454a25c5b4c1d2cbc03be4f47",
+      "small": "8fe2c1ff3288c2594096c1362d09dfd0abc18580e71b85a743c46ab6b0d2029d"
     },
     {
       "key": "com.ugreen.docker",
-      "master": "23d85b386f8547ff165c08c7f3885a1c1ce9834761d25e6a52050ec3a5d94db3",
-      "small": "1c709f5a81d74f2f2de8223304b5dc5a02c7b78a6a6003f4f92c826c9c53bff4"
+      "master": "8f658f91f484ca7dc2bb37158b13ed20bd0bac6e3c8b347ebbbaf818a41d326e",
+      "small": "ebcfe3e8f96b80744d068711490d07e71c541e5eb287ad9bedfd87c81435a9f2"
     },
     {
       "key": "com.ugreen.docker.qbittorrent",
-      "master": "7c99bc04e905a27f3bc090de7485282ca77a237576d71bded819512b2104a965",
-      "small": "265660f59d4d4533819b0a2944537954a8a1cd1c4530eee85a031c9b8b42a5c4"
+      "master": "f5b2b367d89cda1da0b04a682c775913c0e2a31b3a801f4d5ee7f47e8af9be5f",
+      "small": "2a459a261b22ca7e26d63b667df79dc7a83a61dd2bb54d317d64b4375ab4560c"
     },
     {
       "key": "com.ugreen.docker.siyuan",
-      "master": "c36240d4dd6a1a68f2c369b1317501e4c0c53ab346bc6dcd4feb01eecef86b9a",
-      "small": "e7895875fe728a3a35fbab2c1bcdbae099a384d14dd299c3d0de0a2325626cd8"
+      "master": "c5d44a6e333f187218782e9cc288d35856431aa57cab883cb325705fcd608868",
+      "small": "5bea0c62f076d6b0fbab870a3f3b029a458c7516f248e1ab2b022954a3dd8da0"
     },
     {
       "key": "com.ugreen.downloadmgr",
-      "master": "4a4fb1fe2fc2703ce23069c599de1ccb95d8357edd09c07b11297c28598b5338",
-      "small": "e11e43863a016c7c392170220e91fd07472bc5706e8a47c4aeb45acc39ac0785"
+      "master": "0a3c64cd8bee36a2f0f9810e4f795e41111239f7bd4410d8c3825795f45397fa",
+      "small": "b4233e3922f7c38c7d7181bb4d4b4435e75006edb4ffeeb5ad04777e4cf519ff"
     },
     {
       "key": "com.ugreen.ebookmgr",
-      "master": "38c1066410360fd35cb4e4ec3c372a8e6d16988b43c1137e53ab701902338be2",
-      "small": "1c8782272e9a615d153a30aaa180a23119e2211e71bc1e181d70eaa3379c94bf"
+      "master": "c2c0d1cad29a3f6717f9255ab393411297c9d8ab8355251586f7d68066c25014",
+      "small": "18e8da731654132fd0ee40120632b7d22ae9fc8ff027171c0c95d41172b924d1"
     },
     {
       "key": "com.ugreen.editor",
-      "master": "1b7690b680ec86aea7fbae7669f90b3f11db7069723703aed36590c0170da44b",
-      "small": "10aa3d3b0ae345bc78434f4d567e72b53e036a71f491d95a02b1b680a955b5d0"
+      "master": "cf6f023bd97acf66385c1e831a4e8bc740b694fc2cadde0672b779c2f534bcd1",
+      "small": "e2fc2d9c143c87839c41a30494a2ec87a7758f4633c804ee0cb6b9af8a513873"
     },
     {
       "key": "com.ugreen.filemgr.filetrash",
-      "master": "ff7542a8c84e09b927dff9a7f767da94afa4a18bd6240034534cf95ae26c2020",
-      "small": "42a13f957a821a6ca0d4bc5498232f821b56edf2bc576d85934582801cf567e2"
+      "master": "6c81e2669dffa1e2ec452594168e906fbb85e2dd0bdf7778a56ad5b437782765",
+      "small": "994af6e2bf13e090f3affc270e866a9e5eb16f6baa2bee030baa7ae3539ac864"
     },
     {
       "key": "com.ugreen.filemgr.imageviewer",
-      "master": "a613fdfd55e03985f49ad173d398e48b8706dcaab21d554d22707777293b9fc2",
-      "small": "c57567536852a3c9d7ff9547114d7eab834193ce4233b8112524af22b5512cd5"
+      "master": "7a30949ad82f0b3f2e41d87b968ae34959db870b9e2b93211eaaa552164ed0f9",
+      "small": "d306c84a14cdc032c10759347bb431173e6c0602335b9ab7108b165da16ffe4b"
     },
     {
       "key": "com.ugreen.filemgr.musicplayer",
-      "master": "49fa8623b93f5a21f66fb1b32ca730ed638ce405d8ab04c16fe40b92e75ef011",
-      "small": "737e23a9cdefa0c7e1ec192809369d055c0f30f7234459e3cf6b1a03fff8d028"
+      "master": "f75fc167e8e50682f40d87eab634218504652795808718a37fabdbb7ffe32e4a",
+      "small": "d11064507d72ba28754ea03e0898d43660dd694bcfdf9ab9cd662f76410504ef"
     },
     {
       "key": "com.ugreen.filemgr",
-      "master": "9d7d27a2147ad6fc6f5952da30e84f4d06078a597548d09b6e4e6566c4f93d3a",
-      "small": "281ab1ad620a057d15f0fe7004a43eabf405cbbdcd7cc93ea9f9beb857234395"
+      "master": "362e479d85e3671fdb95cb43a806f894bdaa5725c32bd4f58183f72c095313e3",
+      "small": "62e1902f660fc409106887901231ae0905f776e2dab8835122ec42b8441ade69"
     },
     {
       "key": "com.ugreen.filemgr.smartfileorg",
-      "master": "4a9ff6d69fd7f9e74c16c6c59ee09efb9485037d71899f772f5663875a544501",
-      "small": "048045d5a80700afb6257e71d3894d6944f69da8d7204fc4e04b35db309257b0"
+      "master": "323802e2d2f4daa6e80e1df39849af6eece89872290e9a837cecff4531b0a40e",
+      "small": "e5774e6cd3f3c2ebce6f5cbef19a5219aa35769c7c09edd6686cfbe86236b02b"
     },
     {
       "key": "com.ugreen.filemgr.videoplayer",
-      "master": "b9eb6eb3777413ec22b10162e7f6142b2b6717d8643a946c82846e36d325c056",
-      "small": "b97a44d186b1ce9888ed63f72c76cded08af2e22c76543cd3ad41a5a1ae70996"
+      "master": "b8b9422b03e25abc840c630f76a0508ab9e9fb834bb852bd8ed44bbf01854eab",
+      "small": "2c45c926067329ad5507dbc2f4afba34f8423a1f94c0649efc0239497da121da"
     },
     {
       "key": "com.ugreen.globalsearch",
-      "master": "c69d42cd0f68b9cbfec98cc0f7a30dee6debe7840a23979e350ce854f3b77142",
-      "small": "bb502b125d58433af0e18123805b388013bc24e04925659e87492e01dcabace8"
+      "master": "30bdf778b50cb11493c35d269dd994335767343835a51490d087537fddc84211",
+      "small": "ec63c61f9b62246618256bc26841a864b747eb61d26192e404c1ede56c03c0d6"
     },
     {
       "key": "com.ugreen.helpmgr",
-      "master": "de88bdbf870bbc19816ca7bc46ecf7fe39140bb259914893ca7bda7c0041cb95",
-      "small": "5a6038880de63b3c1a0f84c1034cffa1ea3cb90ee1a381535ba93b5997ae7154"
+      "master": "3e02632b67d91e98b0ba77f369e3ea03c7156b0f1ade0728aa8d1437934497ef",
+      "small": "fbee29a8f11acdf7601294d69e4dd412e8e3bbf71b5feace3c19a4197cf95d25"
     },
     {
       "key": "com.ugreen.iscsi",
-      "master": "380285e0721de281894c686e028ba861a0ce74a15c604bdbb743115802c54cfa",
-      "small": "fbe997a86ada105c5aafa0dfd46b0264c2bfff87b62658b869f5b26894df8a77"
+      "master": "e7b66339c519f4723b85f7113cd7f0ef56f40b3faa3ed6e7df72ce9f2a43217e",
+      "small": "e99a8a605086b12f0c34260fe9ca05ae2074e995e1f48d21279605558687d556"
     },
     {
       "key": "com.ugreen.kvm",
-      "master": "2bd5a8dbab280285487a69ed1c5ecf76e6919a7382e4b6de9ca2483b37208cd6",
-      "small": "b5cddf3f1e80d6aaef47377113c917787e7d844c1fd2e46ae293eba86773a2c4"
+      "master": "5bc06ee3da41a6f43e2aab9632d1df3646f6e1ba6054269fb7d83f633bc4d3b9",
+      "small": "a413e3a99d95848ffdaedf91eaf2d024ad2609474144313d0715722a58f7e75d"
     },
     {
       "key": "com.ugreen.logmgr",
-      "master": "d7ce3d174e10a07d6a026270537e15796f1d4d20527c219f4c73bc55efa6c814",
-      "small": "6c9b300437c6890aef82d1bb15f1712ddb1da69c74fee8d26c601a2ea1abec95"
+      "master": "121f34a57b00200af38f64e0bd6c4f72cebb6fc95b16e5bcc53dc23ac4652b3b",
+      "small": "1d2f46d877159c604ba4a257cdfb0a8e4d1bcf0a50dc1c2864e5dfa53d1e3c05"
     },
     {
       "key": "com.ugreen.music",
-      "master": "93cf63d6c279a9b6eefaf20de648918b614573d8f2dd561813ec7e5b481a158d",
-      "small": "48b34d4495d8cab79a47a2be6aa37953298409acc6caa6815df52a2b36600422"
+      "master": "7660f5e4d768311c644814403cc6e33b447a33a5a4cd9059d089795acdd2285d",
+      "small": "5e286b3899a3586a511679e87148a5040f530ce5ddbab0b59f98832b508103d1"
     },
     {
       "key": "com.ugreen.netdisk",
-      "master": "6c18be1a37a5b6407bdf64e3c12aefa5475ecb9983046f2ae35d606f51ea213e",
-      "small": "c5c8b56303ea9aa75a9b0faab926a825efb14faf721d0486891d84280108d30c"
+      "master": "770c96ba6bd83d40a8a52ea08ed24e23f7064afa0efdfcda521fe2e6c1204de4",
+      "small": "3113e099c7197f587648394fce7d7535eac43769b5142dd7cfa08c485f6090e5"
     },
     {
       "key": "com.ugreen.note",
-      "master": "6dabdca4ea2cce323d6c13c8f71ab8c719f25c81d0ed5ad7c25f8c80ce71702e",
-      "small": "78bfd731a0ae9e1fc8857f4d8022536c63d7562b10fb27cc0763a6ef9eaf1bda"
+      "master": "fbd50fc0c63689348a0194b10c355b7d702b0c7295d3e93ba8e5bde3b6ac4d0b",
+      "small": "964fbdf48389d8a0f26e10a59f8924ea22e9914c70d1948ff8b92c93d94f2c9d"
     },
     {
       "key": "com.ugreen.office",
-      "master": "e271b303a88ccee8cfe165453b6059653090802496e166f093ee81b46e663ae2",
-      "small": "2fecfc4ce4278e985913ec330b8ee4dfc4c91a20ff5f597451fa92fb4336c999"
+      "master": "246d0c43d3eb851547810bd4abb433222c267b52ba2d3bfc6905c02531f64dfb",
+      "small": "bbe7251a01a833ad8fb27f1e0a837732c104dad61c303215905d4e6b12fa81ca"
     },
     {
       "key": "com.ugreen.photo",
-      "master": "65cc3b9d83d8dd7a6ca886b79a24f2d1e2d9d3acbfa3fc3ca38a93aa66a4ec38",
-      "small": "01d86387ae2c4fc5fe30611f7a622bb8da924faeb3e60469fc01d4cd6d6b63ba"
+      "master": "29c7eaa7167462df54116434c136ce4690f01ea017edad2f18dabbad6be9ca7d",
+      "small": "bac85dda2b9d9e8c52217a0dd154964234643c7e6d3cdfecba760edf8ce3b40a"
     },
     {
       "key": "com.ugreen.snapshot",
-      "master": "ee243cf7da3b809729c458ac8a48ab3f73edfbd02b21e25307e35278aa71bc3e",
-      "small": "4bdbcef926a37c2eac7b100a4d9eb56e0d3e215912472a38562660cda8ec66de"
+      "master": "d0cfd56485f53fff013d4e29b866c8b784cbc64f08b58c2e02792a03d90f5f3c",
+      "small": "bc7f90112edb5dffbb9e1fd1a6def1ef7e287a20c7c1ea53d161385ffb5fd688"
     },
     {
       "key": "com.ugreen.storagemgr",
-      "master": "815d3f796d28a608aecb7f8bc0e6f9ebdd659456dc498ee6cd3ce175d5ac4127",
-      "small": "b7c24fb9b2eeef71ccdd9c86a5dabf2930b3bb46ac4076855da2583d55df1831"
+      "master": "6a1b813e539ed41e5224de5c820fa8c6ec4134b5131589edb610bbbe34eef9c8",
+      "small": "9f01c177864e7286097cd99c917fd91450e4c0f9d3245b98ba8c8c052383973c"
     },
     {
       "key": "com.ugreen.syncbackup",
-      "master": "bb14a3142a1d16051f081ce9d3a8c4bab17d3a1f7921ff36d5cc37102fdf05d2",
-      "small": "16bc2b29ef7a20be1c7aef7d608473d8f7893e75d691666101731390ebe5e972"
+      "master": "3bd5ba7eea6369d122c144c156c7147972c124ac9ecaf6c846253b2f76cf88a6",
+      "small": "7902052de00144be7b09fa37b59f7495782db20867934c2b23f99820fc0c161a"
     },
     {
       "key": "com.ugreen.taskmgr",
-      "master": "1be7db4a6e91c17e11bfaf09c1bdd86c303d404a4905dd57f8a3c23915e654cf",
-      "small": "e646f82a5f88d57c30654c9822abf375b5a6ef243ecea82bb57708c21a141624"
+      "master": "9fa5f34ff85678be609b30e70b3290aea946a005426e6544752b6d7adafa0e61",
+      "small": "396640b0540d76592c7e79911185a83cdac45a632f4047f9cb78949886ba3b94"
     },
     {
       "key": "com.ugreen.thumb",
-      "master": "09445620b730aaba0edf0d3f7b9b2ac81b997aee801e79e245db52725a95bbe7",
-      "small": "ef768154e0ae3318310db48a73ce359d5cce8e5c5bf8793f02603a38fc06b48a"
+      "master": "90008562fda941b5bae9a1f8caabf284a72f2b4ca48f16e00b0ea5576c498f06",
+      "small": "81f6b0c9b310df87f0d31eae3854ac0a3e4c787cb1b17b573cf6a9e98f605746"
     },
     {
       "key": "com.ugreen.vault",
-      "master": "ffd40be8ca12758b052cef7f49725170c5127463e4d82c4c48d80d2520575dc6",
-      "small": "81cb82f175d56af738d4f854e85746658d2e5b550f384d16ccada4705c9d7ca0"
+      "master": "eac5c74061f79420518220a6318c5099c51a6aa29806ec0c1b1fce51c9c8d6d1",
+      "small": "40bff9002d89889468ca1869678d56f143852f357f408f482782568bcc0db32a"
     },
     {
       "key": "com.ugreen.versionmgr",
-      "master": "cd33ca103850e1ef829db5b7fb9a6dae41f3b68e2dd8796d81737e940422d7b0",
-      "small": "28afc47b29100a94d682a7f9901cd672c4279b5f581fa763bb50447743bf9475"
+      "master": "ca96ad38c364d5d820f7e0be4db47d08a19aa898a20e832ef0a5e4e2a8432356",
+      "small": "a5406d6ad41e384bfbc29840c4f4cf8ba0c8548cf504435a21647094ef9deead"
     },
     {
       "key": "com.ugreen.videomgr",
-      "master": "ce921233f23afdbcabcee6952d5cdc94bf1b845634e96ca0f382d50da629ee06",
-      "small": "9107e85311feeb28a0ba7437755f8b5a526aa6099bcdd5f29fb99a84d2a77136"
+      "master": "438fdbdd7852857a7f28b91bf0dd888ab0a4627b36ab72675676112a9c095c82",
+      "small": "13109cad6fed1b779ca92bfee338d2e977fa2ff8657e50c7863b44c057d14640"
     },
     {
       "key": "com.ugreen.xunlei",
-      "master": "3f6b693598b6f02d9a27059f67ad67ce95838dcfb3af3d6639f60f1a8176baae",
-      "small": "ac0011ed7c788975c273174e9ccad9916935749a76dab93756aab289b9b8855f"
+      "master": "51a4df1e1af0e8cc6263299183a956ab9344279f7d911167a66e094574e922b0",
+      "small": "c186553d7c2e950277f8609d4962778849e90e62b1ce5a3bcb32c353d8aeb759"
     },
     {
       "key": "default",
-      "master": "6544cba86a190e9293265546d7ab125de94e9760258876631853e4e84a0fb8a0",
-      "small": "61a88593f83fbc4fdb74d5badca5e770252a6411673cf57d1539df22d61a3e00"
+      "master": "5289512478d8d5ca2d17c6d595ca04c056d68d3a53c2620b26e37312d94e3e89",
+      "small": "6b8b2b2033b11f8a03b973da8125c91b6cfa77a35ada321559736509cf5c0d1a"
     },
     {
       "key": "docker_default",
-      "master": "4e3b88516409b4ae8ed3dc48e7b19825c46ae93f1643d038c3ab4c295a4e8a8b",
-      "small": "c1201475f103a89ec82a5ed90fb41fd06d96c84e4c9f06a5262e39e2c8804475"
+      "master": "0657580bdfc482434e3549717c2981dc9b53e3ac7d76061e0a9601d12a3a1721",
+      "small": "27891b0417252af96845e8216e59cd1273b36cc8d47406eabd4a36b9c1ec3d4b"
     },
     {
       "key": "editor",
-      "master": "da9c7b1a59dad805d33bc44377218d007b4189f3ad2a9ad9605e7bdf971321a7",
-      "small": "8e80832561e748a4ab6e9ca672a8174d2b44bdb68337cb93951c82dd7d823cb1"
+      "master": "7629fcd9e7eb3ddb8c9466eb558b449ed820b9d96ec5e1b13c4adb229c37b817",
+      "small": "7aa8fa3129e6c8c0fa0fca53502dc4f0bd84d0cfdecf0eb0803ed800119b0c12"
     },
     {
       "key": "emby",
-      "master": "113d41a3b425db0c0877241e18f806546c48463ea59e535a85edff794fa2aa93",
-      "small": "b98cf8a5a31e66809ec1c3cdc91a5b7590bf802a2a98ef0f083eeadf0e1645ba"
+      "master": "2e0f0a3c38a4774fb3b5d5b254aaa36c88a6544956fa38b56542f8a311813e22",
+      "small": "1dfbf9a1521c09f65c46af3c7a2858469b84ced2533dd8c46399872ea1179353"
     },
     {
       "key": "filemgr",
-      "master": "4ab485fad8ca99fc203a106df35929eec07680fbef4cee8d188ad287d16c4977",
-      "small": "f99e7a17d6416bfb94c9f7096ba0d7a2f418b7c3ef9d6023d0b7a3be35bd1638"
+      "master": "a4f03d8784ed2c74e35799b65684831ee17baa769c252bad079da5dc24130cd3",
+      "small": "4621c49c78cc4a99e41b0c9c38a52960a5be739cc65f502bc3c47b78f9931ddd"
     },
     {
       "key": "firefox",
-      "master": "430660f4f3b7e46167ae53a54f924aba5d0cfac9dfa1a9d5ec8cdbbfe9ebf5e7",
-      "small": "6c2451da1210f9d08e04f1e5c681f21c830f03bfe2cc8e5b323461d066c04164"
+      "master": "b2a0146fb432afd4d9e693ee7f9862de0dcd9bafe5df0d2896e72d0681774191",
+      "small": "f06daab5c0ea582f99dbf74338b8a6bfb0f90dd01285e0b0d275b56ecb6dd091"
     },
     {
       "key": "gitea",
-      "master": "16b678c17716054cd3510d67ccb5898c4df0ee8fbe1f70955ee3f9462e71e45b",
-      "small": "d298028ce53338e757c844f024a5fddf892aca7e03debbc826456d387cad0954"
+      "master": "6da801c111d74c3e736dbb3ca106a23b2338f1c38780c554499c68426f48176e",
+      "small": "1ab0b7a615ddea31cb885973c9cbc3ffb7e6a8cfbfcf5c885ac588e9ca7f665a"
     },
     {
       "key": "halo",
-      "master": "6d18423086cf7a23cfcfb0a3f2dd988e052c8854e0979f993df4ffce44db905f",
-      "small": "31a6ba7343ca2268eb80c9cce3de6c90952876e46a5e1ef3ef473059f5e05caf"
+      "master": "75084fbed97d6a79aee62d307334109d9e867dc5f3fb8898726b2fe96e6d23d6",
+      "small": "ee4ec5f52cd6cfefa0b0bab7ab20cab0cb0e9e8b2f2edea75017feb5d333b28a"
     },
     {
       "key": "home-assistantan",
-      "master": "e4902cae0829d197463f27d67d8f373f461b1da76e86fbbe8d7152aecdf60738",
-      "small": "a1c9e3470e38ecb900ecb148a562d9a82ef3837bf319d86e7eac968f2e5ab1a6"
+      "master": "8199662cf144d96b4c1f727bc36194dcd68551fab4ba40e8caab64de59c00faa",
+      "small": "7b1ef0df9e9b34acc86ac3fdfb8c681331b060bc4ce67aff666343fb8549de06"
     },
     {
       "key": "jellyfin",
-      "master": "7a4ab8c2c0ddb21ec25fd4083e1ea219eadac22a0df220aa61e0fbaec66dff5a",
-      "small": "65fe89536b641e61f91d0b4b8ccfe66d164dece5fe7c5817183b9255fe38e65d"
+      "master": "28dc9722e3ed756766523fbbf9d9f54313c32b137d4d96480ea09cbd6bed2b4b",
+      "small": "18494fc293f1c3d0a75b2265d9348925b03b3298c2599f6e5d79a5e3a6ebb250"
     },
     {
       "key": "kodi",
-      "master": "9726ba7025d4b5b481927edfcd3076528442187d6e666704a1f5e9d4c75f4ea2",
-      "small": "a64251410e3b78c37402c9519990274c7abe87c26db7fc03adbf178054df7ec7"
+      "master": "6fc8700c42b177f870fb336e492a839f98db1976d4a5701d55acc54b04cf0327",
+      "small": "4a3648b2b877546d95c8e41c4a8c35c22b3a2958cf2755101ed1c1490c35d643"
     },
     {
       "key": "lobechat",
-      "master": "eaada8001681b1b88c2715404fdd228eede5578b06cb3ae3ff2cf40f23a5015e",
-      "small": "ac50dca6d6b28cb3f0c226418c557311c3520d18c17a479184e789ceb9f286b7"
+      "master": "a812f09819f89da9ec0fd86b74ea96f240cebbe8329afc16a835f50c7576845e",
+      "small": "926a84f93f6b107a00c5fcd4fbf149c7ce09f28c77cc24442e32bfd2be5e852b"
     },
     {
       "key": "logmgr",
-      "master": "8908151be179c3fce54d27059c7ffc0fe021539e4b51e30c4cfc0bd44b04dd92",
-      "small": "422c27f322e8c4539c07fb6cde685a1ce853f0faeff1f215fe2845927a404fc2"
+      "master": "5c066661d3492bb45147414171e192bd6c9c0b3e351b05e24434174000dec327",
+      "small": "135482155d7924dfe66c7a7dab3c191467a95ed30dd7f252342e0a88a90c3f5c"
     },
     {
       "key": "lucky",
-      "master": "34686dc9c4dacef2251e459ec77256553b314f54b7c554266a894fd9d1afbf94",
-      "small": "150508c4c03258b4ee4291d84c5b58028d7b373d0430e7cbc299215a4f54a2ae"
+      "master": "ff48d563481b13cd254a0ee622b17befd7e8df9884f9875854879d7bee10c517",
+      "small": "eb2766320572530d42496d7599f9d2edb897f9af0d563069c94d56a35263d4c1"
     },
     {
       "key": "qbittorrent",
-      "master": "ad490eff2a4568833cd91d3c89354c27cc3d2629073aaac93cfd9f677725a2bd",
-      "small": "ed790900121765ea5756ef2cac7da111056550f393e8c9900be444cd4414946b"
+      "master": "1958ea86986a3334c0c39a67c4922ba8f8e1b1a5eb176a8d8fe85201a943d230",
+      "small": "ccf96ef48cd212bef7141e870e1c7a4da9d2cb394faaa68763e81d7dd5681f99"
     },
     {
       "key": "qinglong",
-      "master": "c3fc8c9ff77073d096f27742c09bec0baded38bc1d7a8d8dce8be0e393b4427a",
-      "small": "9682be639266505adebc13fa7f9062e3748a73f03b3e841c64846ed86196167c"
+      "master": "c6b15bda76f25304a27647d5c1deb4f583dd03af0605f720913c28d1f595ea6a",
+      "small": "3173eb542fc7e3c28102828b454d84aae200b11cc128b706357204ebbd37f91b"
     },
     {
       "key": "siyuan",
-      "master": "a1d359b5e0002524321166347820676c72e496aab86e86d7a71a04ae2a165d07",
-      "small": "c73d5e3057dd8da2963efa6416fd241e75c98c7bac84f12620043bf515b40373"
+      "master": "fd0359197f86daba0fb786adb82344dae9a9ee578c1d077367a96860e1b710bd",
+      "small": "41338080867b83d264b3d650f7a1b2c0a8185ecdfbc7bd98553d0199eea72344"
     },
     {
       "key": "taskmgr",
-      "master": "8b22cfae979d6bd462d0e78658567dd226e835b09e5280c3bab7135a759b2809",
-      "small": "a4cad4e6dda9f9c25d3c1d4d7449010dab417f695661cc8a4387b3b37215295d"
+      "master": "f6b3dee68b4ff471fca9579fa9ca712474df31af2a63dac83129d1b2077c437f",
+      "small": "990e27a3a854dddb1ce18caf61492d225e1a9b72097a44a02a34a7b0c4d32d8a"
     },
     {
       "key": "thundermgr",
-      "master": "3f6b693598b6f02d9a27059f67ad67ce95838dcfb3af3d6639f60f1a8176baae",
-      "small": "ac0011ed7c788975c273174e9ccad9916935749a76dab93756aab289b9b8855f"
+      "master": "51a4df1e1af0e8cc6263299183a956ab9344279f7d911167a66e094574e922b0",
+      "small": "c186553d7c2e950277f8609d4962778849e90e62b1ce5a3bcb32c353d8aeb759"
     }
   ]
 }

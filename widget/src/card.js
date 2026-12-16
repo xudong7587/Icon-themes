@@ -52,7 +52,12 @@ export class ThemeCard extends SunPanelWidgetElement {
       stopShortcut??=toolbarShortcut(this.closest('.sun-main'),this.spCtx?.api?.localCache?.user);
     }
     warmPreviews(file=>this.getAssetPath(file));
-    stopEditor??=watchEditor(options=>openEditorPicker(options,file=>cards.values().next().value.getAssetPath(file)));
+    stopEditor??=watchEditor(options=>{
+      const card=cards.values().next().value;
+      const api=card.spCtx?.api;
+      return openEditorPicker(options,file=>card.getAssetPath(file),api?.localCache?.user,
+        __ACCOUNT_CATALOG__ ? api?.dataNode?.user : undefined);
+    });
   }
   disconnectedCallback() {
     if(!__DOCK__)this.removeAttribute('data-sunny-themes-card');

@@ -216,6 +216,132 @@ test('补齐提醒按项目原标的收录范围检查，个人服务不误报�
   assert.deepEqual((await inspect()).find(i=>i.name==='新工具').themes,styles);
 });
 
+test('共享目录只允许原来源和账号读取，不能扩权，随原配对到期、改密和解绑失效',async t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  const origin='https://sun.test',other='https://public.test';
+  const context={origin,profile:'a'.repeat(32)};
+  const wrong=[{...context,origin:other},{...context,profile:'b'.repeat(32)},{origin},{...context,origin:'https://unknown.test'}];
+  let version='v1';
+  const picker=createPicker({pickerThemes:()=>[]},db,()=>version,()=>7,[origin,other]);
+  async function pair(params){
+    const pending=await picker('pair',{});
+    await picker('approve',pending,true);
+    return (await picker('exchange',{...pending,...params})).token;
+  }
+  const share=(token,data=context)=>picker('catalog-share',data,false,token);
+  const read=(token,data=context)=>picker('catalog',data,false,token);
+  const denied={unauthorized:true};
+  const token=await pair(context);
+  for(const invalid of ['', 'a'.repeat(64)])assert.deepEqual(await share(invalid),denied);
+  for(const data of [...wrong,{...context,theme:1}])assert.deepEqual(await share(token,data),denied);
+  const {grant}=await share(token);
+  assert.match(grant,/^[a-f0-9]{64}$/);
+  assert.notEqual(grant,token);
+  assert.deepEqual(await share(token),{grant});
+  const stored=db.prepare('SELECT * FROM picker_catalog_grants').get();
+  assert.equal(stored.grant_hash,createHash('sha256').update(grant).digest('hex'));
+  for(const secret of [context.profile,token,grant])assert.ok(!JSON.stringify(stored).includes(secret));
+  const reader='catalog-'+grant;
+  for(const route of ['pair','approve','exchange','unpair','catalog-share','market','install','coverage',
+                      'list','status','preview','apply','follow','sync'])
+    assert.deepEqual(await picker(route,context,true,reader),denied,route);
+  for(const bad of [grant,'catalog-'+token,'catalog-'+stored.grant_hash,reader+'0'])assert.deepEqual(await read(bad),denied);
+  for(const data of wrong)assert.deepEqual(await read(reader,data),denied);
+  assert.deepEqual(await read(reader),{themes:[]});
+  assert.equal(picker.canReadCatalog(context,reader),true);
+  await picker('unpair',{},false,token);
+  assert.equal(picker.canReadCatalog(context,reader),false);
+  assert.deepEqual(await read(reader),denied);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM picker_catalog_grants').get().n,0);
+
+  // An installation upgraded in place has no stored pairing context.
+  const old=await pair({});
+  const legacy='catalog-'+(await share(old)).grant;
+  assert.notEqual(legacy,reader);
+  assert.deepEqual(await read(legacy),{themes:[]});
+  assert.deepEqual(await share(old,wrong[1]),denied);
+  db.exec('UPDATE picker_sessions SET expires=0');
+  assert.deepEqual(await read(legacy),denied);
+  assert.deepEqual(await share(old),denied);
+  const next=await pair(context);
+  const fresh='catalog-'+(await share(next)).grant;
+  assert.deepEqual(await read(fresh),{themes:[]});
+  version='v2';
+  assert.deepEqual(await read(fresh),denied);
+  assert.deepEqual(await share(next),denied);
+});
+
+test('配对选图目录包含新保存的 X 和另存的主题，按版本取图，不改变已有跟随',async t=>{
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {sunPanel}=await import('../sunpanel.mjs');
+  const {candidateSheets}=await import('../sheets.mjs');
+  const dir=mkdtempSync(tmpdir()+'/picker-catalog-');
+  const generate=async()=>({sheet:'data:image/png;base64,'+artwork(96,32).toString('base64')});
+  const sun=sunPanel(dir,generate,null,null,null,candidateSheets(dir)),sessions=new DatabaseSync(':memory:');
+  t.after(()=>{sessions.close();sun.close();rmSync(dir,{recursive:true,force:true})});
+  const context={origin:'https://sun.test',profile:'a'.repeat(32)};
+  const picker=createPicker(sun,sessions,()=>1,()=>7,[context.origin]);
+  const pending=await picker('pair',{});
+  await picker('approve',pending,true);
+  const {token}=await picker('exchange',{...pending,...context});
+  const request=(op,params={},bearer=token)=>picker(op,{...context,...params},false,bearer);
+  const catalog=params=>request('catalog',params);
+  for(const bearer of ['', 'invalid'])assert.deepEqual(await request('catalog',{},bearer),{unauthorized:true});
+  for(const bad of [{origin:'https://other.test'},{profile:''}])assert.deepEqual(await catalog(bad),{unauthorized:true});
+
+  const initial=(await catalog()).themes;
+  const {id:theme,revision}=initial.find(t=>t.base==='sun-macos');
+  assert.deepEqual(initial.map(({base,...t})=>t),(await request('list')).themes);
+  const grant=await request('follow',{theme,revision});
+  const reader='catalog-'+(await request('catalog-share')).grant;
+  const shared=params=>request('catalog',params,reader);
+  const {ticket}=await sun.action('matchStart',{name:'X',description:'私有说明',themes:[theme]});
+  const {file}=await sun.action('matchGenerate',{ticket,theme});
+  assert.deepEqual((await catalog()).themes,initial);
+  const {item,results}=await sun.action('matchSave',{ticket,choices:[{theme,file,index:1}]});
+  const latest=(await catalog()).themes.find(t=>t.id===theme);
+  assert.notEqual(latest.revision,revision);
+  assert.deepEqual(await shared(),await catalog());
+  await assert.rejects(shared({theme,revision,indices:[0]}),/已更新/);
+  assert.deepEqual(await shared({theme,revision,live:true}),{stale:true});
+  assert.deepEqual(await shared({theme,revision,indices:[0],live:true}),{stale:true});
+  await assert.rejects(catalog({theme,revision}),/已更新/);
+  await assert.rejects(catalog({theme,revision,indices:[0]}),/已更新/);
+  const read={theme,revision:latest.revision};
+  const {items}=await catalog(read);
+  assert.equal(items.length,162);
+  assert.ok(items.some(i=>i.key==='emby'));
+  assert.deepEqual(items.at(-1),{name:'X',key:null,hash:results[0].image});
+  const {icons}=await catalog({...read,indices:[items.length-1,0]});
+  assert.equal(icons.length,2);
+  assert.deepEqual(PNG.sync.read(Buffer.from(imageBytes(icons[0].split(',')[1],256))).data,
+    PNG.sync.read(sun.picture(results[0].image).bytes).data);
+  assert.equal(icons[1],(await request('preview',read)).icons[0].src);
+  for(const indices of [null,[],[0,0],[0,1,2,3,4,5,6,7,8],[-1],[items.length],[1.2],['1']])
+    await assert.rejects(catalog({...read,indices}),/序号/);
+  for(const invalid of [{theme},{revision},{...read,hash:results[0].image},{...read,theme:'1'}])
+    await assert.rejects(catalog(invalid));
+
+  const saved=await sun.action('openTheme',{theme});
+  const {id}=await sun.action('copyTheme',{theme,name:'新主题',version:saved.version,style:'私有风格',
+    rows:{[item]:{image:saved.icons[item],description:'私有说明'}}});
+  const added=(await catalog()).themes.find(t=>t.id===id);
+  assert.deepEqual(added,{id,name:'新主题',revision:added.revision,base:''});
+  const selected={theme:id,revision:added.revision};
+  assert.deepEqual(await catalog(selected),{items:[items.at(-1)]});
+  assert.deepEqual(await catalog({...selected,indices:[0]}),{icons:[icons[0]]});
+  assert.deepEqual(await shared(selected),{items:[items.at(-1)]});
+  assert.deepEqual(await shared({...selected,indices:[0]}),{icons:[icons[0]]});
+  const synced=await request('sync',{id:grant.id,revision});
+  assert.equal(synced.theme.id,theme);
+  assert.equal(synced.write,0);
+  await request('unpair');
+  assert.deepEqual(await catalog({...selected,indices:[0]}),{unauthorized:true});
+  assert.deepEqual(await shared({...selected,indices:[0]}),{unauthorized:true});
+});
+
 test('本机同步只跟随已授权的主题、配对、来源和浏览器，换图后分页同步并携带标准标识',async t=>{
   const {mkdtempSync,rmSync}=await import('node:fs');
   const {tmpdir}=await import('node:os');
@@ -254,6 +380,10 @@ test('本机同步只跟随已授权的主题、配对、来源和浏览器，�
   const withKeys=await request('preview',{theme,revision,keys:true});
   assert.deepEqual(withKeys.keys,[...selected].sort((a,b)=>a.item-b.item).map(r=>r.key));
   assert.deepEqual(withKeys.icons,preview.icons);
+  const union=await request('preview',{theme,compact:true,defaults:rows.map(row=>row.key)});
+  assert.equal(union.total,sun.pickerDefaults(theme).length+1);
+  const tail=await request('preview',{theme,compact:true,defaults:rows.map(row=>row.key),offset:union.total-1});
+  assert.deepEqual(tail.icons.map(i=>i.name),['自定义']);
   const status=await request('status');
   assert.deepEqual(status,{write:0});
   const follow={...context,theme,revision};
@@ -274,6 +404,11 @@ test('本机同步只跟随已授权的主题、配对、来源和浏览器，�
   assert.deepEqual(first.theme,{id:theme,name:'改名的拟物',revision:changed});
   assert.equal(first.write,0);
   assert.equal(first.total,9);
+  const extra=await sync({defaults:withKeys.keys});
+  assert.deepEqual(extra.keys,[null]);
+  assert.equal(extra.total,1);
+  assert.equal(extra.icons.length,1);
+  assert.deepEqual(await sync({defaults:['invalid key']}),status);
   const pageAt=offset=>offset?sync({offset,expected:changed}):first;
   const payload=await readLocalTheme(first.theme,token,pageAt,()=>true,true);
   assert.deepEqual(Object.keys(payload.theme),['id','name','revision','items']);

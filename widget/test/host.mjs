@@ -6,22 +6,31 @@ import {appConfig} from '../config/app.config.js';
 
 // Keep large SDK snapshots across reloads, isolated to one test dashboard.
 // Playwright installs bindings in subframes too, so check the caller in Node.
-export async function mockUserCache(page,origin) {
+export async function mockUserCache(page,origin,account) {
   const data=new Map();
-  await page.exposeBinding('testCacheAccess',({frame},op,key,value)=>{
+  await page.exposeBinding('testCacheAccess',({frame},op,key,value,entry)=>{
     if(frame!==page.mainFrame() || new URL(frame.url()).origin!==origin)
       throw Error('Only the test dashboard may use its cache');
     if(op==='get')return data.get(key);
     if(op==='set'){data.set(key,value);return}
-    throw Error('Unexpected localCache operation');
+    // Only this user node is shared between the two independent dashboards.
+    if(account && key==='iconCatalog' && value==='reader'){
+      if(op==='readNode'){account.reads++;return account.writes.at(-1) || ''}
+      if(op==='writeNode' && typeof entry==='string'){account.writes.push(entry);return}
+    }
+    throw Error('Unexpected SDK storage operation');
   });
-  await page.addInitScript(host=>{
+  await page.addInitScript(({host,shared})=>{
     if(window!==window.top || location.origin!==host)return;
     window.testUserCache={
       get:key=>window.testCacheAccess('get',key),
       set:(key,value)=>window.testCacheAccess('set',key,value)
     };
-  },origin);
+    if(shared)window.testDataNode={user:{
+      getByKey:(node,key)=>window.testCacheAccess('readNode',node,key),
+      setByKey:(node,key,value)=>window.testCacheAccess('writeNode',node,key,value)
+    }};
+  },{host:origin,shared:!!account});
   return data;
 }
 
@@ -72,6 +81,7 @@ function hostPage(dock) {
   const cache={get:k=>JSON.parse(localStorage.getItem('mock-'+k)),set:(k,v)=>localStorage.setItem('mock-'+k,JSON.stringify(v))};
   const api={
     network:window.testNetwork,
+    dataNode:window.testDataNode,
     localCache:{user:window.testUserCache || {get:async k=>cache.get(k),set:async(k,v)=>cache.set(k,v)}},
     window:{open:options=>{
       if(options.componentName!=='themes-picker')throw Error('window mismatch');

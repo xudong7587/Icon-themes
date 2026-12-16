@@ -1,6 +1,7 @@
 // Only a visual skin for ordinary link icons. No API tokens, link URLs, other
 // micro-app contents or page data leave the page. Keep the native nodes intact.
 import {restore,registry} from './community.js';
+import {mergeProjects,watchCatalog} from './studio-catalog.js';
 import {privateTheme} from './private-theme.js';
 import {artworkLookup,revisedAlternate} from './chooser-state.js';
 import {readIconBinding,readStudioIcon} from '../../scripts/catalog-binding.mjs';
@@ -72,7 +73,7 @@ function showFullIcons() {
 let current = '', version = 0;
 let afterWrite=0,stopChecking,legacyProfile;
 export const needsReapply=profile=>!!profile && legacyProfile===profile;
-let active;
+let active,extension;
 let overrides=new Map(), candidates=[];
 const choiceKey=id=>'theme-picks-v1:'+id;
 // A fallback identifies the service on a card. Its artwork comes from the
@@ -116,7 +117,8 @@ export function chooseIcon(theme,targetId,key,cache){
 }
 export function appliedTheme() { return active; }
 let watcher, sheet, replaceSheet, generation=0;
-const painted=new Set(), pending=new Set(), rules=new Map(), assets=new Map();
+const painted=new Set(), pending=new Set(), rules=new Map();
+let assets=new Map();
 
 export function subscribe(fn) {
   listeners.add(fn);
@@ -126,21 +128,16 @@ export function selectedTheme() { return current; }
 // The iframe only supplies a catalog slug and service keys. Resolve artwork
 // paths exclusively from our own package, never from a remote theme.
 export async function studioSelection(raw,studio,profile,follow,keys){
-  const theme=await privateTheme(raw,studio,profile,registry,keys);
+  const base=follow && /^[a-f0-9]{32}$/.test(follow.id) && findTheme(follow.base);
+  const theme=await privateTheme(raw,studio,profile,registry,keys,!!base);
   const saved={kind:'studio',id:theme.id,payload:raw};
   if(keys!==undefined)saved.keys=keys;
   if(follow && typeof follow.id==='string' && /^[a-f0-9]{32}$/.test(follow.id)){
-    const base=findTheme(follow.base);
     saved.follow={id:follow.id,base:base?.id||''};
     theme.source={studio,profile};
     if(base){
       theme.base=base.id;
-      const services=new Map(base.items.map(item=>[item.key,item]));
-      for(const item of theme.items){
-        const bundled=services.get(item.key);
-        item.alternatives=bundled?.alternatives;
-        item.previousAlternatives=bundled?.previousAlternatives;
-      }
+      theme.items=mergeProjects(base,theme.items);
     }
   }
   return {...theme,saved};
@@ -148,7 +145,12 @@ export async function studioSelection(raw,studio,profile,follow,keys){
 // The SDK scopes this snapshot to the signed-in user. Revalidate it against
 // the paired installation on reload, including the source and profile.
 async function readTheme(value,cache) {
-  if(typeof value==='string')return findTheme(value);
+  if(typeof value==='string'){
+    // The read-only account stores only a selection ID, never Studio art
+    // or credentials. Re-fetch it under the current account before use.
+    if(/^sun-private-[a-f0-9]{32}$/.test(value))return {id:value,items:[],remote:true};
+    return findTheme(value);
+  }
   if(value?.kind!=='studio')return restore(value,themes);
   const settings=await cache.get('panel-v2');
   if(!settings?.studio || !settings.profile)return;
@@ -210,7 +212,7 @@ export function projectAliases(sources) {
 async function prepare(row,alternate=false){
   let timer;
   try{
-    const stored=active.saved && !alternate;
+    const stored=!!row.src && !alternate;
     const asset=stored ? new URL(row.src) : new URL(clients.values().next().value.getAssetPath(row.file),location.href);
     if(stored){
       if(!/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(asset.href))return;
@@ -316,11 +318,44 @@ function repaint() {
     rememberVisible();
   });
 }
-function install(theme,choices,baseline=0) {
-  ++version;
+// A reader can select a theme, but cannot create a write/follow grant.
+// Watch only the active theme after the gallery closes. A refresh must
+// never win a race against a new click or a previous account's teardown.
+function watchSelection(theme) {
+  const base=findTheme(theme.id);
+  if(!base && !theme.remote)return;
+  const api=clients.values().next().value?.spCtx?.api;
+  const start=version;
+  let previous;
+  const reader=watchCatalog(api?.localCache?.user,themes,registry,list=>{
+    if(extension!==reader || version!==start)return;
+    const match=list.find(t=>base?t.base===base.id:t.id===theme.id);
+    if(!match){
+      if(!base || active!==base)install(base,{result:overrides},afterWrite,!!base);
+      previous=undefined;
+      return;
+    }
+    const next=reader.select(match);
+    if(!next.ready || next===previous)return;
+    previous=next;
+    if(base && !next.projects.length && active===base)return;
+    install(base?{...base,items:next.items}:next,{result:overrides},afterWrite,true);
+  },undefined,__ACCOUNT_CATALOG__?api?.dataNode?.user:undefined);
+  extension=reader;
+}
+function install(theme,choices,baseline=0,refresh=false,observe=true) {
+  if(!refresh){
+    ++version;
+    extension?.close();
+    extension=undefined;
+  }
   ++generation;
   watcher?.disconnect();watcher=undefined;
-  rules.clear();assets.clear();
+  // When Studio adds just one project, reuse already decoded WebPs and
+  // in-flight loads for unchanged rows. Only the stylesheet is replaced.
+  const previous=assets;
+  assets=new Map();
+  rules.clear();
   legacyProfile=undefined;
   active=clients.size ? theme : undefined;
   available=new Set(active?.items.map(i=>i.key));
@@ -332,11 +367,16 @@ function install(theme,choices,baseline=0) {
     replaceSheet=true;
     for(const row of theme.items){
       for(const text of [row.name,row.key,...row.aliases])rules.set(slug(text),row.key);
-      assets.set(row.key,{row});
+      const prior=previous.get(row.key);
+      if(prior?.row===row && prior.load){
+        prior.published=false;
+        assets.set(row.key,prior);
+      }else assets.set(row.key,{row});
     }
     watcher=new MutationObserver(repaint);
     for(const main of document.querySelectorAll('.sun-main'))watcher.observe(main,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['src']});
     repaint();
+    if(observe && !refresh && !theme.saved)watchSelection(theme);
   }else{
     for(const icon of pending)icon.removeAttribute(waiting);
     pending.clear();
@@ -346,8 +386,8 @@ function install(theme,choices,baseline=0) {
   startup?.();startup=undefined;
   notify();
 }
-export async function changeTheme(id,cache,community) {
-  const theme = findTheme(id) || (community?.saved && community.id===id ? community : undefined);
+export async function changeTheme(id,cache,community,observe=true) {
+  const theme = findTheme(id) || ((community?.saved || community?.remote && community.ready) && community.id===id ? community : undefined);
   if (id && !theme) throw Error('未找到内置主题');
   if (id && !clients.size) throw Error('请先将 Icon-themes 小部件添加到导航页');
   const stamp=++version;
@@ -363,7 +403,7 @@ export async function changeTheme(id,cache,community) {
     await saveStudio(cache,cacheKey,choice && baseline ? {afterWrite:baseline,choice} : choice);
   } catch {stored=false}
   if(stamp!==version)return;
-  install(theme,choices,baseline);
+  install(theme,choices,baseline,false,observe);
   if(!stored)throw Error('已在当前页面生效，但浏览器未能保存偏好');
 }
 export function attachCard(card) {
@@ -385,7 +425,7 @@ export function attachCard(card) {
     const baseline=afterWrite;
     await saveStudio(cache,cacheKey,baseline?{afterWrite:baseline,choice:next.saved}:next.saved);
     if(await valid() && active===previous && version===stamp)install(next,{result:overrides},baseline);
-  });
+  },id=>findTheme(id)?.items.map(item=>item.key));
   readStudio(cache,cacheKey).then(async saved=>{
     if(!saved || version!==started || !clients.size)return;
     const baseline=Number.isSafeInteger(saved.afterWrite)?saved.afterWrite:0;

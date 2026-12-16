@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import {createHash,randomBytes} from 'node:crypto';
-import {createMatch} from './match.mjs';
+import {createMatch,prepareIcon} from './match.mjs';
 import {library} from './library.mjs';
 import {defaultUpdates} from './scripts/catalog-updates.mjs';
 import {keywords,loadCatalog,matchSuggestions,normalizeKeyword,sunThemeOrder} from './scripts/catalog.mjs';
@@ -10,6 +10,8 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
  const nas=local?.scope==='nas';
  const prefix=nas?'/nas':'/sun';
  const db=new DatabaseSync(dir+(nas?'/nas-icons.db':'/sunpanel.db'));
+ // A short external SQLite commit can overlap a read-only catalog poll.
+ if(!nas)db.exec('PRAGMA busy_timeout=250');
  db.exec(`CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);
  CREATE TABLE IF NOT EXISTS images(id TEXT PRIMARY KEY,mime TEXT,bytes BLOB);
  CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY,title TEXT,ref TEXT UNIQUE,image TEXT);
@@ -129,6 +131,43 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
  }
  const themes=()=>orderThemes(db.prepare('SELECT * FROM themes ORDER BY id DESC').all());
  function picture(id){const f=db.prepare('SELECT * FROM files WHERE id=?').get(id);return f&&{mime:f.mime,bytes:readFileSync(root+'/library/'+f.id+'.'+f.ext)}}
+ // Catalog pairs were checked when built. Reuse them only while both
+ // content hashes agree. Locally edited files may still have their old name.
+ const packaged=loadCatalog().filter(t=>t.platform===(nas?'nas':'sun'));
+ const checkedPairs=new Map(packaged.flatMap(t=>t.icons.map(i=>[i.master,i.small])));
+ function checkedIcon(source){
+  const input=picture(source);
+  if(input?.mime!=='image/png')throw Error('请先将图标转为 PNG');
+  const prior=db.prepare('SELECT small FROM shape_smalls WHERE master=?').get(source)?.small;
+  let thumbnail;
+  if(prior){
+   try{thumbnail=picture(prior)?.bytes}catch(e){if(e.code!=='ENOENT')throw e}
+  }
+  const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+  if(thumbnail&&checkedPairs.get(source)===prior&&digest(input.bytes)===source&&digest(thumbnail)===prior)
+   return {master:source,small:prior};
+  const pair=prepareIcon(input.bytes,thumbnail);
+  const master=storeFile(pair.master,'image/png'),small=storeFile(pair.small,'image/png');
+  db.prepare('INSERT OR REPLACE INTO shape_icons VALUES(?,?)').run(master,master);
+  db.prepare('INSERT OR REPLACE INTO shape_smalls VALUES(?,?)').run(master,small);
+  db.prepare('INSERT OR IGNORE INTO icon_masters VALUES(?,?)').run(small,master);
+  checkedPairs.set(master,small);
+  return {master,small};
+ }
+ function checkSelection(selected){
+  const checked=new Map(),icons={};
+  for(const [key,source] of Object.entries(selected)){
+   if(!checked.has(source)){
+    try{checked.set(source,checkedIcon(source).master)}
+    catch(error){
+     const name=db.prepare('SELECT title FROM items WHERE id=?').get(key)?.title||key;
+     throw Error('「'+name+'」'+error.message);
+    }
+   }
+   icons[key]=checked.get(source);
+  }
+  return JSON.stringify(icons);
+ }
  function references(){return JSON.parse(get('references')||'{"all":false,"rows":{}}')}
  // A reference is scoped to this generation, independent of card artwork,
  // draft selections and the theme another tab might be previewing.
@@ -281,9 +320,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
    else{if(!db.prepare('SELECT id FROM items WHERE id=?').get(d.id))throw Error('找不到图标');refs.rows[d.id]=d.enabled}
    set('references',JSON.stringify(refs));return refs;
   }
-  if(op==='pickerThemes'){
-   return orderThemes(db.prepare('SELECT id,name,icons FROM themes ORDER BY id DESC').all()).map(({id,name,icons})=>({id,name,revision:createHash('sha256').update(icons).digest('hex')}));
-  }
+  if(op==='pickerThemes')return pickerThemes();
   if(op==='list')return {references:sheets?references():undefined,base:base(),generationId,presets:styles.prepare('SELECT name,style FROM prompt_presets ORDER BY name').all(),descriptions:descriptions(),drafts:db.prepare('SELECT d.*,s.style FROM drafts d LEFT JOIN draft_styles s ON d.file=s.file').all(),items:items().map(i=>({...i,master:masterFor(i.image)})),themes:orderThemes(db.prepare('SELECT id,name FROM themes ORDER BY id DESC').all()),url:get('url'),configured:!!get('token'),style:currentStyle()};
   if(op==='refreshCatalog'&&!local)return refresh();
   if(op==='settings'){
@@ -320,7 +357,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
     if(!Object.hasOwn(icons,id)||!db.prepare('SELECT 1 FROM files WHERE id=?').get(row.image))throw Error('主题图标无效');
     selected[id]=d.setLayout===1?row.image:normalized(row.image)||row.image;details[id]={description:String(row.description||'').slice(0,300),file:/^[a-f0-9]{32}$/.test(row.file||'')?row.file:null};
    }
-   const value=JSON.stringify(selected),editor=JSON.stringify({style:d.style,setLayout:d.setLayout===1?1:0,details});
+   const value=checkSelection(selected),editor=JSON.stringify({style:d.style,setLayout:1,details});
    let id=t.id;
    if(op==='copyTheme'){
     id=Number(db.prepare('INSERT INTO themes(name,icons,editor) VALUES(?,?,?)').run(name,value,editor).lastInsertRowid);
@@ -332,7 +369,9 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
   if(op==='themeSources'){
    const sources=d.images||items().map(i=>masterFor(i.image));
    if(!Array.isArray(sources))throw Error('图标列表无效');
-   return {missing:[...new Set(sources)].filter(id=>!normalized(id)||!fullSmall(id))};
+   const unique=[...new Set(sources)],file=db.prepare('SELECT mime FROM files WHERE id=?');
+   return {missing:unique.filter(id=>!normalized(id)||!fullSmall(id)),
+    convert:unique.filter(id=>file.get(id)?.mime!=='image/png')};
   }
   if(op==='stageIcon'){
    const m=/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(d.png||'');if(!m)throw Error('无效图片');
@@ -354,12 +393,16 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
     const version=existing?createHash('sha256').update(JSON.stringify(existing)).digest('hex'):null;
     if(version!==d.version)throw Error('主题已变化，请重新打开后保存');
    }
-   for(const [id,image] of Object.entries(selected)){if(!rows.some(i=>String(i.id)===id)||typeof image!=='string'||!db.prepare('SELECT 1 FROM files WHERE id=?').get(image))throw Error('所选图标无效')}const icons=JSON.stringify(Object.fromEntries(rows.map(i=>{const source=selected[i.id]||masterFor(i.image);return [i.id,d.setLayout===1?source:normalized(source)||source]})));
+   for(const [id,image] of Object.entries(selected)){if(!rows.some(i=>String(i.id)===id)||typeof image!=='string'||!db.prepare('SELECT 1 FROM files WHERE id=?').get(image))throw Error('所选图标无效')}
    const previous=db.prepare('SELECT id FROM themes WHERE name=? ORDER BY id DESC LIMIT 1').get(name);
    if(previous&&(!d.complete||d.confirmOverwrite!==true))throw Error('同名主题已存在，请确认覆盖或换个名称');
+   const icons=checkSelection(Object.fromEntries(rows.map(i=>{
+    const source=selected[i.id]||masterFor(i.image);
+    return [i.id,d.setLayout===1?source:normalized(source)||source];
+   })));
    const details={};for(const row of db.prepare('SELECT item,file,description FROM drafts').all())details[row.item]={file:row.file,description:row.description};
    for(const [key,text] of Object.entries(d.descriptions||{}))if(Object.hasOwn(JSON.parse(icons),key))details[key]={...details[key],description:String(text).slice(0,300)};
-   const editor=JSON.stringify({style:String(d.style||currentStyle()).slice(0,2000),setLayout:d.setLayout===1?1:0,details});
+   const editor=JSON.stringify({style:String(d.style||currentStyle()).slice(0,2000),setLayout:1,details});
    const id=previous?.id??Number(db.prepare('INSERT INTO themes(name,icons,editor) VALUES(?,?,?)').run(name,icons,editor).lastInsertRowid);
    if(previous)db.prepare('UPDATE themes SET editor=?,icons=? WHERE id=?').run(editor,icons,id);
    themeFiles({id,name,icons});return {id,updated:!!previous}}
@@ -442,14 +485,9 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
     if(!match)throw Error('高清图标格式无效');
     const bytes=Buffer.from(match[1],'base64');
     if(bytes.length<24||bytes.readUInt32BE(0)!==0x89504e47)throw Error('高清图标格式无效');
-    const master=storeFile(bytes,'image/png');
-    db.prepare('INSERT OR REPLACE INTO icon_masters VALUES(?,?)').run(id,master);
-    if(d.layoutVersion===3){
-     db.prepare('INSERT OR REPLACE INTO shape_icons VALUES(?,?)').run(master,master);
-     db.prepare('INSERT OR REPLACE INTO shape_smalls VALUES(?,?)').run(master,id);
-    }
-   }
-   if(d.masterId&&picture(d.masterId))db.prepare('INSERT OR REPLACE INTO icon_masters VALUES(?,?)').run(id,d.masterId);
+    id=checkedIcon(storeFile(bytes,'image/png')).small;
+   }else if(d.masterId&&picture(d.masterId))id=checkedIcon(d.masterId).small;
+   else if(d.png)id=checkedIcon(id).small;
    if(!picture(id))throw Error('请先选择图标');
    if(nas)await local.applyMany([{ref:item.ref,id,smallBytes:picture(id).bytes,bytes:picture(masterFor(id)).bytes}]);
    else applyCards([{ref:item.ref,image:id}],true);
@@ -530,6 +568,20 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
   return changed;
  }
  const standardKeys=nas?null:keywords();
+ const receiptsFor=db.prepare('SELECT slug FROM catalog_installs WHERE theme=?');
+ function pickerBase(theme){
+  const receipts=receiptsFor.all(theme);
+  return receipts.length===1 && sunThemeOrder.includes(receipts[0].slug)?receipts[0].slug:'';
+ }
+ function pickerDefaults(theme){
+  const slug=pickerBase(theme);
+  return packaged.find(t=>t.id===slug)?.icons;
+ }
+ function pickerThemes(withBase=false){
+  const rows=orderThemes(db.prepare('SELECT id,name,icons FROM themes ORDER BY id DESC').all());
+  return rows.map(({id,name,icons})=>({id,name,revision:createHash('sha256').update(icons).digest('hex'),
+   ...(withBase?{base:pickerBase(id)}:{})}));
+ }
  function pickerItems(withKeys=false){
   if(!withKeys)return db.prepare('SELECT id,title FROM items ORDER BY id').all();
   const rows=db.prepare(`SELECT i.id,i.title,CASE WHEN count(c.key)=1 THEN min(c.key) END AS key
@@ -543,15 +595,14 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
  function followPicker(session,context,grant,theme,revision,expires){
   const row=db.prepare('SELECT icons FROM themes WHERE id=?').get(theme);
   if(!row||createHash('sha256').update(row.icons).digest('hex')!==revision)throw Error('主题已更新，请刷新后重试');
-  const receipts=db.prepare('SELECT slug FROM catalog_installs WHERE theme=?').all(theme);
   db.prepare('DELETE FROM picker_follows WHERE expires<=?').run(Date.now());
   db.prepare('INSERT OR REPLACE INTO picker_follows VALUES(?,?,?,?,?)').run(session,context,grant,theme,expires);
-  return receipts.length===1 && sunThemeOrder.includes(receipts[0].slug)?receipts[0].slug:'';
+  return pickerBase(theme);
  }
  function followingPicker(session,context,grant){
   const row=db.prepare(`SELECT t.id,t.name,t.icons FROM picker_follows f JOIN themes t ON t.id=f.theme
    WHERE f.session=? AND f.context=? AND f.grant_hash=? AND f.expires>?`).get(session,context,grant,Date.now());
   if(row)return {id:row.id,name:row.name,icons:JSON.parse(row.icons)};
  }
- return {action,picture,draftImage,smallFor,pickerItems,lastWrite,forgetPicker,followPicker,followingPicker,close:()=>{if(styles!==db)styles.close();db.close()}};
+ return {action,picture,draftImage,smallFor,pickerDefaults,pickerThemes,pickerItems,lastWrite,forgetPicker,followPicker,followingPicker,close:()=>{if(styles!==db)styles.close();db.close()}};
 }

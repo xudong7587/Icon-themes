@@ -73,24 +73,40 @@ async function sheetChoices(src){
 
 // Ignore disconnected crop fragments when measuring the visible silhouette.
 function cleanIconPixels(data,width,height){
- // A translucent matte can cover the entire canvas and disguise the true bounds.
- const corners=[0,width-1,(height-1)*width,width*height-1].map(i=>data[4*i+3]).sort((a,b)=>a-b);
- if(corners[0]>=16&&corners[3]<170){
-  const inset=Math.max(2,Math.floor(width*.02)),outer=[];
-  for(let x=inset;x<width-inset;x+=8){outer.push(data[4*(inset*width+x)+3],data[4*((height-inset-1)*width+x)+3])}
-  outer.sort((a,b)=>a-b);const floor=outer[Math.floor(outer.length*.75)];
-  if(floor<210){const high=Math.min(250,Math.max(225,floor+35));for(let i=3;i<data.length;i+=4)data[i]=Math.round(255*Math.max(0,Math.min(1,(data[i]-floor)/(high-floor))))}
- }
  const count=width*height,labels=new Int32Array(count),queue=new Int32Array(count),parts=[];
  const alpha=i=>data[4*i+3];
+ let solid=0,visible=0,peak=0;
  for(let i=0;i<count;i++){
-  if(labels[i]||alpha(i)<48)continue;
+  const a=alpha(i);
+  if(a>=230)solid++;
+  if(a>=128)visible++;
+  peak=Math.max(peak,a);
+ }
+ if(peak<32)throw Error('图标没有可见主体');
+ // Only suppress a translucent exterior on predominantly opaque artwork.
+ // Flood from outside so enclosed glass, shading and engraved details survive.
+ if(solid>visible*.7&&solid>count*.02){
+  let end=0;
+  function add(i){if(!labels[i]&&alpha(i)<246){labels[i]=1;queue[end++]=i}}
+  for(let x=0;x<width;x++){add(x);add(count-width+x)}
+  for(let i=0;i<count;i+=width){add(i);add(i+width-1)}
+  for(let j=0;j<end;j++){
+   const i=queue[j],x=i%width;
+   data[4*i+3]=Math.max(0,Math.round((alpha(i)-186)*246/60));
+   if(x)add(i-1);if(x<width-1)add(i+1);
+   if(i>=width)add(i-width);if(i<count-width)add(i+width);
+  }
+  labels.fill(0);
+ }
+ const level=Math.min(48,peak);
+ for(let i=0;i<count;i++){
+  if(labels[i]||alpha(i)<level)continue;
   const id=parts.length+1;let n=1,x0=width,x1=0,y0=height,y1=0;queue[0]=i;labels[i]=id;
   for(let j=0;j<n;j++){
    const k=queue[j],x=k%width,y=Math.floor(k/width);
    x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
    for(let yy=Math.max(0,y-1);yy<=Math.min(height-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(width-1,x+1);xx++){
-    const next=yy*width+xx;if(!labels[next]&&alpha(next)>=48){labels[next]=id;queue[n++]=next}
+    const next=yy*width+xx;if(!labels[next]&&alpha(next)>=level){labels[next]=id;queue[n++]=next}
    }
   }
   parts.push({id,n,x0,x1,y0,y1});
@@ -101,10 +117,21 @@ function cleanIconPixels(data,width,height){
  for(const p of parts){
   const gap=Math.max(0,main.x0-p.x1,p.x0-main.x1,main.y0-p.y1,p.y0-main.y1);
   const edge=p.x0<3||p.y0<3||p.x1>=width-3||p.y1>=height-3;
-  if(p!==main&&(p.n<6||(gap>5&&edge&&Math.min(p.x1-p.x0+1,p.y1-p.y0+1)<width*.08)||(gap>width*.09&&p.n<main.n*.025)))continue;
+  const sliver=Math.min(p.x1-p.x0+1,p.y1-p.y0+1)<Math.max(2,width*.012);
+  if(p!==main&&p.n<main.n*.1&&(p.n<6||(gap>3&&sliver)||(gap>5&&edge&&p.n<main.n*.02)))continue;
   kept.add(p.id);left=Math.min(left,p.x0);right=Math.max(right,p.x1);top=Math.min(top,p.y0);bottom=Math.max(bottom,p.y1);
  }
- for(let i=0;i<count;i++)if(labels[i]&&!kept.has(labels[i]))data[i*4+3]=0;
+ // Remove faint remnants too. Keep a narrow antialiasing fringe only
+ // where a retained component actually touches it.
+ for(let i=0;i<count;i++){
+  if(!alpha(i)||kept.has(labels[i]))continue;
+  if(!labels[i]){
+   const x=i%width;
+   if((x&&kept.has(labels[i-1]))||(x<width-1&&kept.has(labels[i+1]))||
+      kept.has(labels[i-width])||kept.has(labels[i+width]))continue;
+  }
+  data[i*4+3]=0;
+ }
  return {left,right,top,bottom};
 }
 // The server applies the same edge cleanup to selected matching candidates.

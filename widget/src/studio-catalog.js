@@ -1,0 +1,223 @@
+import {catalogAccess,readCatalog} from './studio-writes.js';
+import {editorItems,studioIdentifier,withAlternatives} from './private-theme.js';
+
+// A Studio installation of a bundled theme occupies that theme's slot.
+// A copy or a custom theme with the same display name has its own identity.
+export function editorChoices(bundled,current,catalog) {
+  const options=[...catalog];
+  const covered=new Set(options.flatMap(t=>[t.id,t.base]));
+  for(const theme of bundled)if(!covered.has(theme.id))options.push(theme);
+  if(current){
+    const active=options.find(t=>t.id===current.id) || options.find(t=>t.base===current.id);
+    return [active||current,...options.filter(t=>t!==active && t.id!==current.base)];
+  }
+  return options;
+}
+
+export function findChoice(choices,id){
+  if(!id)return;
+  return choices.find(t=>t.id===id) || choices.find(t=>t.base===id);
+}
+
+function inventory(themes,pair,bundled) {
+  const seen=new Set();
+  return themes.map(({id,name,revision,base})=>{
+    if(!Number.isSafeInteger(id) || id<1 || seen.has(id) || typeof name!=='string' ||
+      !name.trim() || name.length>80 || typeof revision!=='string' || !/^[a-f0-9]{64}$/.test(revision))throw Error();
+    seen.add(id);
+    const local=bundled.find(t=>t.id===base);
+    return {id:studioIdentifier(pair.studio,pair.profile,id),remote:id,name,revision,
+      base:local?.id,items:local?.items||[]};
+  });
+}
+
+// A partial Docker theme may never remove bundled projects. Preserve
+// platform keys and alternatives, even after a theme has been renamed.
+export function mergeProjects(base,remote){
+  if(!base)return remote;
+  const byKey=new Map(base.items.map(item=>[item.key,item]));
+  for(const item of remote)if(!byKey.has(item.key))byKey.set(item.key,item);
+  return [...byKey.values()];
+}
+
+// Include projects found only in other Docker themes. Carry the real owner
+// into the form without changing a dashboard preference.
+export function supplement(theme,catalog,bundledKeys){
+  const seen=new Set(theme.items.map(item=>item.key)),extra=[];
+  for(const t of catalog){
+    if(!t.projects || t.id===theme.id)continue;
+    for(const item of t.projects){
+      if(seen.has(item.key) || bundledKeys.has(item.key))continue;
+      seen.add(item.key);
+      extra.push({...item,owner:t.id,ownerName:t.name});
+    }
+  }
+  return extra.length?{...theme,items:theme.items.concat(extra)}:theme;
+}
+
+// Downloads are scoped to the visible picker. The SDK node authorizes
+// reading the inventory only. It never stores or applies a dashboard theme.
+export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) {
+  const files=new Set(bundled.flatMap(t=>t.items.map(item=>item.file)));
+  const known=[...files].map(file=>file.slice(6,-5));
+  const bundledKeys=new Set(bundled.flatMap(t=>t.items.map(item=>item.key)));
+  const loading=new Map(),failed=new Set();
+  let closed=false,pair,list=[],signature,stamp,poll,timer,preferred,scan=false,full=false;
+  function stopLoading(){
+    for(const job of loading.values())job.abort();
+    loading.clear();
+    failed.clear();
+  }
+  function clear(){
+    stopLoading();
+    poll?.abort();
+    list=[];
+    signature=stamp=pair=undefined;
+    report('unpaired');
+    publish(list);
+  }
+  async function check(){
+    if(closed || document.hidden || poll)return;
+    const job=poll=new AbortController();
+    let delay=3000;
+    try{
+      if(!pair){
+        const account=await catalogAccess(cache,node);
+        if(job.signal.aborted)return;
+        if(!account){report('unpaired');return}
+        pair=account;
+        report('checking');
+      }
+      const since=stamp;
+      stamp=undefined; // After a timeout, ask for an immediate snapshot.
+      let result=await readCatalog(cache,pair,{since},job.signal,node);
+      if(result?.unpaired && pair?.grant && !job.signal.aborted){
+        // A different paired device can renew a revoked or expired reader.
+        const local=await catalogAccess(cache,node,true);
+        if(job.signal.aborted)return;
+        if(local){
+          pair=local;
+          result=await readCatalog(cache,pair,{},job.signal,node);
+        }
+      }
+      if(job.signal.aborted)return;
+      if(result?.unpaired){clear();return}
+      if(!Array.isArray(result?.themes))throw Error();
+      const next=JSON.stringify(result.themes);
+      if(signature!==next){
+        const updated=inventory(result.themes,pair,bundled);
+        // Keep unrelated completed and in-flight themes. A superseded revision
+        // cannot publish into a newer snapshot or overwrite a manual choice.
+        list=updated.map(t=>list.find(old=>old.id===t.id && old.revision===t.revision &&
+          old.base===t.base && old.name===t.name) || t);
+        signature=next;
+        for(const [theme,request] of loading)if(!list.includes(theme))request.abort();
+      }
+      if(typeof result.stamp==='string' && /^[a-f0-9]{24}$/.test(result.stamp)){
+        stamp=result.stamp;
+        delay=100; // Studio holds the next request until a save or timeout.
+      }
+      failed.clear();
+      report(pair.grant?'shared':pair.share?'localOnly':'ready');
+      publish(list);
+      pump();
+    }catch{
+      if(!job.signal.aborted)report('offline');
+    }
+    finally{
+      if(poll===job){
+        poll=undefined;
+        if(!closed && !document.hidden && (pair || node))timer=setTimeout(check,pair?delay:8000);
+      }
+    }
+  }
+  function pump(){
+    if(closed || !pair || document.hidden)return;
+    const first=list.find(t=>t.id===preferred || t.base===preferred);
+    // Don't open an iframe for every theme at once on mobile.
+    for(const theme of [first,...(scan?list:[])]){
+      if(loading.size>=2)break;
+      if(!theme || theme.ready || loading.has(theme) || failed.has(theme))continue;
+      if(theme.indexed && !full && theme!==first)continue;
+      const job=new AbortController();
+      loading.set(theme,job);
+      void load(theme,job);
+    }
+  }
+  function select(theme,previous){
+    preferred=theme.id;
+    pump();
+    if(!theme.remote || theme.ready)return theme;
+    const items=previous?.id===theme.id ? previous.items : theme.items;
+    const note=failed.has(theme)
+      ? (items.length?'工作室暂未更新，当前显示上次可用的图标。':'暂时无法读取工作室图标，正在重试。')
+      : '正在同步工作室图标…';
+    return {...theme,items,note};
+  }
+  function all(theme){
+    scan=true;
+    if(!theme)full=true;
+    pump();
+    return theme?supplement(theme,list,bundledKeys):list;
+  }
+  async function load(theme,job){
+    const {remote,revision,base}=theme;
+    try{
+      const reuse=new Map();
+      for(const t of list)if(t.pictures)for(const [key,png] of t.pictures)reuse.set(key,png);
+      const local=bundled.find(t=>t.id===base);
+      // Searching for an extra icon should not fetch every standard PNG
+      // of a large custom backup. Fetch that set only on explicit selection.
+      const indexed=!local && !full && preferred!==theme.id;
+      const defaults=indexed?[...bundledKeys]:local?.items.map(item=>item.key);
+      const result=await readCatalog(cache,pair,{theme:remote,revision,defaults,known:[...known,...reuse.keys()].slice(0,4096)},job.signal,node);
+      if(job.signal.aborted)return;
+      if(result?.unpaired){clear();return}
+      if(result?.stale){
+        failed.add(theme);
+        resume();
+        return;
+      }
+      if(!Array.isArray(result?.items) || result.items.length>512)throw Error();
+      const pictures=new Map();
+      const rows=result.items.map(({name,hash,src})=>{
+        if(typeof hash!=='string' || !/^[a-f0-9]{64}$/.test(hash))throw Error();
+        const file='icons/'+hash+'.webp';
+        if(files.has(file))return {name,src:file};
+        const png=reuse.get(hash)||src;
+        if(!png?.startsWith('data:image/png;base64,'))throw Error();
+        pictures.set(hash,png);
+        return {name,src:png};
+      });
+      const items=(local || indexed) && !rows.length?[]:await editorItems(rows,registry,result.items.map(row=>row.key),files);
+      if(job.signal.aborted || !list.includes(theme))return;
+      withAlternatives(items,local);
+      const projects=items.map(item=>({...item,owner:theme.id}));
+      const complete={...theme,indexed,ready:!indexed,projects,pictures,items:mergeProjects(local,projects)};
+      list=list.map(t=>t===theme?complete:t);
+      publish(list);
+    }catch{
+      if(!job.signal.aborted && list.includes(theme)){failed.add(theme);publish(list)}
+    }finally{
+      loading.delete(theme);
+      pump();
+    }
+  }
+  function resume(){
+    clearTimeout(timer);
+    poll?.abort();
+    poll=stamp=undefined;
+    void check();
+  }
+  void check();
+  for(const event of ['focus','online'])window.addEventListener(event,resume);
+  document.addEventListener('visibilitychange',resume);
+  return {select,all,resume,close(){
+    closed=true;
+    poll?.abort();
+    stopLoading();
+    clearTimeout(timer);
+    for(const event of ['focus','online'])window.removeEventListener(event,resume);
+    document.removeEventListener('visibilitychange',resume);
+  }};
+}

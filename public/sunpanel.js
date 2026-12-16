@@ -1,50 +1,36 @@
 'use strict';
 const themePages=new Map();
-// Use alpha bounds so transparent padding does not change the displayed size.
-async function themeImages(src,uniformInset=false){
+// Preserve the uploaded PNG for the server. Only formats the PNG decoder
+// cannot read need a browser conversion before checking the whole selection.
+async function iconCanvas(src){
  const img=new Image();img.src=src;await img.decode();
  const side=640,source=el('canvas');source.width=source.height=side;
  const ctx=source.getContext('2d'),fit=side/Math.max(img.naturalWidth,img.naturalHeight);
- const w=img.naturalWidth*fit,h=img.naturalHeight*fit;ctx.drawImage(img,(side-w)/2,(side-h)/2,w,h);
- const raster=ctx.getImageData(0,0,side,side),pixels=raster.data;
- const {left,right,top,bottom}=cleanIconPixels(pixels,side,side);ctx.putImageData(raster,0,0);
- const cw=right-left+1,ch=bottom-top+1;
- // Compare a sampled alpha silhouette with rounded squares of several corner radii.
- let tile=false;
- if(Math.min(cw,ch)/Math.max(cw,ch)>=0.94){
-  for(const radius of [0,.08,.14,.2,.26,.32]){
-   let errors=0;
-   for(let y=0;y<40;y++)for(let x=0;x<40;x++){
-    const dx=Math.max(0,Math.abs((x+.5)/40-.5)-(.5-radius));
-    const dy=Math.max(0,Math.abs((y+.5)/40-.5)-(.5-radius));
-    const offset=(top+Math.floor((y+.5)*ch/40))*side+left+Math.floor((x+.5)*cw/40);
-    if((pixels[offset*4+3]>=32)!==(dx*dx+dy*dy<=radius*radius))errors++;
-   }
-   if(errors<=24){tile=true;break}
-  }
- }
- function render(size,longEdge){
-  const scale=longEdge/Math.max(cw,ch);
-  const dw=Math.max(1,Math.round(cw*scale)),dh=Math.max(1,Math.round(ch*scale));
-  const out=el('canvas');out.width=out.height=size;
-  const paint=out.getContext('2d');paint.imageSmoothingQuality='high';
-  paint.drawImage(source,left,top,cw,ch,Math.floor((size-dw)/2),Math.floor((size-dh)/2),dw,dh);
-  return out;
- }
- return {tile,master:render(640,tile&&!uniformInset?640:615),small:render(256,tile&&!uniformInset?256:246)};
+ const w=img.naturalWidth*fit,h=img.naturalHeight*fit;
+ ctx.imageSmoothingQuality='high';ctx.drawImage(img,(side-w)/2,(side-h)/2,w,h);
+ return source;
+}
+// Legacy themes can lack a thumbnail. Only the fallback renderer needs this.
+async function themeImages(src){
+ const source=await iconCanvas(src),side=source.width,ctx=source.getContext('2d');
+ const raster=ctx.getImageData(0,0,side,side);
+ const {left,right,top,bottom}=cleanIconPixels(raster.data,side,side);ctx.putImageData(raster,0,0);
+ const cw=right-left+1,ch=bottom-top+1,scale=240/Math.max(cw,ch);
+ const dw=Math.max(1,Math.round(cw*scale)),dh=Math.max(1,Math.round(ch*scale));
+ const small=el('canvas');small.width=small.height=256;
+ const paint=small.getContext('2d');paint.imageSmoothingQuality='high';
+ paint.drawImage(source,left,top,cw,ch,Math.floor((256-dw)/2),Math.floor((256-dh)/2),dw,dh);
+ return {small};
 }
 async function fitThemeSelection(call,scope,selected,onProgress){
- const unique=[...new Set(Object.values(selected))],replacements=new Map();
- let mixed=false;
- for(const id of unique){if(!(await themeImages('/'+scope+'-asset/'+id)).tile){mixed=true;break}}
- for(const id of unique){
-  const {master,small}=await themeImages('/'+scope+'-asset/'+id,mixed),png=master.toDataURL('image/png');
-  const {image}=await call('stageIcon',{png});
-  await call('stageIcon',{layoutSource:image,layoutVersion:3,png});
-  await call('stageIcon',{masterId:image,layoutVersion:3,png:small.toDataURL('image/png')});
-  replacements.set(id,image);onProgress?.(replacements.size,unique.length);
+ const images=[...new Set(Object.values(selected))],replacements=new Map();
+ const {convert}=await call('themeSources',{images});
+ for(const id of convert){
+  const source=await iconCanvas('/'+scope+'-asset/'+id);
+  const {image}=await call('stageIcon',{png:source.toDataURL('image/png')});
+  replacements.set(id,image);onProgress?.(replacements.size,convert.length);
  }
- return Object.fromEntries(Object.entries(selected).map(([id,image])=>[id,replacements.get(image)]));
+ return Object.fromEntries(Object.entries(selected).map(([id,image])=>[id,replacements.get(image)||image]));
 }
 async function openIconPage(local){
  const scope=local==='nas'?'nas':local?'panel':'sun',prefix='/'+scope;
@@ -213,8 +199,8 @@ async function openIconPage(local){
   if(draft.choice==null)throw Error('请先选择候选图');
   status.textContent='正在应用…';
   const master=draft.choice===-1?prefix+'-asset/'+draft.theme:draft.choice===-2?draft.picked:(await sheetChoices(prefix+'-draft/'+draft.file))[draft.choice].toDataURL('image/png');
-  const {master:img,small}=await themeImages(master);
-  const result=await sunCall('apply',{id:item.id,layoutVersion:3,png:small.toDataURL('image/png'),master:img.toDataURL('image/png')});
+  const img=await iconCanvas(master);
+  const result=await sunCall('apply',{id:item.id,master:img.toDataURL('image/png')});
   item.image=result.image;delete item.master;preview();status.textContent=result.skipped?'已是当前图标，已跳过':scope==='sun'?'已应用，刷新 SunPanel 查看':'已应用'});
  const reset=()=>{draft.file=null;draft.choice=null;delete draft.theme;delete draft.picked;status.textContent='';remember(item.id,draft);paint()};
  const generateButton=action('生成',()=>generate(!!draft.file));
@@ -261,8 +247,7 @@ async function editGalleryTheme(scope,theme){
    if(!title.trim()||title.trim().length>80)throw Error('主题名称为 1–80 字');
    if(!copy&&!confirm('确定保存修改并覆盖主题「'+t.name+'」吗？'))return;
    const selected=Object.fromEntries([...rows].map(([id,row])=>[id,row.image]));
-   const unchanged=t.setLayout===1&&Object.keys(selected).length===Object.keys(t.icons).length&&Object.entries(selected).every(([id,image])=>t.icons[id]===image);
-   const fitted=unchanged?selected:await fitThemeSelection(call,scope,selected);
+   const fitted=await fitThemeSelection(call,scope,selected);
    await call(copy?'copyTheme':'editTheme',{version:t.version,name:title.trim(),style:style.value,setLayout:1,rows:Object.fromEntries([...rows].map(([id,row])=>[id,{...row,image:fitted[id]}]))});
    $('gallery').click();
   }

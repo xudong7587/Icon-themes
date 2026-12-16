@@ -66,7 +66,7 @@ async function decode({src}) {
   }catch{throw Error('工作室图标必须是完整的 256×256 PNG');}
 }
 
-function mapItems(input,registry,keys) {
+function mapItems(input,registry,keys,bundled) {
   // Old installations can have two titles differing only in case. Prefer
   // an explicit catalog identity to guessing ownership from a display name.
   if(keys!==undefined)check(Array.isArray(keys)&&keys.length===input.length);
@@ -88,7 +88,7 @@ function mapItems(input,registry,keys) {
     const token=fold(name);
     check(token && !names.has(token),'请先在工作室中区分重名图标');
     names.add(token);
-    check(typeof src==='string' && src.startsWith(prefix) && src.length<=prefix.length+393216,'工作室图标地址或大小无效');
+    check(typeof src==='string' && (bundled?.has(src) || src.startsWith(prefix) && src.length<=prefix.length+393216),'工作室图标地址或大小无效');
     total+=src.length+encoder.encode(item.name).length;
     check(total<=64*1024*1024,'工作室主题超过 64 MiB');
     rows.push({name,src,token,service});
@@ -118,11 +118,31 @@ function mapItems(input,registry,keys) {
         aliases.push(text);
       }
     }
-    return {name,key,aliases,src};
+    return bundled?.has(src)?{name,key,aliases,file:src}:{name,key,aliases,src};
   });
 }
 
-export async function privateTheme(raw,studio,profile,registry,keys) {
+// Editor-only inventories can reuse exact, bundled WebPs. Persisted Studio
+// selections must still be self-contained and always pass PNG validation.
+export async function editorItems(input,registry,keys,bundled) {
+  check(Array.isArray(input) && input.length>0 && input.length<=512,'工作室主题需要 1–512 个图标');
+  const items=mapItems(input,registry,keys,bundled);
+  const images=items.filter(item=>item.src);
+  for(let i=0;i<images.length;i+=4)await Promise.all(images.slice(i,i+4).map(decode));
+  return items;
+}
+
+export function withAlternatives(items,base) {
+  if(!base)return;
+  const services=new Map(base.items.map(item=>[item.key,item]));
+  for(const item of items){
+    const bundled=services.get(item.key);
+    item.alternatives=bundled?.alternatives;
+    item.previousAlternatives=bundled?.previousAlternatives;
+  }
+}
+
+export async function privateTheme(raw,studio,profile,registry,keys,hasBase=false) {
   exact(raw,['id','name','revision','items']);
   const {id,revision}=raw,name=label(raw.name,80);
   check(Number.isSafeInteger(id) && id>0 && typeof revision==='string' && /^[a-f0-9]{64}$/i.test(revision));
@@ -131,8 +151,6 @@ export async function privateTheme(raw,studio,profile,registry,keys) {
   let origin;
   try{origin=new URL(studio).origin;}catch{throw Error('工作室来源无效');}
   check(studio===origin || studio===origin+'/','工作室来源无效');
-  check(Array.isArray(raw.items) && raw.items.length>0 && raw.items.length<=512,'工作室主题需要 1–512 个图标');
-  const items=mapItems(raw.items,registry,keys);
-  for(let i=0;i<items.length;i+=4)await Promise.all(items.slice(i,i+4).map(decode));
+  const items=hasBase && Array.isArray(raw.items) && !raw.items.length && Array.isArray(keys) && !keys.length ? [] : await editorItems(raw.items,registry,keys);
   return {id:studioIdentifier(origin,profile,id),name,private:true,revision,items};
 }

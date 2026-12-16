@@ -1,4 +1,5 @@
 import {html,render,nothing} from 'lit';
+import {editorChoices,findChoice,watchCatalog} from './studio-catalog.js';
 import {rankIcons} from './recommend.js';
 import {registry} from './community.js';
 import {themes,appliedTheme,subscribe,projectAliases,unmatchedCards,chooseIcon} from './local-theme.js';
@@ -27,9 +28,9 @@ const tagsFor=item=>registry.get(item.key)?.tags || item.tags || [];
 const stateFor=(theme,name,projects=projectAliases())=>({theme,name,projects,query:'',more:false,copy:'',message:'',fallback:''});
 
 // One picker for the local theme and the native Sun-Panel icon editor.
-// Results are computed entirely from the theme's own inventory.
-function results(state,asset,draw,pick,editor=false) {
-  const {theme,name,query}=state;
+// The picker ranks the combined inventory locally. Search text stays on this device.
+function results(state,asset,draw,pick,editor=false,connection,theme=state.theme) {
+  const {name,query}=state;
   const update=(value,fromChip=false)=>{
     Object.assign(state,{query:value,fromChip,more:false,guide:false,copy:'',fallback:'',message:''});
     draw();
@@ -59,7 +60,7 @@ function results(state,asset,draw,pick,editor=false) {
       title=${[label,...tagsFor(item)].join(' · ')} ?disabled=${state.busy}
       @click=${()=>pick(item,alternate)}>
       <img alt="" src=${imageURL(item,asset,alternate)} loading="lazy" decoding="async" draggable="false">
-      ${caption?nothing:html`<strong>${item.name}</strong>`}<small>${caption || reason || tagsFor(item)[0]}</small>
+      ${caption?nothing:html`<strong>${item.name}</strong>`}<small>${caption || item.ownerName || reason || tagsFor(item)[0]}</small>
     </button>`;
   };
   const tiles=(label,rows)=>{
@@ -118,7 +119,8 @@ function results(state,asset,draw,pick,editor=false) {
     <div class="pick-examples" aria-label="常用关键词">${examples.map(word=>html`
       <button type="button" aria-pressed=${String(query===word)} @click=${()=>update(word,true)}>${word}</button>`)}</div>
     <div class="pick-links">
-      <a target="_blank" rel="noopener noreferrer" href=${installURL}>${editor?'安装 Docker 工作室 ↗':'不想凑合？安装 Docker 自己设计 ↗'}</a>
+      ${connection?html`<span role="status">${connection.label}</span>`:
+        html`<a target="_blank" rel="noopener noreferrer" href=${installURL}>${editor?'安装 Docker 工作室 ↗':'不想凑合？安装 Docker 自己设计 ↗'}</a>`}
       ${editor?html`<button type="button" aria-expanded=${String(!!state.guide)}
         @click=${()=>{state.guide=!state.guide;draw()}}>参与图标开发${icon(state.guide?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>`:nothing}
       <button type="button" @click=${copy} aria-live="polite">${copyIcon}${state.copy||'自己去别的 AI 生成 · 复制提示词'}</button>
@@ -127,7 +129,8 @@ function results(state,asset,draw,pick,editor=false) {
     ${state.message?html`<div class="pick-message" role="status">${state.message}</div>`:nothing}
     <div class="pick-results">
       ${state.guide?guide:nothing}
-      ${empty && searching?html`<div class="pick-note" role="status">${editor?'没有找到相关图标，换个关键词或清空搜索。':'没有找到相关图标，换个关键词或从下方挑选。'}</div>`:nothing}
+      ${theme.note?html`<div class="pick-note" role="status">${theme.note}</div>`:nothing}
+      ${empty && searching && !theme.note?html`<div class="pick-note" role="status">${connection?.hint || (editor?'没有找到相关图标，换个关键词或清空搜索。':'没有找到相关图标，换个关键词或从下方挑选。')}</div>`:nothing}
       ${selected?tiles('当前选择',[{item:selected}]):nothing}
       ${tiles('本主题匹配',matches)}
       ${tiles(!query.trim()&&!name?'全部图标':matches.length?'其他推荐':'推荐图标',showAll?others:others.slice(0,total))}
@@ -198,11 +201,10 @@ export function matchView(panel) {
   </div>`;
 }
 
-export function openEditorPicker({name,anchor,onSelect,binding},asset) {
+export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node) {
   const sources=[],projects=projectAliases(sources);
   let current=appliedTheme()||writtenTheme(themes,sources);
-  const choices=()=>current?[current,...themes.filter(t=>t!==current)]:themes;
-  let available=choices();
+  let catalog=[],available=editorChoices(themes,current,catalog);
   const mount=document.createElement('div');
   (anchor.closest('.n-modal')||document.body).append(mount);
   const root=mount.attachShadow({mode:'open'});
@@ -221,20 +223,50 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset) {
   // Follow that choice even if the native form opened first, but don't undo a
   // manual change or replace an image while it is being written into the form.
   let manual=false;
+  const status={
+    checking:{label:'正在读取工作室…',hint:'正在读取工作室图标…'},
+    ready:{label:'工作室已连接'},
+    shared:{label:'工作室 · 账号只读'},
+    localOnly:{label:'工作室已连接 · 账号共享暂不可用'},
+    offline:{label:'工作室暂时不可用',hint:'暂时无法同步最新图标，连接恢复后会自动重试。'},
+    unpaired:node?{label:'当前账号未连接工作室',hint:'请确认已登录同一个 SunPanel 账号，并在已配对的设备上打开一次选图窗口。'}:undefined
+  };
+  let connection=node?status.checking:undefined;
+  const sync=watchCatalog(cache,themes,registry,list=>{
+    catalog=list;
+    if(!state.busy && mount.isConnected)refresh(true);
+  },key=>{
+    if(connection===status[key])return;
+    connection=status[key];
+    if(mount.isConnected)draw();
+  },node);
+  function refresh(inventoryChanged=false){
+    const options=editorChoices(themes,current,catalog);
+    const preferred=manual?state.theme.id:current?.id||binding?.themeId;
+    const option=findChoice(options,preferred) || findChoice(options,state.theme.id) ||
+      findChoice(options,state.theme.base) || options[0];
+    const selected=sync.select(option,state.theme);
+    const previous=state.theme;
+    const same=options.length===available.length && options.every((t,i)=>t===available[i]);
+    available=options;
+    if(previous.id!==selected.id || previous.items!==selected.items || previous.name!==selected.name || previous.note!==selected.note){
+      const {chosen,alternate}=editorState(selected,state);
+      Object.assign(state,{theme:selected,chosen,alternate});
+    }else if(same && !inventoryChanged)return;
+    draw();
+  }
   const unsubscribe=subscribe(()=>{
     const restored=appliedTheme();
     if(!restored || restored===current || state.busy)return;
     current=restored;
-    available=choices();
-    if(!manual)state=editorState(current,state);
-    draw();
+    refresh();
   });
   const resetScroll=()=>{
     modal.scrollTop=0;
     modal.querySelector('.pick-results').scrollTop=0;
   };
   const close=()=>{
-    unsubscribe();
+    unsubscribe();sync.close();
     if(!mount.isConnected)return;
     modal.close();mount.remove();
     if(anchor.isConnected)anchor.focus({preventScroll:true});
@@ -244,12 +276,12 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset) {
     state.busy=true;state.message='正在填入图标…';draw();
     try{
       await onSelect({src:imageURL(item,asset,alternate),alternate:!!alternate,key:item.key,name:item.name,
-        themeId:alternate && state.theme.base || state.theme.id,isOpen:()=>mount.isConnected&&modal.open});
+        themeId:alternate && state.theme.base || item.owner || state.theme.base || state.theme.id,isOpen:()=>mount.isConnected&&modal.open});
       close();
     }catch(error){
       state.busy=false;
       state.message=error.message||'无法填入图标，请重新选择';
-      draw();
+      if(mount.isConnected){refresh();draw()}
     }
   };
   function draw(){
@@ -262,12 +294,12 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset) {
         <label>图标主题</label>
         <select aria-label="选择图标主题" ?disabled=${state.busy} @change=${e=>{
           manual=true;
-          state=editorState(available[e.target.selectedIndex],state);draw();resetScroll();
-        }}>${available.map(t=>html`<option .selected=${state.theme===t}>${t.name}${t===current?' · 使用中':''}</option>`)}</select>
+          state=editorState(sync.select(available[e.target.selectedIndex]),state);draw();resetScroll();
+        }}>${available.map(t=>html`<option .selected=${state.theme.id===t.id}>${t.name}${t.remote?' · 工作室':''}${current && t===available[0]?' · 使用中':''}</option>`)}</select>
         ${name?html`<span title=${name}>${name}</span>`:nothing}
       </div>
       <p class="pick-note">选图后在原窗口保存。切换主题时沿用所选项目，缺图时保留原图。</p>
-      ${results(state,asset,()=>{draw();resetScroll()},pick,true)}
+      ${results(state,asset,()=>{draw();resetScroll()},pick,true,connection,sync.all(state.theme))}
     </div>`,modal);
   }
   modal.addEventListener('cancel',e=>{e.preventDefault();close()});

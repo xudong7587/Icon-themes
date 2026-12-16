@@ -1,4 +1,4 @@
-function localName(value,max,token) {
+export function localName(value,max,token) {
   if (typeof value!=='string' || !value.trim() || value.length>max || value.includes(token) ||
       /[<>\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]|\/\/|(?:data|blob|file):|(?:github_pat_|gh[pousr]_|sk-[\w-]{10,})|(?:api[ _-]?key|password|token|secret)\s*[:=]/i.test(value)) {
     throw Error('请在工作室检查主题和图标名称，移除网址或密钥后重试');
@@ -42,4 +42,50 @@ export async function readLocalTheme({id,name,revision},token,pageAt,active,with
     progress?.(theme.items.length,total);
   } while (theme.items.length<total);
   return withKeys?{theme,keys}:{theme};
+}
+
+// The native editor has read-only access to the paired catalogue. The
+// frame owns the credential and never forwards a host-provided origin.
+export async function editorCatalog(request,context,token,active,call) {
+  const read=async extra=>{
+    if(!active())throw Error();
+    return call('catalog',{...context,...extra});
+  };
+  if(request.theme===undefined){
+    const {themes,stamp}=await read({since:request.since});
+    const safe=[];
+    for(const {id,name,revision,base} of themes){
+      try {safe.push({id,name:localName(name,80,token),revision,base})}
+      catch {} // An invalid label must not hide unrelated themes.
+    }
+    return {themes:safe,stamp};
+  }
+  const {theme,revision,known}=request;
+  if(!Number.isSafeInteger(theme) || theme<1 || !/^[a-f0-9]{64}$/.test(revision) ||
+    !Array.isArray(known) || known.length>4096)throw Error();
+  const live=request.type==='picker-catalog';
+  const manifest=await read({theme,revision,live});
+  if(live && manifest.stale)return {stale:true};
+  const {items}=manifest;
+  if(!Array.isArray(items) || !items.length || items.length>512)throw Error();
+  const available=new Set(known);
+  const defaults=new Set(Array.isArray(request.defaults)?request.defaults:[]);
+  const rows=items.map(({name,key,hash})=>({name:localName(name,100,token),key,hash}));
+  const missing=[];
+  for(const [index,{hash,key}] of rows.entries())if(!defaults.has(key) && !available.has(hash))missing.push(index);
+  let size=0;
+  for(let i=0;i<missing.length;i+=8){
+    const indices=missing.slice(i,i+8);
+    const page=await read({theme,revision,indices,live});
+    if(live && page.stale)return {stale:true};
+    const {icons}=page;
+    if(icons.length!==indices.length)throw Error();
+    for(const [j,src] of icons.entries()){
+      if(typeof src!=='string' || src.length>393216+22 || !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(src))throw Error();
+      size+=src.length;
+      if(size>64*1024*1024)throw Error();
+      rows[indices[j]].src=src;
+    }
+  }
+  return {items:rows.filter(item=>!defaults.has(item.key))};
 }

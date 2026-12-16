@@ -88,6 +88,27 @@ const pickerOrigins=[process.env.SUNPANEL_WIDGET_ORIGIN,process.env.SUNPANEL_WID
 });
 const frameOrigins=pickerOrigins.join(' ')||"'self'";
 const picker=createPicker(sun,sessionDb,()=>config.ADMIN_SALT,lifetime,pickerOrigins.length?pickerOrigins:[origin]);
+// Wake open editors after a successful save. The stamp is only a wake-up
+// hint. Recheck the session and fetch a fresh snapshot after every wait.
+let catalogStamp=randomBytes(12).toString('hex');
+const waiting=new Set();
+function catalogChanged(){
+ catalogStamp=randomBytes(12).toString('hex');
+ for(const wake of waiting)wake();
+}
+function untilChange(res){
+ return new Promise(resolve=>{
+  const wake=()=>{
+   waiting.delete(wake);
+   clearTimeout(timer);
+   res.off('close',wake);
+   resolve();
+  };
+  const timer=setTimeout(wake,2800);
+  res.once('close',wake);
+  waiting.add(wake);
+ });
+}
 http.createServer(async(req,res)=>{
  let route;try{route=new URL(req.url,'http://localhost').pathname}catch{res.writeHead(400);return res.end()}
  const widgetPage=route==='/widget'||route==='/widget-status';
@@ -122,9 +143,22 @@ http.createServer(async(req,res)=>{
   }
   if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return send(403,{error:'请求来源无效'});
   const data=await payload(req);
-  if(/^\/picker\/(pair|approve|exchange|list|status|preview|follow|sync|apply|market|install|coverage|unpair)$/.test(route)){
-   const result=await picker(route.slice(8),data,auth,(req.headers.authorization||'').replace(/^Bearer /,''));
-   return send(result.unauthorized?401:200,result);
+  if(/^\/picker\/(pair|approve|exchange|list|catalog|catalog-share|status|preview|follow|sync|apply|market|install|coverage|unpair)$/.test(route)){
+   const bearer=(req.headers.authorization||'').replace(/^Bearer /,'');
+   const inventory=route==='/picker/catalog' && data.theme===undefined;
+   if(inventory && data.since!==undefined){
+    if(data.since===catalogStamp && waiting.size<128){
+     if(!picker.canReadCatalog(data,bearer))return send(401,{unauthorized:true});
+     await untilChange(res);
+     if(res.destroyed)return;
+    }
+    delete data.since;
+   }
+   const stamp=catalogStamp;
+   const result=await picker(route.slice(8),data,auth,bearer);
+   if(result.unauthorized)return send(401,result);
+   if(route==='/picker/install')catalogChanged();
+   return send(200,inventory?{...result,stamp}:result);
   }
   if(route==='/login'){
    const ip=req.socket.remoteAddress,now=Date.now(),recent=(attempts.get(ip)||[]).filter(t=>t>now-60000);
@@ -149,6 +183,7 @@ http.createServer(async(req,res)=>{
   if(route==='/settings/nas')return send(200,nas.configure(data.enabled));
   const match=route.match(/^\/(nas|sun)\/([a-zA-Z]+)$/);if(!match)return send(404,{});
   const result=await stores[match[1]].action(match[2],data);
+  if(match[1]==='sun' && ['matchSave','save','editTheme','copyTheme','deleteTheme','install'].includes(match[2]))catalogChanged();
   return send(200,match[2]==='list'?{...result,workers:10}:result);
  }catch(e){return send(400,{error:e.code==='EACCES'||e.code==='EROFS'?'目录不可写，请检查挂载权限':String(e.message).slice(0,200)})}
 }).listen(port,process.env.LISTEN_HOST||'0.0.0.0');

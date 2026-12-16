@@ -1,5 +1,6 @@
-import {randomBytes,createHash} from 'node:crypto';
+import {randomBytes,createHash,createHmac} from 'node:crypto';
 import {PNG} from 'pngjs';
+import {assetBytes} from './scripts/catalog.mjs';
 const key = () => randomBytes(32).toString('hex');
 const hash = value => createHash('sha256').update(value).digest('hex');
 
@@ -56,20 +57,35 @@ function smallPng(pic,edge=256) {
 
 const identifier=value=>typeof value==='string' && /^[a-f0-9]{32}$/.test(value);
 const digest=value=>typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
+const localPng=pic=>'data:image/png;base64,'+smallPng(pic).toString('base64');
 export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=[]) {
-  db.exec('CREATE TABLE IF NOT EXISTS picker_sessions (id TEXT PRIMARY KEY,expires INTEGER,revision TEXT)');
+  db.exec(`CREATE TABLE IF NOT EXISTS picker_sessions (id TEXT PRIMARY KEY,expires INTEGER,revision TEXT);
+    CREATE TABLE IF NOT EXISTS picker_catalog_grants (
+      session TEXT PRIMARY KEY REFERENCES picker_sessions(id) ON DELETE CASCADE,
+      context TEXT NOT NULL, grant_hash TEXT UNIQUE)`);
   // A previous pairing did not grant catalog installs. Require a fresh approval.
   const scope = () => 'market-v1:' + sessionRevision();
   const context = data => identifier(data.profile) && allowedOrigins.includes(data.origin)
     ? hash(JSON.stringify([data.origin,data.profile])) : null;
+  const pairing=db.prepare('SELECT expires FROM picker_sessions WHERE id=? AND expires>? AND revision=?');
+  const shared=db.prepare(`SELECT 1 FROM picker_catalog_grants g JOIN picker_sessions p ON p.id=g.session
+    WHERE g.grant_hash=? AND g.context=? AND p.expires>? AND p.revision=?`);
+  // Always consult the original session, even when resuming a long poll.
+  function canReadCatalog(data,bearer) {
+    const binding=context(data);
+    if(!binding || !bearer)return false;
+    if(digest(bearer))return !!pairing.get(hash(bearer),Date.now(),scope());
+    const grant=bearer.startsWith('catalog-') && bearer.slice(8);
+    return digest(grant) && !!shared.get(hash(grant),binding,Date.now(),scope());
+  }
   const pending = new Map();
   // Only a paired request for a currently linked icon may consult this cache.
   // Images are content-addressed, so replacing an icon invalidates its preview.
   const previews=new Map();
   let previewBytes=0;
-  function preview(id) {
+  function preview(id,builtin=false) {
     if(previews.has(id)) return previews.get(id);
-    const pic=sun.picture(id);
+    const pic=builtin?{mime:"image/png",bytes:assetBytes(id,256)}:sun.picture(id);
     if(!pic) return null;
     if(pic.mime!=='image/png')return 'data:'+pic.mime+';base64,'+pic.bytes.toString('base64');
     const src='data:image/png;base64,'+smallPng(pic,96).toString('base64');
@@ -81,8 +97,44 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
     }
     return src;
   }
+  const imageId=master=>sun.smallFor(master)||master;
+  function themeRows(icons,withKeys,local) {
+    const rows=sun.pickerItems(withKeys).filter(i=>icons[i.id]);
+    if (local && (!rows.length || rows.length>512)) throw Error('本机应用支持 1–512 个图标');
+    if (local && rows.length!==Object.keys(icons).length) throw Error('主题缺少图标，请在工作室重新保存');
+    return rows;
+  }
+  // The editor only needs the saved SunPanel themes, not the market, draft
+  // sheets or write access. Resolve every index against the same revision as
+  // the manifest. The client may reuse bundled files but never request a hash.
+  async function catalog(data) {
+    if(Object.keys(data).some(k=>!['origin','profile','theme','revision','indices','live'].includes(k)))
+      throw Error('图标目录请求无效');
+    const {theme,revision,indices}=data;
+    if(theme===undefined && revision===undefined && indices===undefined)return {themes:sun.pickerThemes(true)};
+    if(!Number.isSafeInteger(theme) || theme<1 || !digest(revision))throw Error('主题或版本无效');
+    let icons;
+    try{icons=await sun.action('theme',{theme})}
+    catch(err){
+      if(data.live===true && err.message==='找不到主题')return {stale:true};
+      throw err;
+    }
+    if(hash(JSON.stringify(icons))!==revision){
+      // A live reader can be overtaken by a save between pages. Never mix
+      // revisions or return any artwork from the superseding snapshot.
+      if(data.live===true)return {stale:true};
+      throw Error('主题已更新，请刷新后重试');
+    }
+    const rows=themeRows(icons,true,true);
+    if(indices===undefined)return {items:rows.map(({id,title,key})=>({name:title,key,hash:imageId(icons[id])}))};
+    if(!Array.isArray(indices) || indices.length<1 || indices.length>8 || new Set(indices).size!==indices.length ||
+      indices.some(i=>!Number.isSafeInteger(i) || i<0 || i>=rows.length))throw Error('图标序号无效');
+    return {icons:indices.map(i=>localPng(sun.picture(imageId(icons[rows[i].id]))))};
+  }
   let busy = false;
-  return async function picker(route, data, auth, bearer) {
+  async function picker(route, data, auth, bearer) {
+    if(route==='catalog')return canReadCatalog(data,bearer)?catalog(data):{unauthorized:true};
+    if(bearer?.startsWith('catalog-'))return {unauthorized:true};
     const now = Date.now();
     if (route === 'pair') {
       for (const [id,item] of pending) if (item.until <= now) pending.delete(id);
@@ -105,12 +157,25 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
       const token = key(), binding=context(data);
       if(binding)sun.forgetPicker?.(null,binding);
       db.prepare('DELETE FROM picker_sessions WHERE expires<=? OR revision<>?').run(now, scope());
-      db.prepare('INSERT INTO picker_sessions VALUES(?,?,?)').run(hash(token), now + lifetime()*86400000, scope());
+      const session=hash(token);
+      db.prepare('INSERT INTO picker_sessions VALUES(?,?,?)').run(session, now + lifetime()*86400000, scope());
+      if(binding)db.prepare('INSERT INTO picker_catalog_grants(session,context) VALUES(?,?)').run(session,binding);
       return {token};
     }
     const session=bearer && hash(bearer);
-    const paired=session && db.prepare('SELECT expires FROM picker_sessions WHERE id=? AND expires>? AND revision=?').get(session, now, scope());
+    const paired=session && pairing.get(session, now, scope());
     if (!paired) return {unauthorized:true};
+    if(route==='catalog-share'){
+      const binding=context(data);
+      if(!binding || Object.keys(data).length!==2)return {unauthorized:true};
+      // Existing installations did not record the pairing context. Bind those
+      // sessions on first use, without ever rebinding a different profile.
+      const grant=createHmac('sha256',bearer).update('picker-catalog-v1:'+binding).digest('hex');
+      const {changes}=db.prepare(`INSERT INTO picker_catalog_grants(session,context,grant_hash) VALUES(?,?,?)
+        ON CONFLICT(session) DO UPDATE SET grant_hash=excluded.grant_hash WHERE context=excluded.context`)
+        .run(session,binding,hash(grant));
+      return changes?{grant}:{unauthorized:true};
+    }
     if (route === 'unpair') {
       db.prepare('DELETE FROM picker_sessions WHERE id=?').run(session);
       sun.forgetPicker?.(session);
@@ -118,7 +183,7 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
     }
     if (route === 'market' || route === 'install' || route === 'coverage') return sun.action(route, data);
     if (route === 'status') return {write:sun.lastWrite()};
-    if (route === 'list') return {themes: await sun.action('pickerThemes', {}),write:sun.lastWrite()};
+    if (route === 'list') return {themes: data?.withBase===true ? sun.pickerThemes(true) : await sun.action('pickerThemes', {}),write:sun.lastWrite()};
     if (route === 'apply') {
       if (busy) throw Error('主题正在应用，请稍后重试');
       busy = true;
@@ -148,7 +213,7 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
       // grant again for every page, including after an unpair or deletion.
       const binding=context(data);
       if(!binding || !identifier(data.id) || !digest(data.revision) ||
-          Object.keys(data).some(k=>!['id','revision','origin','profile','offset','expected'].includes(k)))return {write};
+          Object.keys(data).some(k=>!['id','revision','origin','profile','offset','expected','defaults'].includes(k)))return {write};
       saved=sun.followingPicker(session,binding,hash(data.id));
       if(!saved)return {write};
     }else saved=await sun.action('openTheme', {theme:data.theme});
@@ -159,25 +224,43 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
     if ((expected!==undefined || (sync && data.offset)) && expected!==revision) throw Error('主题已更新，请刷新后重试');
     const compact=!local && data.compact===true;
     const withKeys=sync || local && data.keys===true;
-    const rows = sun.pickerItems(withKeys).filter(i=>saved.icons[i.id]);
-    if (local && (!rows.length || rows.length>512)) throw Error('本机应用支持 1–512 个图标');
-    if (local && rows.length!==Object.keys(saved.icons).length) throw Error('主题缺少图标，请在工作室重新保存');
+    // The paired frame paints 96px previews from the same published art
+    // as the plugin. Only the installation receipt can identify its base.
+    const defaults=compact && Array.isArray(data.defaults) && data.defaults.length<=512
+      ? new Set(data.defaults) : undefined;
+    let rows=themeRows(saved.icons,withKeys || !!defaults,local);
+    if(defaults?.size){
+      const base=sun.pickerDefaults(data.theme)?.filter(i=>defaults.has(i.key));
+      if(base?.length){
+        const covered=new Set(base.map(i=>i.key));
+        rows=[...base,...rows.filter(i=>!covered.has(i.key))];
+      }
+    }
+    // The browser may narrow the followed theme, never pick another theme
+    // or request a file by path. The revision still covers the full theme.
+    if(sync && data.defaults!==undefined){
+      if(!Array.isArray(data.defaults) || data.defaults.length>512 ||
+          data.defaults.some(key=>typeof key!=='string' || key.length>64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)))return {write};
+      const defaults=new Set(data.defaults);
+      rows=rows.filter(row=>!defaults.has(row.key));
+    }
     const offset = Number.isSafeInteger(data.offset) && data.offset >= 0 ? data.offset : 0;
     const icons=[],batch=rows.slice(offset,offset+(compact?24:8));
     for (const i of batch){
-      const master=saved.icons[i.id], id=sun.smallFor(master)||master;
+      const id=i.small || imageId(saved.icons[i.id]);
       if(compact){
-        icons.push({name:i.title,src:preview(id)});
+        icons.push({name:i.title,src:preview(id,!!i.small)});
         // Large themes must not block unrelated Studio requests.
         if(icons.length%4===0)await new Promise(resolve=>setImmediate(resolve));
         continue;
       }
       const pic=sun.picture(id);
-      const src=local?'data:image/png;base64,'+smallPng(pic).toString('base64'):
+      const src=local?localPng(pic):
         pic?'data:'+pic.mime+';base64,'+pic.bytes.toString('base64'):null;
       icons.push({name:i.title,src});
     }
     return {...(sync?{write,theme:{id:saved.id,name:saved.name,revision}}:{}),
       ...(local?{revision}:{}),...(withKeys?{keys:batch.map(i=>i.key??null)}:{}),total:rows.length,icons};
-  };
+  }
+  return Object.assign(picker,{canReadCatalog});
 }

@@ -65,7 +65,7 @@ export function releaseIcons(panel) {
   for(const [icons,pool] of [[panel.previewIcons,previews],[panel.detailIcons,recent]]){
     for(const [item,img] of icons||[]){
       img.remove();
-      if(img.naturalWidth)pool.set(item,img);
+      if(img.naturalWidth && !item.owner)pool.set(item,img);
     }
   }
 }
@@ -94,14 +94,22 @@ export function themeControls(panel) {
 export function gallery(panel) {
   const selected = appliedTheme();
   const isSelected=t=>selected?.id===t.id && selected.entry?.sha256===t.entry?.sha256;
-  const entries=panel.market?[...themes,...(panel.community||[])]:panel.order.list(themes);
+  const inventory=panel.inventory?.all() || [];
+  const local=panel.market?themes:panel.order.list(themes);
+  const entries=panel.market?[...themes,...(panel.community||[])]:[
+    ...local.map(t=>{
+      const version=inventory.find(r=>r.base===t.id && r.ready);
+      return version?{...t,items:version.items}:t;
+    }),
+    ...inventory.filter(t=>!t.base && t.ready)
+  ];
   const query=fold(panel.query || '');
   const update=(name,value)=>{
     panel[name]=value;panel.draw();
     const body=panel.root.querySelector('.books');
     if (body) body.scrollTop=0;
   };
-  const detail=panel.review || panel.detail;
+  const detail=panel.review || (panel.detail?.entry?panel.detail:entries.find(t=>t.id===panel.detail?.id));
   const open=async (t,apply=false)=>{
     if(panel.busy)return;
     panel.localError='';
@@ -180,13 +188,13 @@ export function gallery(panel) {
     ${status?html`<aside role="status">${status}</aside>`:nothing}
     <div class="books" tabindex="0">
       ${matchView(panel)}
-      ${cache(detail ? html`${guard([detail,query,panel.names],()=>pieces(detail,visible[0].matches))}` :
+      ${cache(detail ? html`${guard([detail.items,query,panel.names],()=>pieces(detail,visible[0].matches))}` :
         html`<div class="shelves">${repeat(visible,({t})=>t.id,({t,matches})=>html`
           <article data-theme=${t.id} ?data-selected=${isSelected(t)} data-preview=${t.entry?t.id:nothing}
             @click=${e=>{if(!e.target.closest('button'))open(t)}}>
             <div class="book-title"><button class="title" @click=${()=>open(t)}><span>${t.name}</span>
               ${panel.market?nothing:html`<small title=${t.items.length+' 个图标'}>${t.items.length}</small>`}</button>
-              ${panel.market?nothing:tools(t)}${action(t)}</div>
+              ${panel.market || t.remote?nothing:tools(t)}${action(t)}</div>
             <button class="sample" data-theme=${t.id} aria-label=${'预览 '+t.name} @click=${()=>open(t)}>
               ${t.entry ? (t.samples ? pieces(t,t.samples,true) : html`<span>${t.failed?'预览不可用':'载入预览…'}</span>`)
                 : pieces(t,matches.slice(0,panel.market ? 4 : previewLimit),true)}

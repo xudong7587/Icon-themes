@@ -7,10 +7,45 @@ export function observePanel(panel){
   panels.add(panel);
   return ()=>panels.delete(panel);
 }
-const matches=(status,source)=>source?.mode==='studio' && status?.studio===source.studio && status.profile===source.profile;
-export function rememberPair(cache,studio,profile,write){
+const sameAccount=(a,b)=>!!a && !!b && a.studio===b.studio && a.profile===b.profile;
+const matches=(status,source)=>source?.mode==='studio' && sameAccount(status,source);
+export function studioOrigin(value){
+  try{
+    const url=new URL(value);
+    if(url.origin===value && url.origin!==location.origin && ['https:','http:'].includes(url.protocol) &&
+       (location.protocol!=='https:'||url.protocol==='https:'))return value;
+  }catch{}
+}
+export async function rememberPair(cache,studio,profile,write,node){
   const status=Number.isSafeInteger(write) && write>=0 ? {studio,profile,write} : null;
-  cache?.set(statusKey,status).catch(()=>{});
+  try{
+    await cache?.set(statusKey,status);
+    if(!status || !node)return;
+    // Publish read-only access at pairing time, even if this device never
+    // opens a native card editor. Never replace a different Studio's node.
+    const reader=await accountReader(node);
+    if(reader && (reader.studio!==studio || reader.profile===profile))return;
+    await readCatalog(cache,{studio,profile,share:true},{},new AbortController().signal,node);
+  }catch{ /* The native picker retries a failed registration on next open. */ }
+}
+
+// A local dashboard can still have an authorized Studio. Only the native
+// picker uses this link independently of the dashboard's theme source.
+// A missing write watermark on a configured Studio is recoverable. The
+// Studio frame still verifies the browser's session before returning data.
+export async function studioSettings(cache){
+  const [source,status]=await Promise.all([cache?.get('panel-v2'),cache?.get(statusKey)]);
+  const studio=studioOrigin(source?.studio);
+  const valid=studio && /^[a-f0-9]{32}$/.test(source.profile);
+  const paired=valid && sameAccount(status,source);
+  const probe=valid && source.mode==='studio' && status===undefined;
+  const account=paired || probe ? {studio,profile:source.profile,mode:source.mode} : undefined;
+  return {source,studio,account,status:paired?status:undefined};
+}
+
+export async function pairedStudio(cache){
+  const {account,status}=await studioSettings(cache);
+  if(matches(status,account))return {...status,mode:account.mode};
 }
 
 function idle() {
@@ -22,7 +57,7 @@ function idle() {
 }
 
 function frameRequest(studio,profile,request,live,signal) {
-  const sync=request.type==='picker-sync';
+  const sync=request.type==='picker-sync',catalog=request.type==='picker-catalog';
   return new Promise(resolve=>{
     const frame=live||document.createElement('iframe');
     function finish(value) {
@@ -34,10 +69,12 @@ function frameRequest(studio,profile,request,live,signal) {
     }
     function receive({source,origin,data}) {
       if(source!==frame.contentWindow || origin!==studio)return;
-      if(sync ? data?.type==='picker-synced' && data.id===request.id : data?.type==='picker-status')finish(data);
+      if(catalog ? data?.type==='picker-inventory' :
+        sync ? data?.type==='picker-synced' && data.id===request.id : data?.type==='picker-status')finish(data);
     }
     const cancel=()=>finish();
-    const timer=setTimeout(cancel,sync?60000:4500);
+    const timeout=sync || request.theme?60000:catalog?8000:4500;
+    const timer=setTimeout(cancel,timeout);
     const ask=()=>frame.contentWindow?.postMessage(request,studio);
     signal.addEventListener('abort',cancel,{once:true});
     window.addEventListener('message',receive);
@@ -52,7 +89,59 @@ function frameRequest(studio,profile,request,live,signal) {
   });
 }
 
-export function watchStudioWrites(cache,latestWrite,current,update) {
+// Use only the login-scoped, non-public node. It holds a separate catalog
+// capability, never a pairing token. Do not send it to a different Studio.
+export async function accountReader(node,studio) {
+  if(!node)return;
+  const raw=await node.getByKey('iconCatalog','reader');
+  if(!raw)return;
+  const value=typeof raw==='string'?JSON.parse(raw):raw;
+  if(!studioOrigin(value?.studio) || (studio && value.studio!==studio) ||
+      value.origin!==location.origin || !/^[a-f0-9]{32}$/.test(value.profile) ||
+      !/^[a-f0-9]{64}$/.test(value.grant))return;
+  return {studio:value.studio,profile:value.profile,grant:value.grant};
+}
+
+export async function catalogAccess(cache,node,skipShared=false){
+  const {studio,account}=await studioSettings(cache).catch(()=>({}));
+  if(node && !skipShared){
+    try{
+      const reader=await accountReader(node,studio);
+      if(reader)return reader;
+    }catch{if(!account)throw Error('无法读取账号的图标目录')}
+  }
+  if(account)return {...account,share:!!node};
+}
+
+export async function readCatalog(cache,pair,params,signal,node){
+  const {studio,profile,grant}=pair;
+  const local=async()=>sameAccount(pair,(await studioSettings(cache)).account);
+  if(signal.aborted || (!grant && !await local()))return {unpaired:true};
+  if(signal.aborted)return;
+  const share=!!pair.share && !params.theme && !params.since;
+  const reply=await frameRequest(studio,profile,{type:'picker-catalog',...params,
+    ...(grant?{grant}:share?{share:true}:{})},null,signal);
+  if(signal.aborted)return;
+  if(grant){
+    // Recheck the user-scoped capability after a network wait, before
+    // making any private data visible. A removed node invalidates the view.
+    const reader=await accountReader(node,studio);
+    if(reader?.grant!==grant || reader.profile!==profile)return {unpaired:true};
+  }else{
+    if(!await local())return {unpaired:true};
+    if(share && /^[a-f0-9]{64}$/.test(reply?.grant) && !signal.aborted){
+      try{
+        await node.setByKey('iconCatalog','reader',JSON.stringify({
+          origin:location.origin,studio,profile,grant:reply.grant
+        }));
+        pair.share=false;
+      }catch{ /* The local pairing remains usable if the account is offline. */ }
+    }
+  }
+  return reply;
+}
+
+export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys) {
   if(!cache)return;
   let disposed=false,away=false,inFlight;
   async function check(returning=false){
@@ -64,12 +153,9 @@ export function watchStudioWrites(cache,latestWrite,current,update) {
     const controller=inFlight=new AbortController();
     const {signal}=controller;
     try{
-      const [source,status]=await Promise.all([cache.get('panel-v2'),cache.get(statusKey)]);
-      if(signal.aborted || !status || !matches(status,source) || !idle())return;
+      const status=await pairedStudio(cache);
+      if(signal.aborted || !status || !idle())return;
       const {studio,profile}=status;
-      const url=new URL(studio);
-      if(url.origin!==studio || url.origin===location.origin || !['https:','http:'].includes(url.protocol) ||
-        (location.protocol==='https:'&&url.protocol!=='https:') || !/^[a-f0-9]{32}$/.test(profile))return;
       const compatible=()=>!signal.aborted && idle() && current()===previous &&
         [...panels].every(p=>!p.local && p.ready && p.studio===studio && p.profile===profile);
       const valid=async()=>{
@@ -91,8 +177,10 @@ export function watchStudioWrites(cache,latestWrite,current,update) {
         const result=await frameRequest(studio,profile,'picker-check',live,signal);
         if(!result || await newer(result.write))return;
       }
-      if(!follow || !matches(previous.source,source) || !compatible())return;
+      if(!follow || !matches(previous.source,status) || !compatible())return;
       const request={type:'picker-sync',id:follow.id,revision:previous.revision};
+      const defaults=defaultKeys?.(follow.base);
+      if(defaults?.length)request.defaults=defaults;
       const result=await frameRequest(studio,profile,request,null,signal);
       if(!result || await newer(result.write) || !result.theme || !await valid())return;
       await update(previous,result,valid);
@@ -106,7 +194,7 @@ export function watchStudioWrites(cache,latestWrite,current,update) {
   const visibility=()=>document.hidden?leave():focus();
   const refresh=()=>{if(current()?.saved?.follow)void check()};
   const reconnect=()=>{if(current()?.saved?.follow)void check(true)};
-  const timer=setInterval(refresh,15000);
+  const timer=setInterval(refresh,5000);
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('blur',leave);
   window.addEventListener('focus',focus);

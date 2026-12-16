@@ -6,7 +6,8 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {previousIos4} from '../scripts/catalog-ios4.mjs';
 
 const clamp = n => Math.round(Math.min(255,Math.max(0,n)));
-const plates = new Set(['sun-macos','sun-neumorphic','sun-luminous']);
+const plates = new Set(['sun-macos','sun-neumorphic','sun-luminous',
+  'nas-macos','nas-liquid-fresh','nas-liquid-rich','nas-luminous']);
 
 // Never apply the high-opacity artwork threshold to original brand marks.
 // A real logo may be translucent throughout and can contain detached lettering.
@@ -86,7 +87,7 @@ export async function trimSource(bytes,{theme,key,alternate=false}) {
 
 if(import.meta.main) {
   const [theme,key,input,output,mode]=process.argv.slice(2);
-  if(!/^sun-(macos|neumorphic|luminous|ios4|frosted|skeuomorphic|original)$/.test(theme)||!input||!output)
+  if(!/^(sun-(macos|neumorphic|luminous|ios4|frosted|skeuomorphic|original)|nas-(macos|liquid-fresh|liquid-rich|luminous|skeuomorphic))$/.test(theme)||!input||!output)
     throw Error('node widget/trim.mjs sun-macos gitea source.png output.png [alternate]');
   const make=await trimSource(readFileSync(input),{theme,key,alternate:mode==='alternate'});
   writeFileSync(output,await make(256),{flag:'wx'});

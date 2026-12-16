@@ -2,7 +2,8 @@ import {gallery,releaseIcons,themeControls} from './gallery.js';
 import {makeOrder} from './order.js';
 import {desktop} from './desktop.js';
 import {subscribe,changeTheme,selectedTheme,themes,appliedTheme,studioSelection,needsReapply} from './local-theme.js';
-import {enabled,catalog,observePreviews} from './community.js';
+import {watchCatalog} from './studio-catalog.js';
+import {enabled,catalog,observePreviews,registry} from './community.js';
 import {rememberPair,observePanel} from './studio-writes.js';
 import {SunPanelPageElement} from '@sun-panel/micro-app';
 import {html, render, css, nothing} from 'lit';
@@ -10,6 +11,8 @@ import * as icons from './icons.js';
 import style from './panel.css?inline';
 import chooserStyle from './chooser.css?inline';
 
+const defaults=Object.fromEntries(themes.map(t=>[t.id,t.items.map(i=>i.key)]));
+const aliases=Array.from(registry,([key,row])=>[row.title,key,...(row.aliases||[])]);
 const shortcut=__STUDIO_SHORTCUT__;
 const studioHome=shortcut?.[0]===location.origin ? shortcut[1] : '';
 
@@ -75,6 +78,7 @@ export class StudioPanel {
     this.host = host;
     this.root = host.attachShadow({mode: 'open'});
     this.cache = context?.spCtx?.api?.localCache?.user;
+    this.reader=__ACCOUNT_CATALOG__ ? context?.spCtx?.api?.dataNode?.user : undefined;
     this.order=makeOrder(this);
     this.network=context?.spCtx?.api?.network;
     this.asset = file=>context.getAssetPath(file);
@@ -136,6 +140,7 @@ export class StudioPanel {
   destroy() {
     this.destroyed = true;
     this.releasePanel();
+    this.inventory?.close();
     this.order.destroy();
     this.finishDrag();
     this.windowObserver?.disconnect();
@@ -274,6 +279,7 @@ export class StudioPanel {
     this.studioError=this.localError='';
     this.draw();
     try {
+      await this.basePaint;
       const theme=await studioSelection(raw,origin,this.profile,follow,keys);
       if(this.destroyed || this.frame!==frame || this.studio!==origin || !this.ready || this.local)return;
       try {await changeTheme(theme.id,this.cache,theme)}
@@ -292,7 +298,7 @@ export class StudioPanel {
       clearTimeout(this.connectionTimer);
       this.responded = true;
       this.ready = event.data.paired === true;
-      rememberPair(this.cache,this.studio,this.profile,this.ready?event.data.write:undefined);
+      rememberPair(this.cache,this.studio,this.profile,this.ready?event.data.write:undefined,this.reader);
       if (!this.ready) this.overview=false;
       this.draw();
       this.sendMode();
@@ -301,6 +307,10 @@ export class StudioPanel {
       this.overview = event.data.open===true;
       this.draw();
     }
+    if(event.data?.type==='picker-base' && this.ready && !this.checking && !this.settings && !this.market){
+      const id=event.data.base;
+      if(themes.some(t=>t.id===id))this.basePaint=changeTheme(id,this.cache,undefined,false).catch(()=>{});
+    }
     if(event.data?.type==='picker-local-theme')this.receiveTheme(event.data);
     if (event.data?.type === 'picker-market') {
       this.market = event.data.open === true;
@@ -308,8 +318,15 @@ export class StudioPanel {
       if (!this.market) this.root.querySelector('.market')?.focus();
     }
   };
+  sendActive(){
+    const selected=appliedTheme();
+    const theme=selected?.source?.studio===this.studio && selected.source.profile===this.profile
+      ? selected.saved.payload.id : 0;
+    this.send('picker-active',{theme});
+  }
   sendMode = () => {
-    this.send('picker-supports-local',{sync:1});
+    this.send('picker-supports-local',{sync:1,defaults,aliases});
+    this.sendActive();
     this.send('picker-names', {show: !!this.names});
     this.send('picker-full', {full: !!(this.full || this.hostFullscreen)});
   };
@@ -502,9 +519,18 @@ export class StudioPanel {
     }
   };
   draw() {
+    // The built-in library is also a catalog reader, regardless of which
+    // source supplies the current dashboard skin. Stop polling when hidden.
+    if(this.local && !this.settings && !this.market && !this.fallback){
+      this.inventory??=watchCatalog(this.cache,themes,registry,()=>{
+        if(!this.destroyed && this.inventory)this.draw();
+      },undefined,this.reader);
+    }else if(this.inventory){
+      this.inventory.close();
+      this.inventory=undefined;
+    }
     const fullLabel = this.full ? '还原' : (this.anchor ? '全屏' : '铺满窗口');
     const home=this.studio || studioHome;
-    const sourceLabel=this.local ? (this.market && enabled?'市场':'内置') : '工作室';
     render(html`
       <style>${style}${chooserStyle}</style>
       <dialog class="viewport" open aria-label="图标主题" @cancel=${event=>{event.preventDefault();this.dismiss()}}>
@@ -515,9 +541,11 @@ export class StudioPanel {
         <header>
           <button class="names" role="switch" aria-label="名称" title="显示图标名称" aria-checked=${String(!!this.names)} ?disabled=${this.settings || (!this.local && this.market)}
             @click=${() => {this.names = !this.names; this.draw(); this.persist(); this.sendMode()}}>名称<i></i></button>
+          ${!this.local && !this.settings && !this.market && !this.overview && !this.review && this.ready && appliedTheme()?.private ?
+            html`<button title="查看与匹配" aria-label="查看与匹配" @click=${this.openReview}>${icons.match}</button>`:nothing}
           <button class="settings" title=${this.local && !this.market?'当前使用内置图标，连接自己的工作室可使用已保存的修改':'主题来源与设置'}
             aria-label="连接设置" aria-pressed=${String(this.settings)} ?disabled=${this.overview}
-            @click=${this.toggleSettings}><span>${sourceLabel}</span>${icons.settings}</button>
+            @click=${this.toggleSettings}>${icons.settings}</button>
           <button class="market" title=${this.ready || this.local ? '主题市场' : '连接工作室后浏览主题市场'} aria-label="主题市场"
             aria-pressed=${String(!!this.market)} ?disabled=${(!this.local && !this.ready) || this.settings || this.overview}
             @click=${this.toggleMarket}>${icons.market}</button>
@@ -556,7 +584,6 @@ export class StudioPanel {
           `:html`
             <p>内置主题即装即用，无需部署 Docker。${enabled?'打开市场时从 GitHub 读取已审核的主题目录，无需登录。':'当前为离线包，使用 GitHub 市场请安装联网包。'}</p>
             ${enabled?html`<a class="repo" href=${'https://github.com/'+__MARKET_REPO__} target="_blank" rel="noopener noreferrer">${__MARKET_REPO__} ↗</a>`:nothing}
-            <p>内置主题随插件更新。要使用容器里修改过的图标，请切换到「自己的工作室」，配对后点「本机应用」。切换来源会保留配对。</p>
           `}
           <div class="source-actions">
           <button type="submit">${this.source==='studio'?'连接':enabled?'使用 GitHub 主题库':'使用内置主题'}</button>
@@ -571,12 +598,10 @@ export class StudioPanel {
         </form>` : nothing}
         ${this.fallback && !this.settings?html`<aside role="status">工作室未响应，已临时使用${enabled?' GitHub 主题库':'内置主题'}。请检查地址和嵌入白名单。
           <button @click=${()=>this.connect(this.studio)}>重试连接</button></aside>`:nothing}
-        ${!this.local && !this.settings && !this.market && !this.overview && !this.review && this.ready && appliedTheme()?.private ?
-          html`<aside>${appliedTheme().name} · ${appliedTheme().saved?.follow?'本机自动同步':'仅本机'} <button @click=${this.openReview}>查看与匹配</button></aside>`:nothing}
         ${!this.local && !this.settings && this.ready && !this.market && !this.checking && needsReapply(this.profile)?
-          html`<aside role="status">缓存已升级。请在原主题上再点一次「本机应用」，恢复本机图标。</aside>`:nothing}
-        ${!this.local && !this.settings && (this.studioError || this.checking)?
-          html`<aside role="status">${this.studioError || '正在校验工作室图标…'}</aside>`:nothing}
+          html`<aside role="status">请重新应用原主题。</aside>`:nothing}
+        ${!this.local && !this.settings && (this.studioError)?
+          html`<aside role="status">${this.studioError}</aside>`:nothing}
         ${(this.local || this.review) && !this.settings ? gallery(this) : nothing}
         ${!this.local && this.studio && !this.settings && !this.responded ? html`<aside role="status">正在连接工作室…
           <button @click=${this.useLocal}>${enabled?'使用 GitHub 主题库':'使用内置主题'}</button></aside>` : nothing}
@@ -586,6 +611,7 @@ export class StudioPanel {
     this.panel = this.root.querySelector('section');
     this.viewport=this.root.querySelector('dialog.viewport');
     this.frame = this.root.querySelector('iframe');
+    if(this.ready && this.frame)this.sendActive();
     this.syncViewport();
     const grid=this.root.querySelector('.books>.pieces:not(.compact)');
     if (grid!==this.grid){

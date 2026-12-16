@@ -31,17 +31,10 @@ body:has(.overview[open],#marketWindow[open]) #picker{visibility:hidden}
 #themes small:empty{display:none}
 #themes button,.overview button,#marketWindow>header button{font:inherit;color:inherit;cursor:pointer;display:grid;
   place-items:center;width:32px;height:32px;border:0;background:transparent;padding:4px;border-radius:9px}
-#themes header .apply-local{flex:none;width:auto;white-space:nowrap;font:600 13px system-ui;padding-inline:8px;background:#ffffff18}
-#themes header .apply-local:hover,#themes header .apply-local:focus-visible{background:#ffffff32}
-@container(max-width:280px){
-  #themes header:has(.apply-local:not([hidden])){flex-wrap:wrap;row-gap:6px}
-  #themes header:has(.apply-local:not([hidden])) .theme-label{flex-basis:100%}
-  #themes header .apply-local{margin-left:auto}
-}
 #themes button:hover,#themes button:focus-visible,.overview button:hover,#marketWindow>header button:hover{background:#ffffff24}
 #themes button:disabled{opacity:.55}
 #themes [hidden],#notice:empty,#themes output:empty,html:not(.names) :is(#themes,.overview) figcaption{display:none}
-#notice,#followNote{max-width:1560px;margin:0 auto 9px;font:13px/1.6 system-ui}
+#notice{max-width:1560px;margin:0 auto 9px;font:13px/1.6 system-ui}
 #themes output{display:block;margin-top:8px;font-size:13px;overflow-wrap:anywhere}
 .icons{display:grid;grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));gap:5px}
 #themes article:not(.empty) .icons:empty{height:calc((100cqi + 5px) * 3 / var(--columns,4) - 5px)}
@@ -55,6 +48,9 @@ body:has(.overview[open],#marketWindow[open]) #picker{visibility:hidden}
 .overview::backdrop,#marketWindow::backdrop{background:transparent}
 .overview[open]{display:flex;flex-direction:column}
 .overview header{flex:none}
+.overview input[type=search]{flex:none;box-sizing:border-box;width:100%;margin:0 0 10px;padding:7px 10px;
+  font:16px/1.3 system-ui;color:inherit;background:#ffffff12;border:1px solid #ffffff42;border-radius:10px}
+.overview input::placeholder{color:inherit;opacity:.75}
 .overview header button,#marketWindow>header button{font-size:22px}
 .overview header output{max-width:50%;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .overview-grid{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;display:grid;align-content:start;justify-content:center;gap:4px}
@@ -82,7 +78,6 @@ body:has(.overview[open],#marketWindow[open]) #picker{visibility:hidden}
 </style>
 <main id="picker">
   <p role="status" id="notice"></p>
-  <p id="followNote" hidden>点「本机应用」后，此浏览器会自动同步所选主题的图标。</p>
   <div id="themes"></div>
 </main>
 <dialog id="marketWindow" aria-labelledby="marketTitle">

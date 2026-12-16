@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { PNG } from 'pngjs';
 import { cleanIconPixels } from './public/icon-canvas.js';
 import { resized } from './nas.mjs';
+import { standardFrame } from './scripts/catalog-quality.mjs';
 import { keywords, matchSuggestions } from './scripts/catalog.mjs';
 import { logoBytes, logoInfo } from './scripts/catalog-logos.mjs';
 
@@ -102,26 +103,37 @@ function checkSheet(bytes) {
   if (!height || height > 1536 || width !== height * 3) throw Error('候选图应为横向 3:1 画布，请重试');
 }
 
-// Only the candidate number crosses the trust boundary. Never accept arbitrary
-// asset IDs or a client-rendered replacement for a previous theme's artwork.
-function prepareChoice(bytes) {
-  const tile = PNG.sync.read(bytes), size = tile.height;
-  if (tile.width !== size) throw Error('候选图尺寸不匹配，请重新生成');
-  const {left, right, top, bottom} = cleanIconPixels(tile.data, size, size);
+// Reuse compliant pixels byte for byte. Saving one change should never
+// resample other icons in the set. Ignore layout claims from older clients.
+export function prepareIcon(bytes, thumbnail) {
+  if (bytes.length < 33 || bytes.readUInt32BE(0)!==0x89504e47 ||
+      bytes.readUInt32BE(16)>2048 || bytes.readUInt32BE(20)>2048)
+    throw Error('图标需为不超过 2048 像素的 PNG');
+  const tile=PNG.sync.read(bytes);
+  if (standardFrame(tile)) {
+    if (tile.width===256) return {master:thumbnail?.equals(bytes)?bytes:resized(bytes,640,640),small:bytes};
+    if (thumbnail && thumbnail.length>=33 && thumbnail.readUInt32BE(16)===256 &&
+        thumbnail.readUInt32BE(20)===256 && standardFrame(PNG.sync.read(thumbnail)))
+      return {master:bytes,small:thumbnail};
+    const small=resized(bytes,256,256);
+    if (standardFrame(PNG.sync.read(small))) return {master:bytes,small};
+  }
+  const {left, right, top, bottom} = cleanIconPixels(tile.data, tile.width, tile.height);
   const width = right - left + 1, height = bottom - top + 1;
   const cropped = new PNG({width, height});
   PNG.bitblt(tile, cropped, left, top, width, height, 0, 0);
   const png = PNG.sync.write(cropped);
-  function fit(side, edge) {
+  function fit(side) {
+    const edge = side * 15/16;
     const scale = edge / Math.max(width, height);
     const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
     const out = new PNG({width:side, height:side, fill:true});
     const content = PNG.sync.read(resized(png, w, h));
     PNG.bitblt(content, out, 0, 0, w, h, Math.floor((side-w)/2), Math.floor((side-h)/2));
+    if (!standardFrame(out)) throw Error('请检查图标的透明背景和主体边缘，再重新选择');
     return PNG.sync.write(out);
   }
-  const full = width === size && height === size;
-  return { master:fit(640, full ? 640 : 615), small:fit(256, full ? 256 : 246) };
+  return {master:fit(640),small:fit(256)};
 }
 
 export function createMatch({db, readThemes = () => db.prepare('SELECT * FROM themes ORDER BY id DESC').all(), generate, sheets, storeFile, themeFiles, compose, smallFor, nas, resolveItem, originalCoverage}) {
@@ -262,7 +274,10 @@ export function createMatch({db, readThemes = () => db.prepare('SELECT * FROM th
       });
       item = existing?.id;
       for (const {theme, editor, icons, task, index} of updates) {
-        const images = prepareChoice(sheets.choice(task.file, index));
+        // Only the authenticated candidate number crosses the trust boundary.
+        const source = sheets.choice(task.file, index);
+        if (source.readUInt32BE(16)!==source.readUInt32BE(20)) throw Error('候选图尺寸不匹配，请重新生成');
+        const images = prepareIcon(source);
         const master = storeFile(images.master, 'image/png'), small = storeFile(images.small, 'image/png');
         db.prepare('INSERT OR REPLACE INTO shape_icons VALUES(?,?)').run(master, master);
         db.prepare('INSERT OR REPLACE INTO shape_smalls VALUES(?,?)').run(master, small);

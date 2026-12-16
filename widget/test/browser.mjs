@@ -1,6 +1,7 @@
 // Test both built ZIPs against a disposable Studio and a local SunPanel host fixture.
 import {chromium} from 'playwright';
 import {DatabaseSync} from 'node:sqlite';
+import {PNG} from 'pngjs';
 import assert from 'node:assert/strict';
 import {realpathSync,mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {join,resolve} from 'node:path';
@@ -10,6 +11,7 @@ import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createHost,mockUserCache} from './host.mjs';
+import {checkEditorCatalog} from './catalog.mjs';
 import {loadCatalog} from '../../scripts/catalog.mjs';
 
 const tmp=mkdtempSync(join(realpathSync(tmpdir()),'studio-widget-'));
@@ -22,7 +24,8 @@ const listen=async server=>{
   return 'http://127.0.0.1:'+server.address().port;
 };
 const {mock}=createHost(process.env.WIDGET_OUTPUT);
-const bundled=loadCatalog().find(t=>t.platform==='sun' && t.name==='磨砂玻璃');
+const catalog=loadCatalog().filter(t=>t.platform==='sun');
+const bundled=catalog.find(t=>t.name==='磨砂玻璃');
 let studio,browser;
 try {
   const host=await listen(mock), reservation=createServer(), origin=await listen(reservation);
@@ -65,7 +68,9 @@ try {
     const mode=dock?'dock':'standard';
     const context=await browser.newContext({viewport:{width:1440,height:940},reducedMotion:'reduce',colorScheme:dock?'light':'dark'});
     const page=await context.newPage();
-    const userCache=await mockUserCache(page,host);
+    // Retain the paired-only path on hosts without dataNode.user.
+    const account=!dock && process.env.WIDGET_ACCOUNT_CATALOG==='1'?{reads:0,writes:[]}:undefined;
+    const userCache=await mockUserCache(page,host,account);
     context.on('weberror',e=>{errors.push(e.error().message);console.error(e.error())});
     page.setDefaultTimeout(8500);
     page.on('console',m=>{if(m.type()==='error' && !m.text().includes('status of 401'))console.warn(m.text())});
@@ -229,9 +234,26 @@ try {
     assert.deepEqual(coverageRequests,[]);
     let writes=0;
     page.on('request',req=>{if(req.url()===origin+'/picker/apply')writes++});
-    await card.locator('.apply-local').click();
+    const checkCatalog=async()=>{
+      await checkEditorCatalog(page,origin,post,join(tmp,'studio/sunpanel.db'),userCache,account);
+      assert.equal(writes,0);
+    };
+    const apply=async book=>{
+      const action=book.locator('.apply[aria-label="应用主题"]');
+      assert.equal(await action.getAttribute('aria-pressed'),'false');
+      await action.click();
+      await book.locator('.apply[aria-pressed="true"]').waitFor({timeout:30000});
+      const buttons=picker.locator('#themes article .apply');
+      assert.equal(await buttons.count(),await picker.locator('#themes article').count());
+      assert.equal(await picker.locator('.apply[aria-pressed="false"]').count(),await buttons.count()-1);
+      assert.equal(writes,0);
+    };
+    assert.equal(await picker.locator('#followNote,.apply-local').count(),0);
+    await apply(card);
     const suggest=page.getByRole('region',{name:'匹配替代图标'});
     await button('查看与匹配').waitFor({timeout:20000});
+    assert.equal((await button('查看与匹配').innerText()).trim(),'');
+    assert.equal(await page.locator('aside').filter({hasText:'本机自动同步'}).count(),0);
     assert.equal(await suggest.count(),0);
     assert.equal(await page.locator('dialog.viewport:modal').count(),0);
     await button('查看与匹配').click();
@@ -244,13 +266,14 @@ try {
     await button('音乐播放器').click();
     await button('选用 Navidrome').click();
     await skin.nth(2).waitFor({state:'attached'});
-    assert.ok(await skin.first().evaluate(i=>getComputedStyle(i).backgroundImage.startsWith('url("data:image/png;base64,')));
+    assert.ok(await skin.evaluateAll(icons=>icons.every(i=>getComputedStyle(i).backgroundImage.includes('.webp'))));
     assert.equal(writes,0);
     await local.locator('.back').click();
     await button('查看与匹配').click();
     await button('调整匹配').waitFor();
     await button('恢复原图').click();
     await shown.nth(11).waitFor();
+    await card.locator('.apply[aria-pressed="false"]').waitFor();
     assert.equal(await skin.count(),0);
     assert.equal(writes,0);
     if(dock){
@@ -265,7 +288,9 @@ try {
       await shot('wide');
       await rail.press('ArrowLeft');
       const resized=await width();
-      await button('关闭主题面板').click();await button('选择图标主题').click();
+      await button('关闭主题面板').click();
+      await checkCatalog(); // Paired, but no Studio theme currently applied.
+      await button('选择图标主题').click();
       await shown.nth(17).waitFor();
       assert.equal(await width(),resized);
     } else {
@@ -369,28 +394,80 @@ try {
       assert.notEqual(original,emby);
       await replace(['主题工作室','Emby']);
       const frame=page.frames().find(f=>f.url().startsWith(origin+'/widget#'));
-      await frame.evaluate(()=>window.dispatchEvent(new Event('focus')));
-      await frame.waitForFunction(src=>document.querySelector('dialog.overview[open] img[alt="主题工作室"]')?.src===src,emby);
+      await Promise.all([
+        page.waitForResponse(r=>r.url()===origin+'/picker/list'),
+        frame.evaluate(()=>window.dispatchEvent(new Event('focus')))
+      ]);
+      // A modified Docker default never supplants a built-in, including
+      // after a preview invalidation while the overview remains open.
+      await studioIcon.waitFor();
+      assert.equal(await studioIcon.getAttribute('src'),original);
       await back.click();
-      const title=page.locator('#valid .item-card-title');
-      await title.evaluate(el=>el.textContent='主题工作室');
-      await book.locator('.apply-local').focus();
+      // Seed a genuinely new service without a catalog binding. Its drawing
+      // should follow Studio while bundled Emby wins over an edited default.
+      const custom='Fixture Hub';
+      const source=await post('/sun/openTheme',{theme});
+      const data=Buffer.alloc(256*256*4);
+      for(let y=8;y<248;y++)data.fill(Buffer.from([24,156,202,255]),4*(y*256+8),4*(y*256+248));
+      const png='data:image/png;base64,'+PNG.sync.write({width:256,height:256,data}).toString('base64');
+      const {image}=await post('/sun/stageIcon',{png});
+      const extra=new DatabaseSync(join(tmp,'studio/sunpanel.db'));
+      try{
+        extra.exec('PRAGMA busy_timeout=8000; BEGIN IMMEDIATE');
+        const added=extra.prepare("INSERT INTO items(title,ref,image) VALUES(?,'custom:fixture-hub',?) RETURNING id,title").get(custom,image);
+        items.push(added);
+        extra.prepare('UPDATE themes SET icons=? WHERE id=?').run(JSON.stringify({...source.icons,[added.id]:image}),theme);
+        extra.exec('COMMIT');
+      }finally{extra.close()}
+      const title=page.locator('#unmatched .item-card-title');
+      await title.evaluate((el,name)=>el.textContent=name,custom);
+      await book.locator('.apply').focus();
       await replace(['主题工作室','Lucky'],['Emby','Lucky']);
-      await book.locator('.apply-local').click();
-      await page.waitForFunction(()=>{
+      const standard=catalog.find(t=>t.id==='sun-skeuomorphic');
+      const embyFile='/icons/'+standard.icons.find(i=>i.key==='emby').small+'.webp';
+      // Prove that even a stalled Studio cannot delay the bundled skin.
+      const release=Promise.withResolvers(),held=Promise.withResolvers();
+      const listURL=origin+'/picker/list';
+      const hold=async route=>{held.resolve();await release.promise;await route.continue()};
+      await page.route(listURL,hold);
+      await page.evaluate(()=>window.addEventListener('message',e=>{
+        if(e.data?.type==='picker-base')window.baseAt=performance.now();
+      }));
+      const done=apply(book);
+      try{
+        await Promise.race([held.promise,done]);
+        await page.waitForFunction(file=>window.baseAt && getComputedStyle(document.querySelector('#valid .item-icon')).backgroundImage.includes(file),embyFile,{timeout:3000});
+        const elapsed=await page.evaluate(()=>Math.round(performance.now()-window.baseAt));
+        console.log('PASS bundled WebP before blocked Studio response, observed after',elapsed,'ms');
+        assert.equal(await page.locator('#unmatched .item-icon').evaluate(i=>getComputedStyle(i).backgroundImage),'none');
+      }finally{release.resolve();await done;await page.unroute(listURL,hold)}
+      await shot('minimal-apply');
+      await book.locator('h2').click();
+      await overview.getByLabel('搜索图标').fill(custom);
+      await overview.locator('figure:visible img[alt="Fixture Hub"]').waitFor();
+      assert.equal(await overview.locator('figure:visible').count(),1);
+      await back.click();
+      await page.waitForFunction(file=>{
         const image=id=>getComputedStyle(document.querySelector('#'+id+' .item-icon')).backgroundImage;
-        return image('valid').includes('data:image/png') && image('valid')===image('wide');
-      },null,{timeout:20000});
+        return image('valid').includes(file) && image('unmatched').includes('data:image/png');
+      },embyFile,{timeout:20000});
+      assert.equal(await page.locator('aside').filter({hasText:'本机自动同步'}).count(),0);
       // No open palette, no explicit reapply and no writes to Sun-Panel.
-      await page.locator('aside').filter({hasText:'本机自动同步'}).waitFor();
       // This variant is opened inside the platform's window; the host
       // closes it by unmounting the page component.
       await page.locator('.wrapper').evaluate(el=>el.remove());
       const saved=userCache.get('builtin-theme-v1');
       assert.equal(saved.kind,'studio');
       assert.match(saved.follow.id,/^[a-f0-9]{32}$/);
-      assert.match(saved.payload.items[0].src,/^data:image\/png;base64,/);
+      assert.equal(saved.follow.base,standard.id);
+      const extraIcon=snapshot=>snapshot.payload.items.find(i=>i.name===custom).src;
+      assert.equal(saved.payload.items.length,1);
+      const firstExtra=extraIcon(saved);
+      assert.match(firstExtra,/^data:image\/png;base64,/);
+      const displayed=async()=>page.locator('#unmatched .item-icon').evaluate(el=>getComputedStyle(el).backgroundImage);
+      assert.ok((await displayed()).includes(firstExtra));
       assert.equal('handle' in saved,false);
+      await checkCatalog(); // The editor must not change the active follow grant.
       const comeBack=()=>page.evaluate(()=>{
         window.dispatchEvent(new Event('blur'));
         window.dispatchEvent(new Event('focus'));
@@ -398,27 +475,33 @@ try {
       const synced=()=>page.waitForResponse(r=>r.url()===origin+'/picker/sync');
       const [check]=await Promise.all([synced(),comeBack()]);
       assert.deepEqual(Object.keys(await check.json()),['write']);
-      await replace(['主题工作室','Kimi']);
+      await replace([custom,'Kimi']);
       await comeBack();
-      await page.waitForFunction(()=>{
+      await page.waitForFunction(({file,previous})=>{
         const image=id=>getComputedStyle(document.querySelector('#'+id+' .item-icon')).backgroundImage;
-        return image('valid').includes('data:image/png') && image('wide').includes('data:image/png') && image('valid')!==image('wide');
-      },null,{timeout:30000});
-      assert.equal(await title.innerText(),'主题工作室');
+        return image('valid').includes(file) && image('unmatched').includes('data:image/png') &&
+          !image('unmatched').includes(previous);
+      },{file:embyFile,previous:firstExtra},{timeout:30000});
+      const refreshed=userCache.get('builtin-theme-v1');
+      assert.equal(refreshed.follow.id,saved.follow.id);
+      assert.equal(refreshed.payload.items.length,1);
+      assert.ok((await displayed()).includes(extraIcon(refreshed)));
+      assert.equal(await title.innerText(),custom);
       assert.equal(writes,0);
-      await replace(['主题工作室','Lucky']);
+      await replace([custom,'Lucky']);
       await button('选择图标主题').click();
       await book.locator('img[alt="Lucky"]').waitFor();
       await button('查看与匹配').click();
       await button('恢复原图').click();
       const lucky=await book.locator('img[alt="Lucky"]').getAttribute('src');
       assert.notEqual(lucky,emby);
-      assert.equal(await book.locator('img[alt="Emby"]').getAttribute('src'),lucky);
+      assert.equal(await book.locator('img[alt="Emby"]').getAttribute('src'),emby);
       await book.locator('h2').click();
-      assert.equal(await overview.locator('img[alt="Emby"]').getAttribute('src'),lucky);
-      assert.equal(await studioIcon.getAttribute('src'),lucky);
+      assert.equal(await overview.locator('img[alt="Emby"]').getAttribute('src'),emby);
+      assert.equal(await studioIcon.getAttribute('src'),original);
+      assert.equal(await overview.locator('img[alt="Fixture Hub"]').getAttribute('src'),lucky);
       await back.click();
-      await title.evaluate(el=>el.textContent='Emby Server');
+      await title.evaluate(el=>el.textContent='unmatched');
     }
     await page.getByRole('switch').click();
     await card.locator('figcaption').first().waitFor();
@@ -449,7 +532,7 @@ try {
       // A separate Studio tab writes the actual fixture database. An idle,
       // paired page should refresh once on return and retire the private
       // skin, without interrupting an edit or requesting every preview.
-      await card.locator('.apply-local').click();
+      await apply(card);
       await button('查看与匹配').waitFor({timeout:20000});
       await skin.nth(1).waitFor({state:'attached'});
       await button('关闭主题面板').click();
@@ -496,14 +579,33 @@ try {
       // Simulate a Studio installation whose older themes have only legacy renders.
       const legacy=new DatabaseSync(join(tmp,'studio/sunpanel.db'));
       try{
-        legacy.exec(`INSERT OR REPLACE INTO theme_small_cache SELECT master,small FROM shape_smalls;
+        legacy.exec(`PRAGMA busy_timeout=8000;
+          INSERT OR REPLACE INTO theme_small_cache SELECT master,small FROM shape_smalls;
           DELETE FROM shape_smalls;
           DELETE FROM icon_masters;
           UPDATE themes SET editor=json_set(editor,'$.setLayout',0)`);
       }finally{legacy.close()}
-      const [response]=await Promise.all([page.waitForResponse(r=>r.url()===origin+'/picker/apply'),card.locator('.apply').click()]);
-      assert.ok(response.ok(),await response.text());
-      await card.locator('output').filter({hasText:'已应用 1 个图标'}).waitFor();
+      assert.equal(writes,0);
+      // A legacy host embeds the same paired Studio frame but never announces
+      // picker-supports-local. Only that host can trigger the server write.
+      const legacyHost=await context.newPage();
+      try{
+        const src=await page.locator('iframe[src*="/widget#"]').getAttribute('src');
+        // Start at the real loopback host. A synthetic top-level navigation
+        // can block its loopback subframe under Chromium's local network checks.
+        await legacyHost.goto(host+'/standard');
+        await legacyHost.setContent('<!doctype html><iframe width="820" height="600"></iframe>');
+        await legacyHost.locator('iframe').evaluate((frame,url)=>frame.src=url,src);
+        const legacyCard=legacyHost.frameLocator('iframe').locator('#themes article[data-theme="'+id+'"]');
+        await legacyCard.locator('.apply[aria-pressed="false"]').waitFor({timeout:8500});
+        const [response]=await Promise.all([
+          legacyHost.waitForResponse(r=>r.url()===origin+'/picker/apply'),
+          legacyCard.getByRole('button',{name:'应用主题',exact:true}).click()
+        ]);
+        assert.ok(response.ok(),await response.text());
+        assert.equal((await response.json()).applied,1);
+      }finally{await legacyHost.close()}
+      assert.equal(writes,0);
       await button('连接设置').click();await button('取消配对').click();
       await picker.locator('#themes strong').waitFor();
     }

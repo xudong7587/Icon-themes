@@ -5,6 +5,7 @@ import {lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'no
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {PNG} from 'pngjs';
+import {standardFrame} from './catalog-quality.mjs';
 import {checkLogos} from './catalog-logos.mjs';
 
 const root = fileURLToPath(new URL('../catalog/', import.meta.url));
@@ -316,7 +317,7 @@ export function loadCatalog() {
   return themes;
 }
 
-export function checkPng(bytes, edge, label) {
+export function checkPng(bytes, edge, label, checkFrame = false) {
   check(bytes.length >= 57 && bytes.length <= 3 * 1024 * 1024 &&
     bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' &&
     bytes.readUInt32BE(8) === 13 && bytes.toString('latin1', 12, 16) === 'IHDR' &&
@@ -337,7 +338,9 @@ export function checkPng(bytes, edge, label) {
     }
   }
   check(end && payload, label + ' PNG 不完整');
-  const {data} = PNG.sync.read(bytes, {checkCRC: true});
+  const png = PNG.sync.read(bytes, {checkCRC: true});
+  if (checkFrame) check(standardFrame(png), label + ' 请检查图标杂边、主体大小和居中留白');
+  const {data} = png;
   let transparent = false, visible = false;
   for (let i = 3; i < data.length && !(transparent && visible); i += 4) {
     // Existing glass icons retain a faint edge glow after downsampling.
@@ -348,8 +351,8 @@ export function checkPng(bytes, edge, label) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-export function readAsset(path, edge, hash) {
-  const digest = checkPng(regularFile(path, 3 * 1024 * 1024), edge, path);
+export function readAsset(path, edge, hash, checkFrame = false) {
+  const digest = checkPng(regularFile(path, 3 * 1024 * 1024), edge, path, checkFrame);
   check(!hash || digest === hash, '图标内容与 SHA-256 不符 ' + path);
   return digest;
 }
@@ -363,7 +366,7 @@ export function checkCatalog({sync = false, publicOnly = false} = {}) {
   if (publicOnly) check(!lstatSync(privateDir, {throwIfNoEntry:false}), '发布包不得包含本地图稿目录');
   const local = directoryFiles(privateDir, true);
   const published = directoryFiles(publicDir, sync);
-  const assets = new Map(), pairs = new Map();
+  const assets = new Map(), pairs = new Map(), nas = new Set();
   for (const theme of themes) {
     for (const {master, small} of theme.icons) {
       check(!pairs.has(master) || pairs.get(master) === small, '同一原图对应多张小图 ' + master);
@@ -371,6 +374,7 @@ export function checkCatalog({sync = false, publicOnly = false} = {}) {
       for (const [hash, edge] of master===small ? [[small,256]] : [[master, 640], [small, 256]]) {
         check(!assets.has(hash) || assets.get(hash) === edge, '同一文件不能兼用两种尺寸 ' + hash);
         assets.set(hash, edge);
+        if (theme.platform === 'nas') nas.add(hash);
       }
     }
   }
@@ -382,9 +386,9 @@ export function checkCatalog({sync = false, publicOnly = false} = {}) {
   for (const file of local) {
     const hash = file.slice(0, -4);
     check(file.endsWith('.png') && assets.has(hash), '未引用的本地图稿 ' + file);
-    readAsset(join(privateDir, file), assets.get(hash), hash);
+    readAsset(join(privateDir, file), assets.get(hash), hash, nas.has(hash));
   }
-  for (const file of published) readAsset(join(publicDir, file), 256, file.slice(0, -4));
+  for (const file of published) readAsset(join(publicDir, file), 256, file.slice(0, -4), nas.has(file.slice(0, -4)));
   const pending = [...smalls].filter(file => !published.has(file));
   check(!pending.length || sync, '缺少公开小图，请运行 node scripts/catalog-sync.mjs');
   for (const file of pending) check(local.has(file), '缺少本地 256 图稿 ' + file);

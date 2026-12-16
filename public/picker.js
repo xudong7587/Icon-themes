@@ -1,4 +1,4 @@
-import {readLocalTheme} from './picker-local.js';
+import {readLocalTheme,editorCatalog} from './picker-local.js';
 import {enhanceLiquidGlass} from './picker-glass.js';
 const glass=e=>enhanceLiquidGlass(e,{variant:'glass'});
 const element=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
@@ -20,6 +20,21 @@ function paintIcons(grid,entries,size) {
   }
   grid.append(batch);
 }
+const aliases=new Map();
+function searchTerm(value) {
+  const text=value.normalize('NFKC').trim().toLowerCase();
+  const host=/^(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+)\.[a-z]{2,}(?::\d+)?(?:[/?#]|$)/.exec(text);
+  return (host?.[1]||text).replace(/[\s._·‐‑–—-]/g,'');
+}
+function setAliases(groups) {
+  aliases.clear();
+  if (!Array.isArray(groups)) return;
+  for (const group of groups) {
+    if (!Array.isArray(group)) continue;
+    const words=new Set(group.filter(v=>typeof v==='string').map(searchTerm).filter(Boolean));
+    for (const word of words) aliases.set(word,aliases.has(word)?null:words);
+  }
+}
 function showOverview(name,grid,onClose) {
   const list=document.querySelector('#picker'),top=scrollY;
   // Keep the list at its original width while the outer panel fills the
@@ -30,8 +45,26 @@ function showOverview(name,grid,onClose) {
   dialog.className='overview';dialog.setAttribute('aria-label',name+'全部图标');
   close.setAttribute('aria-label','返回主题列表');close.onclick=()=>dialog.close();
   header.append(title,progress,close);
+  const search=element('input');
+  search.type='search';search.placeholder='搜索图标';search.setAttribute('aria-label',search.placeholder);
+  let query='',scrollBeforeSearch=0;
+  function filter() {
+    const exact=/^[a-z0-9]{1,2}$/.test(query);
+    for (const tile of grid.children) {
+      const name=searchTerm(tile.firstElementChild.alt);
+      const words=aliases.get(name)||[name];
+      tile.hidden=!!query && !Array.from(words).some(word=>exact?word===query:word.includes(query));
+    }
+  }
+  search.oninput=()=>{
+    if (!query) scrollBeforeSearch=grid.scrollTop;
+    query=searchTerm(search.value);
+    restoreTop=0;
+    filter();
+    grid.scrollTop=query?0:scrollBeforeSearch;
+  };
   grid.className='overview-grid';
-  dialog.append(header,grid);document.body.append(dialog);dialog.showModal();grid.scrollTop=0;
+  dialog.append(header,search,grid);document.body.append(dialog);dialog.showModal();grid.scrollTop=0;
   announce({type:'picker-overview',open:true});
   let total,restoreTop=0;
   function fit() {
@@ -51,6 +84,7 @@ function showOverview(name,grid,onClose) {
   const resize=new ResizeObserver(fit);resize.observe(grid);
   const names=new MutationObserver(fit);names.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
   dialog.onclose=()=>{
+    if (query) {query='';filter();}
     resize.disconnect();names.disconnect();dialog.remove();if(grid.parentNode===dialog)grid.remove();onClose();
     if (!document.querySelector('dialog.overview[open]')) {
       announce({type:'picker-overview',open:false});
@@ -74,6 +108,7 @@ function showOverview(name,grid,onClose) {
       }
       progress.textContent=total==null?'正在载入…':entries.length<total?entries.length+' / '+total:'';
       paintIcons(grid,entries,entries.length);
+      if (query) filter();
       if (restoreTop && entries.length===total) {
         grid.scrollTop=restoreTop;
         restoreTop=0;
@@ -123,7 +158,7 @@ async function openCache(session){
         read.onerror=()=>resolve();
         read.onsuccess=()=>{
           const row=read.result;
-          if(!row || row.revision!==theme.revision || Date.now()-row.time>86400000 ||
+          if(!row || row.baseKeys!==JSON.stringify(packaged[theme.base]) || row.revision!==theme.revision || Date.now()-row.time>86400000 ||
             !Array.isArray(row.entries) || !Number.isSafeInteger(row.total) || row.entries.length>row.total ||
             !row.entries.every(i=>typeof i?.name==='string' && typeof i.src==='string' && i.src.startsWith('data:image/png;base64,')))return resolve();
           resolve(row);
@@ -135,7 +170,7 @@ async function openCache(session){
       const size=entries.reduce((n,i)=>n+i.src.length,0);
       if(size>8*1024*1024)return;
       const st=store('readwrite');
-      st.put({revision:theme.revision,total,entries,time:Date.now(),size},prefix+theme.id);
+      st.put({baseKeys:JSON.stringify(packaged[theme.base]),revision:theme.revision,total,entries,time:Date.now(),size},prefix+theme.id);
       st.transaction.onabort=e=>e.preventDefault();
       prune(st);
     },
@@ -190,14 +225,15 @@ function actionIcon(button,label,shape){
    button.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+shape+'</svg>';
   }
 const approve=document.querySelector('#approve'), themes=document.querySelector('#themes');
-const notice=document.querySelector('#notice'), followNote=document.querySelector('#followNote');
+const notice=document.querySelector('#notice');
 const market=document.querySelector('#marketWindow'), root=document.querySelector('#marketRoot');
 const shortCode=code=>code.slice(0,8).toUpperCase();
 const disposers=[];
 const refreshCards=new Map();
 const report=error=>{notice.textContent=error.message};
 let token='', paired=false, signature='', pending=null, parentOrigin='*';
-let supportsLocal=false, supportsSync=false, applying=false;
+let packaged={};
+let supportsLocal=false, supportsSync=false, applying=false, activeTheme=0;
 try { token=localStorage.getItem(tokenKey)||''; } catch {}
 function announce(message) {
   if (parent!==window) parent.postMessage(message,parentOrigin);
@@ -237,8 +273,21 @@ if (approve) {
     if (data?.type==='picker-supports-local' && !compact && /^https?:\/\//.test(parentOrigin)) {
       supportsLocal=true;
       supportsSync=data.sync===1 && !!profile;
-      followNote.hidden=!paired || !supportsSync;
-      if (paired) themes.querySelectorAll('.apply-local').forEach(button=>button.hidden=false);
+      const before=packaged;
+      packaged=data.defaults||{};
+      for(const current of refreshCards.values()){
+        const {base}=current.theme;
+        if(base && JSON.stringify(before[base])!==JSON.stringify(packaged[base]))current.refresh(current.theme,true);
+      }
+      setAliases(data.aliases);
+    }
+    if (data?.type==='picker-active' && !compact) {
+      const id=Number.isSafeInteger(data.theme) && data.theme>0 ? data.theme : 0;
+      if (id!==activeTheme) {
+        activeTheme=id;
+        for (const button of themes.querySelectorAll('.apply'))
+          applyIcon(button,Number(button.closest('article').dataset.theme));
+      }
     }
     if (data?.type==='picker-overview' && data.open===false) document.querySelector('dialog.overview[open]')?.close();
     if (data?.type==='picker-names') document.documentElement.classList.toggle('names',data.show===true);
@@ -312,7 +361,6 @@ async function unpair() {
 async function connect() {
   paired=false;
   clearCards();
-  followNote.hidden=true;
   announce({type:'picker-ready',paired:false});
   if (compact) {notice.textContent='图标主题'; return;}
   const {code,proof}=await call('pair');
@@ -346,7 +394,7 @@ function load() {
 async function renderThemes() {
   if (!token) return connect();
   let result;
-  try {result=await call('list');}
+  try {result=await call('list',{withBase:true});}
   catch (err) {
     if (err.status!==401) throw err;
     storeToken('');
@@ -354,13 +402,12 @@ async function renderThemes() {
   }
   if (!paired) {
     paired=true;
-    followNote.hidden=!supportsSync;
     announce({type:'picker-ready',paired:true,write:result.write});
   }
   const next=JSON.stringify(result.themes.map(t=>[t.id,t.name]));
   notice.textContent=result.themes.length?'':'暂无主题，打开右上角的主题市场安装';
   if (next===signature) {
-    for (const theme of result.themes) refreshCards.get(theme.id)(theme);
+    for (const theme of result.themes) refreshCards.get(theme.id).refresh(theme);
     return;
   }
   clearCards();
@@ -373,43 +420,57 @@ async function renderThemes() {
   signature=next;
 }
 
-// A capability message only reveals the button. Only a trusted click can
-// choose the theme and grant access to its future revisions.
-async function shareLocal({id,name,revision},status,sync) {
+// Only a trusted click can choose the theme and grant access to its future revisions.
+async function shareLocal({id,name,revision},status,sync,defaults) {
   const origin=parentOrigin, session=token;
   const active=()=>paired && session && token===session && status.isConnected &&
     supportsLocal && supportsSync===sync && parent!==window && origin!=='*' && parentOrigin===origin;
-  const payload=await readLocalTheme({id,name,revision},session,
-    offset=>call('preview',{theme:id,revision,offset,...(sync?{keys:true}:{})}),active,sync,
-    (count,total)=>status.textContent='正在读取图标 '+count+' / '+total);
+  let payload;
+  if (defaults) {
+    const {items}=await editorCatalog({theme:id,revision,known:[],defaults},
+      {origin,profile:profile.slice(1)},session,active,call);
+    payload={theme:{id,name,revision,items:items.map(({name,src})=>({name,src}))},keys:items.map(i=>i.key)};
+  }else{
+    payload=await readLocalTheme({id,name,revision},session,
+      offset=>call('preview',{theme:id,revision,offset,...(sync?{keys:true}:{})}),active,sync,
+      (count,total)=>status.textContent='正在读取图标 '+count+' / '+total);
+  }
   if (!payload || !active()) return;
   if (sync) payload.follow=await call('follow',{theme:id,revision,profile:profile.slice(1),origin});
   else await call('follow',{clear:true});
   if (!active()) return;
   parent.postMessage({type:'picker-local-theme',...payload},origin);
-  status.textContent='已发送到本机插件';
+}
+
+function applyIcon(button,id) {
+  const active=activeTheme===id;
+  button.setAttribute('aria-pressed',String(active));
+  actionIcon(button,'应用主题',active?'<path d="M4 12l5 5L20 6"/>':'<path d="M20 9a8 8 0 1 0 .2 5M20 3v6h-6"/>');
 }
 
 function setApplying(value) {
   applying=value;
-  themes.querySelectorAll('.apply,.apply-local').forEach(button=>button.disabled=value);
+  themes.querySelectorAll('.apply').forEach(button=>button.disabled=value);
 }
 
 function renderCard(theme,warm) {
   const card=element('article'), icons=element('div'), status=element('output');
   // A click may come immediately after a save in another tab, before the
   // next poll. Do not use a list request that predates the click.
-  async function current() {
+  async function current({id,base}) {
+    const session=token;
     if (pending) await pending;
-    if (!paired || !card.isConnected) return false;
+    if (!paired || token!==session) return;
     await load();
-    if (paired && card.isConnected) return true;
-    if (paired) notice.textContent='主题列表已变化，请重新选择';
-    return false;
+    if (!paired || token!==session) return;
+    // A rename or another save can rebuild all cards during the request.
+    const latest=refreshCards.get(id);
+    if (latest && latest.theme.base===base) return latest;
+    notice.textContent='主题列表已变化，请重新选择';
   }
   const more=element('button'),apply=element('button'),handle=element('button'),count=element('small');
   actionIcon(more,'查看更多图标','<path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h6v6h-6z"/>');
-  actionIcon(apply,'写入 SunPanel','<path d="M20 9a8 8 0 1 0 .2 5M20 3v6h-6"/>');
+  applyIcon(apply,theme.id);
   actionIcon(handle,'拖动排序','<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"/>');
   handle.className='sort';
   more.setAttribute('aria-haspopup','dialog');
@@ -425,21 +486,8 @@ function renderCard(theme,warm) {
   if (compact) {
     card.onclick=()=>announce('open-theme-picker');
   } else {
-    const local=element('button','本机应用');
-    local.className='apply-local';
-    local.title='仅在当前浏览器使用这套图标';
-    local.hidden=!supportsLocal || !paired;
-    local.disabled=apply.disabled=applying;
-    local.onclick=async event=>{
-      if (!event.isTrusted || applying || !paired || !supportsLocal) return;
-      setApplying(true);
-      const sync=supportsSync;
-      status.textContent='正在读取图标…';
-      try {if (await current()) await shareLocal(theme,status,sync);}
-      catch (err) {status.textContent=err.message;}
-      finally {setApplying(false);}
-    };
-    header.append(more,handle,local,apply);
+    apply.disabled=applying;
+    header.append(more,handle,apply);
     enableSorting(handle,card);
   }
   card.append(header,icons,status);
@@ -467,7 +515,7 @@ function renderCard(theme,warm) {
     const active=request=new AbortController();
     try {
       while (card.isConnected && entries.length<needed()) {
-        const page=await call('preview',{theme:theme.id,offset:entries.length,compact:true,ifRevision:theme.revision},active.signal);
+        const page=await call('preview',{theme:theme.id,offset:entries.length,compact:true,defaults:packaged[theme.base],ifRevision:theme.revision},active.signal);
         if (request!==active) return;
         total=page.total;
         entries.push(...page.icons);
@@ -491,18 +539,20 @@ function renderCard(theme,warm) {
   }
   // Keep the dialog and the unaffected cards alive. Retire all old pages,
   // including any open IndexedDB read, before painting a new revision.
-  refreshCards.set(theme.id,next=>{
-    if (theme.revision===next.revision) return;
+  function refresh(next,force=false) {
+    const changed=force || theme.revision!==next.revision || theme.base!==next.base;
+    theme=next;
+    if (!changed) return;
     stop();
     restoring=false;
-    theme=next;
     entries.length=0;
     total=Infinity;
     status.textContent='';
     update();
     if (!overview?.dialog.open) grid.replaceChildren();
     if (visible || overview?.dialog.open || warm) fill();
-  });
+  }
+  refreshCards.set(theme.id,{refresh,status,get theme(){return theme}});
   const observer=new IntersectionObserver(entries=>{
     visible=entries.some(e=>e.isIntersecting);
     if (visible) fill();
@@ -548,16 +598,28 @@ function renderCard(theme,warm) {
       more.click();
     };
   }
-  apply.onclick=async()=>{
-    if (applying) return;
+  apply.onclick=async event=>{
+    if (!event.isTrusted || applying || !paired) return;
     setApplying(true);
-    status.textContent='正在应用…';
+    let output=status;
     try {
-      if (!await current()) return;
-      const result=await call('apply',{theme:theme.id});
-      status.textContent='已应用 '+result.applied+' 个图标，刷新 SunPanel 查看';
-      if (result.changed) announce('sunny-theme-applied');
-    } catch (err) {status.textContent=err.message;}
+      const {id,base}=theme;
+      const keys=supportsSync && base && Object.hasOwn(packaged,base) && packaged[base];
+      const defaults=Array.isArray(keys) && keys.length ? keys : undefined;
+      // Start the packaged artwork on the click itself, before even a pending list refresh.
+      if (defaults) announce({type:'picker-base',base,theme:id});
+      output.textContent=defaults?'':supportsLocal?'正在读取图标…':'正在应用…';
+      const latest=await current(theme);
+      if (!latest) {output.textContent='';return;}
+      output=latest.status;
+      if (supportsLocal) {
+        await shareLocal(latest.theme,output,supportsSync,defaults);
+      } else {
+        const result=await call('apply',{theme:id});
+        if (result.changed) announce('sunny-theme-applied');
+      }
+      output.textContent='';
+    } catch (err) {(output.isConnected?output:notice).textContent=err.message;}
     finally {setApplying(false);}
   };
 }

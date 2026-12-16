@@ -95,9 +95,15 @@ test('two themes get distinct selections without modifying earlier icons, metada
     assert.equal(meta.extra, 'preserve');
     assert.equal(meta.details[1].description, '初始');
     assert.deepEqual(meta.details[item], {description:input.description, file:chosen[i].file});
-    assert.equal(PNG.sync.read(library.get(master)).width, 640);
     const small = PNG.sync.read(library.get(result.image));
-    assert.equal(small.width, 256);
+    for (const [png, side, edge] of [[PNG.sync.read(library.get(master)), 640, 600], [small, 256, 240]]) {
+      assert.deepEqual([png.width, png.height], [side, side]);
+      const inset = (side-edge)/2;
+      for (let x=0; x<side; x++) {
+        const alpha = png.data[4*(side/2*side+x)+3];
+        assert.equal(alpha>0, x>=inset && x<side-inset, side+' px, x='+x);
+      }
+    }
     assert.equal(small.data[4*(128*256+128)+chosen[i].index], 255);
     assert.equal(small.data[3], 0);
   }

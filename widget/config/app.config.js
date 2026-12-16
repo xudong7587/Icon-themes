@@ -2,7 +2,7 @@ export const config = {
   appJsonVersion: '1.1',
   author: 'sunny',
   microAppId: 'sunny-icon-themes',
-  version: '1.7.3',
+  version: '1.7.6',
   entry: 'main.js',
   icon: 'icon.png',
   debug: false,
@@ -12,12 +12,14 @@ export const config = {
   dataNodes: {}
 };
 
-export function appConfig(dock,repo='') {
+export function appConfig(dock,repo='',share=false) {
   const result=dock ? {
     ...config, microAppId: config.microAppId + '-dock',
     appInfo: {...config.appInfo, appName: 'Icon-themes · 悬浮版'}
   } : config;
-  if (!repo) return result;
-  return {...result,permissions:['iframe','network'],networkDomains:['raw.githubusercontent.com'],
+  const scoped=share?{...result,permissions:['iframe','dataNode'],
+    dataNodes:{iconCatalog:{scope:'user',isPublic:false}}}:result;
+  if (!repo) return scoped;
+  return {...scoped,permissions:[...scoped.permissions,'network'],networkDomains:['raw.githubusercontent.com'],
     appInfo:{...result.appInfo,networkDescription:'打开市场时读取公开目录与预览，选择主题后下载已审核的图标。'}};
 }

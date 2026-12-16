@@ -29,7 +29,9 @@ try {
     assert.equal(manifest.microAppId,microAppId);
     assert.equal(manifest.version,version);
     assert.deepEqual(manifest.networkDomains,repo?['raw.githubusercontent.com']:[]);
-    assert.deepEqual(manifest.permissions,repo?['iframe','network']:['iframe']);
+    const shared=process.env.WIDGET_ACCOUNT_CATALOG==='1';
+    assert.deepEqual(manifest.permissions,['iframe',...shared?['dataNode']:[],...repo?['network']:[]]);
+    assert.deepEqual(manifest.dataNodes,shared?{iconCatalog:{scope:'user',isPublic:false}}:{});
     if (repo) assert.ok(zip.readAsText('main.js').includes(JSON.stringify(repo)));
     const base='/'+(dock?'dock':'standard');
     const context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});

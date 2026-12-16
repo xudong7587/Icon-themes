@@ -240,8 +240,9 @@ export function library({db,nas,storeFile,picture,items,bundles=catalog(),market
   // in place. Other market editions retain the explicit "save as new" flow.
   function updateOutlines(t,installed){
     const previous=previousBuiltins[t.id];
-    if(nas||!previous||!installed.theme||t.version!==previous.version+1||
+    if(!previous||!installed.theme||t.version!==previous.version+1||
        installed.version<1||installed.version>t.version)return;
+    if(nas&&installed.version!==previous.version)return;
     // Earlier iOS4 upgrades could miss a card that had no unique binding.
     const legacyOnly=installed.version===t.version;
     if(legacyOnly&&t.id!=='sun-ios4')return;
@@ -260,7 +261,9 @@ export function library({db,nas,storeFile,picture,items,bundles=catalog(),market
         if(legacyOnly&&!earlier)continue;
         const mapped=byKey.get(i.key);
         if(legacyOnly&&mapped)continue;
-        const item=mapped||resolveItem(i.title);
+        // NAS keys are exact filenames without the extension. A display name or
+        // stale binding cannot distinguish e.g. filemgr from com.ugreen.filemgr.
+        const item=nas?lookup.get(i.key+'.png'):mapped||resolveItem(i.title);
         if(!item||conflict.get(item.id,i.key,i.key,item.id))continue;
         if(item.ref?.startsWith('catalog:')&&item.ref!=='catalog:'+i.key)continue;
         const old=icons[item.id];

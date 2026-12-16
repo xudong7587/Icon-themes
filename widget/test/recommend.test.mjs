@@ -47,6 +47,37 @@ test('名称、别名与标识优先，同功能的其他图标只作推荐',()=
   assert.ok(find('plex').every(hit=>!hit.exact && hit.reason==='视频播放器'));
 });
 
+test('工作室自定义图标可用域名和网址精确查找，短名称不扩展成模糊匹配',()=>{
+  const x={key:'custom-123',name:'X'};
+  const list=[{key:'xray',name:'Xray'},...items,x];
+  for(const query of ['x','X.com',' Ｘ．ＣＯＭ ','www.X.com','https://www.x.com/Emby?q=lucky','http://x.com:8080/']){
+    const [hit]=rankIcons(list,query,registry);
+    assert.equal(hit?.item,x,query);
+    assert.equal(hit.exact,true,query);
+  }
+  for(const query of ['x.com','https://x.com/feed']){
+    const [hit]=rankIcons(list,query,registry,undefined,{suggest:false});
+    assert.equal(hit.item,x);
+    assert.ok(hit.exact);
+  }
+  for(const query of ['xray.com','x.com.example.org','example.org/x.com','name@x.com']){
+    assert.ok(!rankIcons(list,query,registry).some(hit=>hit.item===x && hit.exact),query);
+  }
+});
+
+test('完整域名优先于同名项目，项目域名查找保留别名和功能推荐',()=>{
+  const domain={key:'custom-456',name:'Emby.com'};
+  const list=[...items,domain];
+  const ranked=rankIcons(list,'https://www.emby.com/lucky',registry);
+  assert.deepEqual(ranked.map(hit=>hit.item.key),['custom-456','emby','jellyfin']);
+  assert.deepEqual(ranked.map(hit=>hit.exact),[true,true,false]);
+  for(const query of ['emby.io','emby-server.com','https://app.emby.co.uk/video']){
+    assert.equal(find(query)[0].item.key,'emby');
+    assert.equal(find(query)[0].exact,true);
+  }
+  assert.equal(lookupService(registry,'emby.io'),undefined);
+});
+
 test('中英文功能词、部分关键字和常见变体不被当成名称精确匹配',()=>{
   for (const [query,key] of [
     ['音乐播放器','navidrome'],['ＭｕＳＩＣ player','navidrome'],['音樂','navidrome'],

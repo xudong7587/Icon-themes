@@ -49,31 +49,47 @@ function sharedTags(tags,related) {
   return shared.length===1 && !/[\u3400-\u9fff]/.test(shared[0]) ? [] : shared;
 }
 
+// Only the picker treats an address as a project name. Keep the host intact
+// until we have split the labels. Don't suggest projects from URL paths.
+function website(text) {
+  const value=text.normalize('NFKC');
+  if (!value.includes('.') || /[\s\\]/.test(value)) return;
+  try {
+    const url=new URL(/^https?:\/\//i.test(value)?value:'https://'+value);
+    const host=url.hostname.replace(/^www\./,'').replace(/\.$/,'');
+    if (url.username || url.password || !/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/.test(host)) return;
+    const labels=host.split('.');
+    const compound=labels.length>2 && /\.(?:co|com|org|net)\.[a-z]{2}$/.test(host);
+    return {host,project:fold(labels[labels.length-(compound?3:2)])};
+  } catch { /* Ordinary search text. */ }
+}
+
 export function rankIcons(items,query,registry,projects,{suggest=true}={}) {
-  const text=String(query??'').trim();
+  const text=String(query??'').trim().slice(0,256);
   if (!text) return items.map(item=>({item,reason:'',exact:false}));
-  const phrase=fold(text.slice(0,256));
-  const words=[...new Set(text.slice(0,256).split(/[\s,，、;；/|]+/u).map(terms).filter(Boolean))].slice(0,8);
+  const address=website(text),search=address?.host || text;
+  const phrase=fold(search),literal=address?fold(text):phrase,project=address?.project;
+  const words=[...new Set(search.split(/[\s,，、;；/|]+/u).map(terms).filter(Boolean))].slice(0,8);
   if (!words.length) return [];
   const whole=words.length===1 ? words[0] : terms(phrase);
   // A real card title can contain a service without spaces, e.g. 家庭Emby影院.
   // Match whole Latin tokens only, so "complex" does not imply Plex.
-  const known=lookupService(registry,phrase);
-  const tokens=known?[]:text.slice(0,256).normalize('NFKC').toLowerCase().match(/[a-z0-9]{4,}/g)?.filter(t=>/[a-z]/.test(t))||[];
+  const known=lookupService(registry,phrase) || (project && lookupService(registry,project));
+  const tokens=known?[]:search.normalize('NFKC').toLowerCase().match(/[a-z0-9]{4,}/g)?.filter(t=>/[a-z]/.test(t))||[];
   const service=known || (words.length>1 && lookupService(registry,phrase,words));
   const related=new Set((service?.tags||[]).map(terms));
   if(projects && !related.size)for(const [key,titles] of projects){
-    if([...titles].some(title=>fold(title)===phrase))
+    if([...titles].map(fold).some(title=>title===literal || title===phrase || title===project))
       for(const tag of registry.get(key)?.tags||[])related.add(terms(tag));
   }
   const hits=[];
   for (const item of items) {
     const row=registry.get(item.key);
     const names=new Set([item.key,item.name,item.title,...(item.aliases||[])].filter(Boolean).map(fold));
-    const own=names.has(phrase);
+    const own=names.has(literal) || names.has(phrase),ownProject=names.has(project);
     for(const alias of [row?.title,...(row?.aliases||[]),...(projects?.get(item.key)||[])])
       if(alias)names.add(fold(alias));
-    const exact=names.has(phrase);
+    const full=own || names.has(literal) || names.has(phrase),exact=full || names.has(project);
     const tags=row?.tags || item.tags || [];
     const fields=[...tags.map((tag,i)=>({value:terms(tag),reason:tag,primary:i===0})),
       ...[...names].map(value=>({value:terms(value),reason:'名称相似'}))];
@@ -99,7 +115,7 @@ export function rankIcons(items,query,registry,projects,{suggest=true}={}) {
     const shared=suggest?sharedTags(tags,related):[];
     // Prefer a whole phrase or multiple matching words over just one word.
     const similar=shared.length ? Math.min(85,30+shared.length*6+(shared[0]===tags[0]?15:0)) : 0;
-    const score=own?1000:exact?900:Math.max(direct,split,similar);
+    const score=own?1000:full?900:ownProject?850:exact?800:Math.max(direct,split,similar);
     if (similar>best) reason=shared[0];
     if (score) hits.push({item,score,exact,partial:!exact && parts.includes(0),reason:exact?'名称匹配':reason||shared[0]});
   }

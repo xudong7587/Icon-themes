@@ -7,6 +7,7 @@ process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 // The community integration test supplies its own isolated repository.
 delete process.env.MARKET_REPO;
 delete process.env.WIDGET_OUTPUT;
+delete process.env.WIDGET_ACCOUNT_CATALOG;
 function run(...args){
   console.log('$',args.join(' '));
   const result=spawnSync(args[0],args.slice(1),{stdio:'inherit'});

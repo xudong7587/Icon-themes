@@ -23,6 +23,9 @@ if(shortcut.some(Boolean)){
     return url.protocol==='https:' && url.origin===value;
   }) || shortcut[0]===shortcut[1])throw Error('导航页与工作室须分别指定不同的 HTTPS 来源');
 }
+// Account sharing is opt-in for private installations. Public builds never
+// request a data node or transmit a directory grant.
+const share=process.env.WIDGET_ACCOUNT_CATALOG==='1';
 const destination=process.env.WIDGET_OUTPUT || (repo?'packages/online':'packages');
 mkdirSync(destination, {recursive: true});
 // Package only SunPanel artwork. Never include the prompts, private Studio
@@ -90,11 +93,11 @@ await Promise.all(Array.from({length:4}, async()=>{
   }
 }));
 for (const dock of [false, true]) {
-  const manifest = {...appConfig(dock,repo), apiVersion, components};
+  const manifest = {...appConfig(dock,repo,share), apiVersion, components};
   const {output} = await build({
     configFile: false, publicDir: false,
     resolve: {alias: {'@launcher': resolve(dock ? 'src/dock.js' : 'src/card.js')}},
-    define: {__DOCK__: String(dock),__LOCAL_THEMES__:JSON.stringify(bundled),
+    define: {__ACCOUNT_CATALOG__:String(share),__DOCK__: String(dock),__LOCAL_THEMES__:JSON.stringify(bundled),
       __STUDIO_SHORTCUT__:JSON.stringify(shortcut[0]?shortcut:null),
       __MARKET_REPO__:JSON.stringify(repo),__MARKET_KEYS__:JSON.stringify(registry)},
     build: {
@@ -105,7 +108,7 @@ for (const dock of [false, true]) {
   if (output.length !== 1 || output[0].type !== 'chunk' || output[0].imports.length) throw Error('插件必须为独立入口');
   // Audit the final bundle, including bundled dependencies, for both launchers.
   if (/\b(?:indexedDB|localStorage|sessionStorage|caches|openDatabase)\b/i.test(output[0].code))
-    throw Error('微应用存储必须使用 Sun-Panel 官方 localCache');
+    throw Error('微应用存储必须使用 Sun-Panel 官方接口');
   const zip = new AdmZip();
   const add = (name, data) => {
     const entry = zip.addFile(name, Buffer.from(data));
