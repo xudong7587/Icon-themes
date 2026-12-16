@@ -1,6 +1,6 @@
 # 项目原标
 
-这套主题由 Sunny 整理，收录 136 个可辨识的公开项目，覆盖 48 个基础应用。原图来自项目、发布商和社区图标库。应用名称、标志及商标归各自权利人所有，来源链接不表示项目官方背书。表中列出的仓库许可未必涵盖商标，公开再分发前请核对对应授权。
+这套主题由 Sunny 整理，收录 137 个可辨识的公开项目，覆盖 48 个基础应用。原图来自项目、发布商、社区图标库和作者提供的图稿。应用名称、标志及商标归各自权利人所有，来源链接不表示项目官方背书。表中列出的仓库许可未必涵盖商标，公开再分发前请核对对应授权。
 
 图标保持原比例并留出透明边距，统一导出 256 × 256 PNG。深色标志加了浅色衬底，便于在深色壁纸上识别。下表可按应用标识对应到[主题清单](../catalog/themes/sun-original.json)，未列出的项目可保留原图或手动匹配。社区来源署名和许可参见 [Logo 来源](logos.md)。
 
@@ -142,3 +142,4 @@
 | ESPHome | `esphome` | [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/esphome.png) | Apache-2.0 |
 | Prometheus | `prometheus` | [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/prometheus.png) | Apache-2.0 |
 | ntfy | `ntfy` | [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons/blob/a3b1928ca23eb004d33577c7473474aeb0d58bef/png/ntfy.png) | Apache-2.0 |
+| X | `x` | [Sunny 提供的图稿](https://github.com/xudong7587/Icon-themes/blob/main/widget/library/x.json) | 作者提供的主题图标，商标权利另核 |

@@ -1,14 +1,17 @@
 // Only a visual skin for ordinary link icons. No API tokens, link URLs, other
 // micro-app contents or page data leave the page. Keep the native nodes intact.
+import {libraryImage,maintainLibrary} from './default-library.js';
+import baseline from '../library-index.json';
 import {restore,registry} from './community.js';
 import {mergeProjects,watchCatalog} from './studio-catalog.js';
-import {privateTheme} from './private-theme.js';
+import {privateTheme,adoptedKeys} from './private-theme.js';
 import {artworkLookup,revisedAlternate} from './chooser-state.js';
 import {readIconBinding,readStudioIcon} from '../../scripts/catalog-binding.mjs';
 import {watchStudioWrites} from './studio-writes.js';
 import {readStudio,saveStudio} from './studio-cache.js';
 export const themes = __LOCAL_THEMES__;
-const artworkKey=artworkLookup(themes);
+let artworkKey=artworkLookup(themes),adopted=adoptedKeys(registry),stopLibrary;
+export const canonicalKey=key=>adopted.get(key)||key;
 const clients = new Set();
 const listeners = new Set();
 const cacheKey = 'builtin-theme-v1';
@@ -201,7 +204,7 @@ export function projectAliases(sources) {
     projects.get(key).add(name);
   }
   for(const {name,binding,src,legacy,studio} of nativeCards()){
-    add(binding?.key || legacy,name);
+    add(canonicalKey(binding?.key) || legacy,name);
     if(studio)sources?.push(src);
   }
   for(const {id,name} of candidates)add(overrides.get(id),name);
@@ -218,7 +221,7 @@ async function prepare(row,alternate=false){
       if(!/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(asset.href))return;
     }else if(asset.origin!==location.origin || !['http:','https:'].includes(asset.protocol))return;
     const image=new Image();
-    image.src=asset.href;
+    image.src=(!stored && libraryImage(row.file)) || asset.href;
     const loaded=await Promise.race([
       image.decode().then(()=>true),
       new Promise(resolve=>{timer=setTimeout(()=>resolve(false),4000)})
@@ -243,7 +246,7 @@ function repaint() {
     // only deliberate alternate picks and older images with no service key.
     if(binding?.themeId===current && !binding.key)continue;
     const named=name && rules.get(slug(name));
-    let key=binding?.key || named || legacy;
+    let key=canonicalKey(binding?.key) || named || legacy;
     if(binding?.alt && (binding.themeId===current || binding.themeId===active.base)){
       // Only overlay a known recut. Leave current or unrecognized variants
       // untouched, and keep the original data URL as a fallback on failure.
@@ -258,7 +261,7 @@ function repaint() {
       const group=box.closest('.item-card-group-box')
         ?.querySelector(':scope > .item-card-group-title-box .item-card-group-title-title')?.textContent.trim().slice(0,128);
       const id=JSON.stringify([group||'',name]);
-      const choice=overrides.get(id);
+      const choice=canonicalKey(overrides.get(id));
       // Respect an earlier manual pick even if a new alias was added.
       if(choice)key=available.has(choice)?choice:undefined;
       if(!key || choice){
@@ -340,7 +343,7 @@ function watchSelection(theme) {
     previous=next;
     if(base && !next.projects.length && active===base)return;
     install(base?{...base,items:next.items}:next,{result:overrides},afterWrite,true);
-  },undefined,__ACCOUNT_CATALOG__?api?.dataNode?.user:undefined);
+  },undefined,api?.dataNode?.user);
   extension=reader;
 }
 function install(theme,choices,baseline=0,refresh=false,observe=true) {
@@ -412,6 +415,16 @@ export function attachCard(card) {
   if (clients.size !== 1) return;
   beginRestore();
   showFullIcons();
+  stopLibrary=maintainLibrary(card.spCtx?.api,__MARKET_REPO__,baseline,themes,registry,()=>{
+    artworkKey=artworkLookup(themes);
+    adopted=adoptedKeys(registry);
+    const base=active && findTheme(active.base || active.id);
+    if(!base || !clients.size){notify();return}
+    // Retain any Docker-only projects and the current selection during a refresh.
+    const items=mergeProjects(base,active.items.filter(item=>item.key===canonicalKey(item.key) ||
+      !base.items.some(i=>i.key===canonicalKey(item.key))));
+    install({...active,items},{result:overrides},afterWrite,true);
+  });
   const started = version;
   const cache = card.spCtx?.api?.localCache?.user;
   stopChecking=watchStudioWrites(cache,latestWrite,appliedTheme,async(previous,data,valid)=>{
@@ -425,7 +438,7 @@ export function attachCard(card) {
     const baseline=afterWrite;
     await saveStudio(cache,cacheKey,baseline?{afterWrite:baseline,choice:next.saved}:next.saved);
     if(await valid() && active===previous && version===stamp)install(next,{result:overrides},baseline);
-  },id=>findTheme(id)?.items.map(item=>item.key));
+  },id=>findTheme(id)?.items.map(item=>item.key),card.spCtx?.api?.dataNode?.user);
   readStudio(cache,cacheKey).then(async saved=>{
     if(!saved || version!==started || !clients.size)return;
     const baseline=Number.isSafeInteger(saved.afterWrite)?saved.afterWrite:0;
@@ -453,5 +466,6 @@ export function detachCard(card) {
     stopChecking?.();stopChecking=undefined;
     iconStyle?.remove(); iconStyle = undefined;
     install();
+    stopLibrary?.();stopLibrary=undefined;
   }
 }

@@ -1,3 +1,4 @@
+import {onLibraryChange} from './default-library.js';
 import {catalogAccess,readCatalog} from './studio-writes.js';
 import {editorItems,studioIdentifier,withAlternatives} from './private-theme.js';
 
@@ -58,9 +59,13 @@ export function supplement(theme,catalog,bundledKeys){
 // Downloads are scoped to the visible picker. The SDK node authorizes
 // reading the inventory only. It never stores or applies a dashboard theme.
 export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) {
-  const files=new Set(bundled.flatMap(t=>t.items.map(item=>item.file)));
-  const known=[...files].map(file=>file.slice(6,-5));
-  const bundledKeys=new Set(bundled.flatMap(t=>t.items.map(item=>item.key)));
+  let files,known,bundledKeys;
+  function indexLocal(){
+    files=new Set(bundled.flatMap(t=>t.items.map(item=>item.file)));
+    known=[...files].map(file=>file.slice(6,-5));
+    bundledKeys=new Set(bundled.flatMap(t=>t.items.map(item=>item.key)));
+  }
+  indexLocal();
   const loading=new Map(),failed=new Set();
   let closed=false,pair,list=[],signature,stamp,poll,timer,preferred,scan=false,full=false;
   function stopLoading(){
@@ -154,11 +159,23 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
       : '正在同步工作室图标…';
     return {...theme,items,note};
   }
-  function all(theme){
+  function all(theme,query){
     scan=true;
     if(!theme)full=true;
     pump();
-    return theme?supplement(theme,list,bundledKeys):list;
+    if(!theme)return list;
+    const view=supplement(theme,list,bundledKeys);
+    // A standalone Studio theme can be sparse. Let an explicit search
+    // reach defaults from other themes without changing the active theme.
+    if(!query?.trim() || theme.base || !theme.remote && !theme.private)return view;
+    const extra=new Map();
+    const seen=new Set(view.items.map(item=>item.key));
+    for(const t of bundled)for(const item of t.items){
+      if(seen.has(item.key))continue;
+      seen.add(item.key);
+      extra.set(item.key,{...item,owner:t.id,ownerName:t.name});
+    }
+    return extra.size?{...view,items:[...view.items,...extra.values()]}:view;
   }
   async function load(theme,job){
     const {remote,revision,base}=theme;
@@ -209,11 +226,22 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
     poll=stamp=undefined;
     void check();
   }
+  const unsubscribe=onLibraryChange(()=>{
+    indexLocal();
+    stopLoading();
+    list=list.map(theme=>{
+      const base=bundled.find(t=>t.id===theme.base);
+      return base?{...theme,items:mergeProjects(base,theme.projects||[])}:theme;
+    });
+    publish(list);
+    pump();
+  });
   void check();
   for(const event of ['focus','online'])window.addEventListener(event,resume);
   document.addEventListener('visibilitychange',resume);
   return {select,all,resume,close(){
     closed=true;
+    unsubscribe();
     poll?.abort();
     stopLoading();
     clearTimeout(timer);

@@ -1,4 +1,5 @@
 import {marketImage} from './library.mjs';
+import {publishedVariant,publishedVariants} from './scripts/catalog-variants.mjs';
 import {logoBytes} from './scripts/catalog-logos.mjs';
 import {sunBridge} from './bridge.mjs';
 import {createPicker} from './picker.mjs';
@@ -132,6 +133,11 @@ http.createServer(async(req,res)=>{
     const file='public'+route;return fs.existsSync(file)?send(200,fs.readFileSync(file),mime[path.extname(file)]||'application/octet-stream'):send(404,{});
    }
    if(!auth)return send(401,{error:'请登录'});
+   const variant=route.match(/^\/sun-variant\/([a-f0-9]{64})\.webp$/);
+   if(variant){
+    const id=variant[1],bytes=sun.libraryVariant?.(id)??publishedVariant(id);
+    return bytes?send(200,bytes,mime['.webp']):send(404,{});
+   }
    const logo=route.match(/^\/logo\/([a-z0-9-]+)\/([a-f0-9]{64})\.png$/);
    if(logo){
     const data=logoBytes(logo[1],logo[2]);
@@ -183,6 +189,10 @@ http.createServer(async(req,res)=>{
   if(route==='/settings/nas')return send(200,nas.configure(data.enabled));
   const match=route.match(/^\/(nas|sun)\/([a-zA-Z]+)$/);if(!match)return send(404,{});
   const result=await stores[match[1]].action(match[2],data);
+  if(route==='/sun/openTheme'){
+   const slug=sun.pickerBase(data.theme);
+   if(slug)result.variants=publishedVariants(slug,sun.pickerItems(true),result.icons,sun.libraryVariants);
+  }
   if(match[1]==='sun' && ['matchSave','save','editTheme','copyTheme','deleteTheme','install'].includes(match[2]))catalogChanged();
   return send(200,match[2]==='list'?{...result,workers:10}:result);
  }catch(e){return send(400,{error:e.code==='EACCES'||e.code==='EROFS'?'目录不可写，请检查挂载权限':String(e.message).slice(0,200)})}

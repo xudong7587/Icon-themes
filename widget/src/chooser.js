@@ -1,8 +1,9 @@
 import {html,render,nothing} from 'lit';
+import {libraryImage,onLibraryChange} from './default-library.js';
 import {editorChoices,findChoice,watchCatalog} from './studio-catalog.js';
 import {rankIcons} from './recommend.js';
 import {registry} from './community.js';
-import {themes,appliedTheme,subscribe,projectAliases,unmatchedCards,chooseIcon} from './local-theme.js';
+import {themes,canonicalKey,appliedTheme,subscribe,projectAliases,unmatchedCards,chooseIcon} from './local-theme.js';
 import {revisedAlternate,writtenTheme,singlePrompt} from './chooser-state.js';
 import {close as closeIcon,icon} from './icons.js';
 import styles from './chooser.css?inline';
@@ -59,7 +60,7 @@ function results(state,asset,draw,pick,editor=false,connection,theme=state.theme
       aria-pressed=${String(state.chosen===item.key && state.alternate===alternate)}
       title=${[label,...tagsFor(item)].join(' · ')} ?disabled=${state.busy}
       @click=${()=>pick(item,alternate)}>
-      <img alt="" src=${imageURL(item,asset,alternate)} loading="lazy" decoding="async" draggable="false">
+      <img alt="" src=${(!item.src || alternate) && libraryImage(alternate||item.file) || imageURL(item,asset,alternate)} loading="lazy" decoding="async" draggable="false">
       ${caption?nothing:html`<strong>${item.name}</strong>`}<small>${caption || item.ownerName || reason || tagsFor(item)[0]}</small>
     </button>`;
   };
@@ -215,7 +216,7 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
   root.append(style,modal);
   const initial=current || available.find(theme=>theme.id===binding?.themeId) || available[0];
   const editorState=(theme,{query='',fromChip=false}={})=>({...stateFor(theme,name.trim(),projects),
-    chosen:binding?.key,query,fromChip,
+    chosen:canonicalKey(binding?.key),query,fromChip,
     alternate:binding?.alt && (theme.id===binding.themeId || theme.base===binding.themeId)?
       revisedAlternate(theme.items.find(item=>item.key===binding.key),binding.alt) || 'icons/'+binding.alt+'.webp':undefined});
   let state=editorState(initial);
@@ -228,10 +229,9 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
     ready:{label:'工作室已连接'},
     shared:{label:'工作室 · 账号只读'},
     localOnly:{label:'工作室已连接 · 账号共享暂不可用'},
-    offline:{label:'工作室暂时不可用',hint:'暂时无法同步最新图标，连接恢复后会自动重试。'},
-    unpaired:node?{label:'当前账号未连接工作室',hint:'请确认已登录同一个 SunPanel 账号，并在已配对的设备上打开一次选图窗口。'}:undefined
+    offline:{label:'工作室暂时不可用',hint:'暂时无法同步最新图标，连接恢复后会自动重试。'}
   };
-  let connection=node?status.checking:undefined;
+  let connection;
   const sync=watchCatalog(cache,themes,registry,list=>{
     catalog=list;
     if(!state.busy && mount.isConnected)refresh(true);
@@ -255,6 +255,7 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
     }else if(same && !inventoryChanged)return;
     draw();
   }
+  const changed=onLibraryChange(()=>{if(!state.busy && mount.isConnected)refresh(true)});
   const unsubscribe=subscribe(()=>{
     const restored=appliedTheme();
     if(!restored || restored===current || state.busy)return;
@@ -266,7 +267,7 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
     modal.querySelector('.pick-results').scrollTop=0;
   };
   const close=()=>{
-    unsubscribe();sync.close();
+    changed();unsubscribe();sync.close();
     if(!mount.isConnected)return;
     modal.close();mount.remove();
     if(anchor.isConnected)anchor.focus({preventScroll:true});
@@ -299,7 +300,7 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
         ${name?html`<span title=${name}>${name}</span>`:nothing}
       </div>
       <p class="pick-note">选图后在原窗口保存。切换主题时沿用所选项目，缺图时保留原图。</p>
-      ${results(state,asset,()=>{draw();resetScroll()},pick,true,connection,sync.all(state.theme))}
+      ${results(state,asset,()=>{draw();resetScroll()},pick,true,connection,sync.all(state.theme,state.query))}
     </div>`,modal);
   }
   modal.addEventListener('cancel',e=>{e.preventDefault();close()});

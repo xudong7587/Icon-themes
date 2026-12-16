@@ -116,10 +116,11 @@ async function test() {
     await button('先看主题').click();
     await post('/settings/api', {model:'gpt-image-test',keys:'local-fixture-only'});
     const {themes:fresh,suggestions} = await post('/sun/matchList'), total = fresh.length;
-    assert.equal(suggestions.length,161);
+    assert.equal(suggestions.length,162);
     const original = fresh.find(t=>t.name==='项目原标');
-    assert.equal(original.coverageKeys.length,136);
-    assert.equal(original.items.length,136);
+    assert.equal(original.coverageKeys.length,137);
+    assert.equal(original.items.length,137);
+    assert.ok(original.coverageKeys.includes('x'));
     assert.ok(fresh.filter(t=>t!==original).every(t=>!t.coverageKeys && t.items.length===suggestions.length));
     assert.equal(suggestions[0].logo.sha256,immich.sha256);
     const asset = await page.request.get(origin+logoPath);

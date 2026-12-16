@@ -56,7 +56,7 @@ export class ThemeCard extends SunPanelWidgetElement {
       const card=cards.values().next().value;
       const api=card.spCtx?.api;
       return openEditorPicker(options,file=>card.getAssetPath(file),api?.localCache?.user,
-        __ACCOUNT_CATALOG__ ? api?.dataNode?.user : undefined);
+        api?.dataNode?.user);
     });
   }
   disconnectedCallback() {

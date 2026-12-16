@@ -68,6 +68,8 @@ test('旧应用按唯一别名合并，同名自建主题保留且内置设计�
   const lib=library({db,nas:false,storeFile:()=>{},items,bundles:[bundle]});
   assert.equal(items().length,bundle.icons.length);
   assert.equal(lib.resolveItem('open-wrt').id,7);
+  assert.equal(lib.resolveItem('X.com').id,lib.byIconKey('x').id);
+  assert.equal(lib.resolveItem('推特').id,lib.byIconKey('x').id);
   assert.equal(db.prepare('SELECT icons FROM themes WHERE id=9').get().icons,'{}');
   const installed=lib.market('market').themes[0].installed;
   assert.notEqual(installed,9);
@@ -75,7 +77,7 @@ test('旧应用按唯一别名合并，同名自建主题保留且内置设计�
  }finally{db.close()}
 });
 
-test('旧版内置 67 枚补至 161 枚，只补缺项，保留自绘图、提示词和主动删除记录',()=>{
+test('旧版内置 67 枚补至 162 枚，只补缺项，保留自绘图、提示词和主动删除记录',()=>{
  const db=new DatabaseSync(':memory:');
  try{
   db.exec(`CREATE TABLE items(id INTEGER PRIMARY KEY,title TEXT,ref TEXT UNIQUE,image TEXT);
@@ -96,7 +98,7 @@ test('旧版内置 67 枚补至 161 枚，只补缺项，保留自绘图、提�
   db.prepare('DELETE FROM themes WHERE id=?').run(second.installed);
   library({...opts,bundles});
   const updated=row(),after=JSON.parse(updated.editor);
-  assert.equal(Object.keys(JSON.parse(updated.icons)).length,161);
+  assert.equal(Object.keys(JSON.parse(updated.icons)).length,162);
   assert.equal(JSON.parse(updated.icons)[id],'custom');
   assert.equal(after.style,editor.style);assert.deepEqual(after.details[id],editor.details[id]);
   library({...opts,bundles});

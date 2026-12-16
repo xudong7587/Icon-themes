@@ -9,7 +9,10 @@ COPY catalog/logos/ catalog/logos/
 COPY docs/originals.md docs/logos.md docs/
 COPY catalog/icons256/*.png catalog/icons256/
 COPY scripts/catalog*.mjs scripts/
-RUN node scripts/catalog.mjs --public
+COPY widget/alternatives.json widget/library-index.json widget/
+COPY widget/alternatives/*.webp widget/alternatives/
+COPY widget/library/*.json widget/library/
+RUN chmod 644 widget/*.json widget/library/*.json && node scripts/catalog.mjs --public && node scripts/catalog-variants.mjs
 COPY public/ public/
 COPY app.mjs bridge.mjs library.mjs match.mjs nas.mjs picker.mjs sheets.mjs sunpanel.mjs LICENSE ./
 ENV MARKET_REPO=xudong7587/Icon-themes

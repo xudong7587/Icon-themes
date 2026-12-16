@@ -46,9 +46,9 @@ function writeFixturePair(dir, icon, includeSmall=true) {
 
 test('补图顺序与已发布图稿分开，公共关键词、说明和别名可用于新主题',()=>{
   const plan=matchSuggestions(registry);
-  assert.deepEqual([0,1,2,3,4].map(batch=>plan.filter(i=>i.batch===batch).length),[67,24,9,28,33]);
+  assert.deepEqual([0,1,2,3,4].map(batch=>plan.filter(i=>i.batch===batch).length),[67,24,9,28,34]);
   assert.deepEqual(new Set(plan.map(i=>i.key)),new Set(registry.keys()));
-  assert.equal(registry.size,161);
+  assert.equal(registry.size,162);
   assert.equal(required.length,48);
   assert.deepEqual(new Set(plan.filter(i=>i.required).map(i=>i.key)), new Set([...baseline, ...firstBatch]));
   assert.equal(legacyIcons.filter(i=>!registry.get(i.key).required).length,43);
@@ -56,6 +56,8 @@ test('补图顺序与已发布图稿分开，公共关键词、说明和别名�
   assert.ok(plan.every(i=>i.description.trim() && i.description.length<=300));
   assert.equal(plan[0].title,'Immich');
   assert.ok(plan[0].aliases.includes('Immich Photos'));
+  const x=plan.find(i=>i.key==='x');
+  assert.ok(!x.required && x.batch===4 && x.aliases.includes('X.com') && x.aliases.includes('Twitter'));
   const studio=plan.find(i=>i.key==='icon-themes');
   assert.equal(studio.title,'主题工作室');
   assert.ok(studio.tags.includes('图标设计') && studio.aliases.includes('Icon-themes'));
@@ -74,6 +76,9 @@ test('内置清单完整，绿联单独提供且保留真实文件标识', () =>
   for (const app of baseline) assert.ok(registry.get(app)?.required, '缺少基线关键词 ' + app);
   for (const t of themes) {
     if (t.builtin && t.platform==='sun') {
+      const x=t.icons.find(i=>i.key==='x');
+      assert.equal(x.title,'X');
+      assert.equal(checkPng(readFileSync(assetPath(x.small,256)),256,t.id+'/x',true),x.small);
       if (t.id==='sun-original') {
         assert.ok(t.icons.length>=120);
         assert.ok(t.icons.every(i=>i.master===i.small));

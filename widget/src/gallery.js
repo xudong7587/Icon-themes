@@ -1,3 +1,4 @@
+import {libraryImage} from './default-library.js';
 import {html,nothing} from 'lit';
 import {cache} from 'lit/directives/cache.js';
 import {repeat} from 'lit/directives/repeat.js';
@@ -40,7 +41,7 @@ export function warmPreviews(asset) {
       if (!img.naturalWidth && previews.get(item)===img) previews.delete(item);
       next();
     };
-    img.src=asset(item.file);
+    img.src=libraryImage(item.file,true) || asset(item.file);
   }
   for(let i=0;i<4;i++)next();
 }
@@ -93,7 +94,7 @@ export function themeControls(panel) {
 
 export function gallery(panel) {
   const selected = appliedTheme();
-  const isSelected=t=>selected?.id===t.id && selected.entry?.sha256===t.entry?.sha256;
+  const isSelected=t=>(selected?.base||selected?.id)===t.id && selected.entry?.sha256===t.entry?.sha256;
   const inventory=panel.inventory?.all() || [];
   const local=panel.market?themes:panel.order.list(themes);
   const entries=panel.market?[...themes,...(panel.community||[])]:[
@@ -135,7 +136,7 @@ export function gallery(panel) {
   const pieces=(theme,items,preview=false)=>html`
     <div class="pieces ${preview?'compact':''}" ?data-labels=${panel.names}>
       ${items.map(i=>{
-        const src=i.src || panel.asset(i.file);
+        const src=i.src || libraryImage(i.file,preview) || panel.asset(i.file);
         const image=i.file && !i.src && (!preview || !panel.market)
           ? builtinImage(panel,theme,i,src,preview)
           : html`<img src=${src} alt=${i.name} width="256" height="256" loading=${preview?'lazy':'eager'} decoding="async" draggable="false">`;

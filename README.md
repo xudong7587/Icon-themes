@@ -2,34 +2,35 @@
 
 在自己的 Docker 主机上管理 SunPanel 和绿联 NAS 图标。装好即可预览、下载和使用内置图稿。连接设备后，工作室会列出缺少图标的应用。需要新图时，你可以按每套主题原有的提示词分别生成。
 
-[下载安装包](https://github.com/xudong7587/Icon-themes/releases/latest) · [免容器安装 Icon-themes](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
+[工作室 1.3.6](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.6) · [微应用 1.7.7](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.6) · [微应用安装说明](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
 
 ![SunPanel 主题市场，支持分类、搜索和预览](docs/preview/market.png)
 
 | 平台 | 首次安装 | 可以在哪些位置使用 |
 | --- | --- | --- |
-| SunPanel | 6 套风格主题各 161 枚，另有「项目原标」136 枚 | 我的主题、主题市场、图标生成、Sun-Panel V2 微应用 |
+| Sun-Panel 微应用 1.7.7 | 6 套风格主题各 162 枚，另有「项目原标」137 枚 | 右侧主题卡片、编辑链接时的「从 Icon-themes 获取」 |
+| Docker 工作室 1.3.6 | 6 套 SunPanel 风格主题各 162 枚，另有「项目原标」137 枚 | 我的主题、主题市场、图标生成 |
 | 绿联 NAS | 5 套，每套 62 枚 | 我的主题、图标生成 |
 
-[工作室 1.3.5 和插件 1.7.6](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.5) 内置七套 SunPanel 主题。[项目原标](docs/originals.md)收录公开项目的标志，覆盖全部 48 个必备应用，略过个人服务和缺少可靠图稿的项目。
+**X 已加入工作室和微应用的默认图标库。** 在「从 Icon-themes 获取」里选择任一主题，搜索 `X`、`X.com`、`Twitter` 或「推特」，都能找到作者为该主题制作的 1 枚正选和 2 枚备选。微应用 1.7.7 随包提供 1,109 枚正选和 1,951 枚备选，离线也可选用。
 
-只想取用 PNG 时，可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.5/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.5/sun-original-136-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
+工作室 1.3.6 的 PNG 图包也包含 X。可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.6/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.6/sun-original-137-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
 
-内置主题依次为 Macos、光感玻璃、iOS4、拟物、磨砂玻璃、新拟态、项目原标。插件保留手动调整过的顺序。添加或编辑链接时，点击「从 Icon-themes 获取」即可搜索六套风格中的 1,937 个备选图标。
+**图标库独立更新。** 微应用和工作室从 GitHub 的 [`icon-library` 分支](https://github.com/xudong7587/Icon-themes/tree/icon-library) 获取新增或修订的项目。维护者可以[单独发布图标和备选](docs/library.md)，用户无需重装微应用或部署工作室。
 
 **保存时自动检查图标**　从工作室 1.3.4 起，绿联和 SunPanel 在保存、编辑、另存主题及新增项目图标时会检查可见轮廓，清理孤立碎边和外部半透明底色，并按比例居中。640 像素母版的主体长边为 600 像素，256 像素小图的主体长边为 240 像素。合格图稿会复用，无法识别主体时会提示重新选图。绿联五套内置主题仅升级仍与旧版一致的图稿，已替换或删除的项目保留。升级工作室不会自动改写系统桌面，需在图库中应用一次所选主题。
 
-**内置图标先用，工作室自动补图**　工作室 1.3.5 搭配微应用 1.7.6，点主题卡片上的环形箭头即可换图。微应用按项目标识先应用这套主题的内置图标，再从已连接的工作室补齐缺少的项目。保存新图标或新主题后，右侧主题卡片和「从 Icon-themes 获取」都会更新，无需为每次新增重装插件。例如，在工作室添加 X 后，点开主题可搜 `X`、`X.com`。私有部署可开启[同账号跨设备只读选图](docs/plugin.md#从-icon-themes-获取)。
+**同账号只需配对一次。** 已配对的用户升级后，用原浏览器打开一次 Sun-Panel 首页。其他设备通过同一 Sun-Panel 地址登录该账号、能访问工作室，就能在右侧卡片和「从 Icon-themes 获取」中浏览、搜索和使用新增图标。只共享[图标目录的读取权限](docs/plugin.md#同账号跨设备选图)，每台设备独立选择主题。
 
-**微应用缓存升级**　1.7.3 起改用 Sun-Panel 官方用户缓存。已选择内置主题的用户无需操作。如果升级后工作室图标恢复为原图，在已配对的浏览器中再点一次原主题的环形箭头即可。无需删除小部件或重新配对。
+**点一次即可换图。** 点主题卡片上的环形箭头，微应用立即用本机默认图库换图，已连接的工作室在后台补齐缺少的项目。保存新图标或主题后，右侧卡片和选图窗口都会更新。
 
-**本版升级说明**　绿联的五套主题已统一图标边距。保存主题和新增图标时，工作室会检查杂边、主体大小和居中情况。工作室升级前请备份数据卷，并为新图预留一套图包的空间。首次启动时仅更新能核对为旧版内置图的项目，保留已改、已删和另存的内容。旧图文件和升级前的对应关系仍保存在本机。已写入 Sun-Panel 的图片不会自动改写。
+**升级工作室 1.3.6**　工作室升级前请备份数据卷，并为新图预留一套图包的空间。首次启动时仅更新能核对为旧版内置图的项目，保留已改、已删和另存的内容。旧图文件和升级前的对应关系仍保存在本机。已写入 Sun-Panel 的图片不会自动改写。
 
 ## 只想给导航页换图标
 
 在现有 Sun-Panel V2 中安装 [Icon-themes](docs/plugin.md) 并添加小部件，就能直接选用内置主题。无需另装工作室、提供 Token 或配置图片 API。点主题卡片上的任一预览图标可全屏浏览，点环形箭头应用主题，只改变当前浏览器内的图标外观。需要设计新图、保存自己的主题或批量写入服务器时，再部署下面的工作室。
 
-1.7.6 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
+1.7.7 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
 
 添加或编辑项目时，选择「图标风格 → 图片」，在「本地上传」右侧点「从 Icon-themes 获取」。标题可以稍后填写。比如搜「反代」选中 Lucky，再回到 Sun-Panel 保存。以后切换主题，这张卡片会跟着显示新主题的 Lucky。新主题缺少 Lucky 时，保留卡片已保存的图片。
 
@@ -43,23 +44,23 @@
 
 从一枚图就能开始。假设你的卡片叫「家庭代码库」，在「从 Icon-themes 获取」里选了 Gitea。保存后，卡片图片会带上应用标识 `gitea`。切换主题时，微应用用同一个标识查找新图，找不到就保留已保存的图片。内置默认图和备选图共用应用标识，手选的备选还会记录具体图稿，切回原主题时仍能显示。
 
-1. **找对项目。** 在[应用表](catalog/keywords.json)查 `key`。例如「Gitea Git」是同一项目的别名，可用于自动匹配。「代码托管」是功能标签，只用于搜索和推荐。缺少别名时只需改应用表。新增项目还要写一条[用途和画法建议](catalog/suggestions.json)。
+1. **找对项目。** 微应用项目标识见[默认图标库](docs/library.md)，工作室项目标识见[应用表](catalog/keywords.json)的 `key`。例如「Gitea Git」是同一项目的别名，可用于自动匹配。「代码托管」是功能标签，只用于搜索和推荐。给工作室补别名时只需改应用表。工作室新增项目还要写一条[用途和画法建议](catalog/suggestions.json)。
 2. **制作图稿。** 可以手绘，也可以在微应用复制单图提示词。Docker 工作室里用「匹配新图标」补缺，重画已有图时到「我的主题」编辑，点「生成三张」，选好后「保存为新主题」。点右上角问号可随时展开「参与 SunPanel 图标开发」。[提示词体系](docs/prompts.md)提供六套风格、参考图用法和三联图示例。
 3. **检查成品。** 分别检查默认图与每张备选。沿真实外轮廓清除残片和光晕，保留玻璃内部透色与标志的镂空。内置图按比例缩放到长边 240 像素，居中放进 256 × 256 的透明 PNG，在亮底、暗底以及 32 像素小图下检查。
-4. **选择投稿方式。** [单图或备选](CONTRIBUTING.md#只想补一枚图或别名)请注明主题、应用标识、用途、来源和授权，交给主题作者。内置图由维护者审核并随版本发布。[新社区主题](CONTRIBUTING.md#新主题至少覆盖这-48-项)须为 48 个必备应用分别绘图。自用、单图和别名没有这个数量要求。
+4. **选择投稿方式。** [单图或备选](CONTRIBUTING.md#只想补一枚图或别名)请注明主题、应用标识、用途、来源和授权，交给主题作者。维护者审核后可[单独更新默认图库](docs/library.md)。[新社区主题](CONTRIBUTING.md#新主题至少覆盖这-48-项)须为 48 个必备应用分别绘图。自用、单图和别名没有这个数量要求。
 
 ## 用 Docker 镜像安装
 
-在 Linux AMD64 主机上，将 [1.3.5 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.5/sunny-icon-studio-1.3.5-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.5/compose.yaml) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.5/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
+在 Linux AMD64 主机上，将 [1.3.6 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.6/sunny-icon-studio-1.3.6-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.6/compose.yaml) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.6/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-docker load -i sunny-icon-studio-1.3.5-linux-amd64.tar
+docker load -i sunny-icon-studio-1.3.6-linux-amd64.tar
 docker compose up -d
 docker compose exec studio cat /data/admin-password
 ```
 
-使用最后一条命令显示的初始密码登录 [http://localhost:18780](http://localhost:18780)。需要从其他设备访问时，请先按[访问设置](#访问设置)配置地址。使用镜像升级时，导入新镜像后，在原 Compose 文件中将 `image` 更新为 `sunny-icon-studio:1.3.5-public-amd64`，保留项目名、配置与挂载，再执行 `docker compose up -d`。
+使用最后一条命令显示的初始密码登录 [http://localhost:18780](http://localhost:18780)。需要从其他设备访问时，请先按[访问设置](#访问设置)配置地址。使用镜像升级时，导入新镜像后，在原 Compose 文件中将 `image` 更新为 `sunny-icon-studio:1.3.6-public-amd64`，保留项目名、配置与挂载，再执行 `docker compose up -d`。
 
 ## 从源码安装
 
@@ -124,7 +125,7 @@ docker compose exec studio cat /data/admin-password
 
 ### 从补图清单开始
 
-「SunPanel 图标 → 匹配新图标 → 补图清单」收录 161 个应用的名称、别名、功能标签和图形建议。六套风格主题都已覆盖全部 161 项，包括「主题工作室」。「项目原标」只收录有适合图稿的公开项目。随时可以直接输入自定义名称和功能，无需先完成补图清单。
+「SunPanel 图标 → 匹配新图标 → 补图清单」收录 162 个应用的名称、别名、功能标签和图形建议。六套风格主题都已覆盖全部 162 项，包括「主题工作室」。「项目原标」只收录有适合图稿的公开项目。随时可以直接输入自定义名称和功能，无需先完成补图清单。
 
 选择「投稿必备」和「全部」可查看 48 个必备应用。也可以按批次筛选，或输入应用名、别名、功能标签和分类。点击一项会填入可编辑的名称和功能，自动跳过已有该图标的主题。手动输入已有名称或别名也能带出建议，自己写的说明优先保留。
 
@@ -192,18 +193,18 @@ npx playwright install chromium
 npm run check -- --ui
 ```
 
-`npm run check` 可单独运行界面编译、语法、主题清单、单元测试及插件打包检查。加上 `--ui` 会运行工作室和两个插件的 Chromium 测试。成功时打印源码内容的 SHA-256。离线插件包位于 `widget/packages/`。如需构建和核验与 GitHub 发行版相同的联网包，请按[插件打包说明](docs/plugin.md#维护者打包与上架)设置 `MARKET_REPO`。
+`npm run check` 可单独运行界面编译、语法、主题清单、单元测试及插件打包检查。加上 `--ui` 会运行工作室和两个插件的 Chromium 测试。成功时打印源码内容的 SHA-256。测试所用的离线包位于 `widget/packages/`。运行 `npm --prefix widget run pack` 默认在 `widget/packages/online/` 生成可自动更新图标库的标准版和悬浮版，详见[插件打包说明](docs/plugin.md#维护者打包与上架)。
 
 使用 `LISTEN_HOST=127.0.0.1 npm start` 本地启动，默认数据目录为 `./data`，首次启动的密码在 `data/admin-password`。本地运行从进程环境读取变量，Compose 项目的 `.env` 仅由 Compose 自动加载。
 
 ## 主题图标更新
 
-「我的主题」支持大图标、小图标和列表。打开主题后，可按名称、别名或功能搜索。工作室和已配对的插件在列表可见时每 5 秒检查本机变化，回到页面时也会检查。浏览中的视图和搜索条件会保留。
+**微应用默认图库**　微应用按设备当地时间每天凌晨 3 点检查一次。若当时没有打开页面，当天 3 点后首次打开或恢复联网时补查。插件先使用本机图标，再下载有变化的项目，校验后存入 Sun-Panel 官方用户缓存。更新失败时沿用上次可用的图标或随包图标。线上图库只提供 256 × 256 图标和 64 × 64 预览。
 
-默认启用官方 GitHub 目录时，打开「我的主题」或已配对的插件后，工作室每 5 分钟最多检查一次已发布的新增图标。内置主题只从本项目的公开目录获取新增项。社区主题需由作者提交新版，通过审核、更新市场索引后才会同步。首次支持自动同步前安装、没有可验证来源记录的社区主题，需要在市场另存新版后才能跟随。不会自动覆盖已有画作、恢复手动删除的图标或改动 Sun-Panel 的卡片。断网时继续使用原有图标。
+**工作室图库**　工作室和微应用共用同一份 SunPanel 默认图库。启用官方 GitHub 目录时，打开「我的主题」或已配对的插件后，工作室每 5 分钟最多检查一次已发布的新增图标。工作室校验新增项目的 PNG、备选和预览后再更新。社区主题需由作者提交新版，通过审核、更新市场索引后才会同步。首次支持自动同步前安装、没有可验证来源记录的社区主题，需要在市场另存新版后才能跟随。不会自动覆盖已有画作、恢复手动删除的图标或改动 Sun-Panel 的卡片。断网时继续使用原有图标。
 
-微应用自带的默认图和备选随安装包更新，已连接的工作室可继续补充新项目。浏览 GitHub 市场时，打开市场获取最新已审核目录。将工作室的 `MARKET_REPO` 设为空可停用 GitHub 市场及远程更新。
+**社区市场**　微应用打开市场时获取已审核的[社区主题目录](market/index.json)。把工作室的 `MARKET_REPO` 设为空只会停用工作室的 GitHub 市场和远程更新，已安装微应用的默认图库仍可独立更新。
 
 ## 许可
 
-项目代码采用 [GPL-3.0-only](LICENSE)。界面使用 SunnyUI，第三方依赖声明见 [third-party.txt](public/third-party.txt)。原标图稿见[逐项来源](docs/originals.md)和[上游署名及许可](docs/market-plan.md#项目原标的署名与来源)。各项目的名称、标志和商标归原权利人所有。本项目由社区独立维护。
+项目代码采用 [GPL-3.0-only](LICENSE)。界面使用 SunnyUI，第三方依赖声明见 [third-party.txt](public/third-party.txt)。微应用新增的 X 图稿由项目作者制作。工作室原标图稿见[逐项来源](docs/originals.md)和[上游署名及许可](docs/market-plan.md#项目原标的署名与来源)。各项目的名称、标志和商标归原权利人所有。本项目由社区独立维护。

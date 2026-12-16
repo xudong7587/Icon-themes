@@ -19,7 +19,9 @@ function installed(t) {
     storeFile:bytes=>stored.add(hash(bytes)),bundles:[]};
   library(config);
   const ids={};
+  const shipped=new Set(Object.values(previousBuiltins).flatMap(t=>Object.keys(t.icons)));
   for(const {key,title} of keywords().values()){
+    if(!shipped.has(key))continue;
     const id=db.prepare('INSERT INTO items(title,ref,image) VALUES(?,?,?) RETURNING id')
       .get(title,key==='dpanel'?'card:legacy':'catalog:'+key,'device-image').id;
     ids[key]=id;
@@ -67,12 +69,14 @@ test('七套重切只升级对应旧图，保留另存、改图、改名、私�
   const before=new Map(config.bundles.map(t=>[t.id,read(t.id)]));
   const api=library(config);
   assert.equal(api.byIconKey('dpanel').id,ids.dpanel);
-  assert.deepEqual(config.items(),devices);
+  assert.equal(ids.x,undefined);
+  ids.x=api.byIconKey('x').id;
+  assert.deepEqual(config.items().filter(i=>i.id!==ids.x),devices);
   assert.equal(db.prepare('SELECT icons FROM themes WHERE name=?').get(mac.name).icons,mac.icons);
   for(const bundle of config.bundles){
     const row=read(bundle.id), old=before.get(bundle.id);
     const expected=Object.fromEntries(bundle.icons
-      .filter(i=>bundle.id!=='sun-frosted'||initial.includes(ids[i.key])).map(i=>[ids[i.key],i.master]));
+      .filter(i=>bundle.id!=='sun-frosted'||i.key==='x'||initial.includes(ids[i.key])).map(i=>[ids[i.key],i.master]));
     if(bundle.id===slug){
       expected[extra]='mine';
       expected[ids.emby]=icons[ids.emby];
@@ -80,7 +84,9 @@ test('七套重切只升级对应旧图，保留另存、改图、改名、私�
     }
     if(bundle.id==='sun-ios4')expected[ids.brave]=ios[ids.brave];
     assert.deepEqual(JSON.parse(row.icons),expected,bundle.id);
-    assert.deepEqual({...row},{...old,version:bundle.version,icons:JSON.stringify(expected)});
+    const editor=JSON.parse(old.editor);
+    editor.details[ids.x]={description:'',file:null};
+    assert.deepEqual({...row},{...old,version:bundle.version,icons:JSON.stringify(expected),editor:JSON.stringify(editor)});
     const backup=db.prepare('SELECT icons FROM catalog_outline_backups WHERE slug=? AND theme=? AND version=?')
       .get(bundle.id,row.id,old.version);
     assert.equal(backup.icons,old.icons);
@@ -121,5 +127,7 @@ test('重切写入失败回滚，跳过共享收据、错误映射和原文件�
     return {bytes:Buffer.from('manually changed')};
   }});
   assert.ok(checked.length>0&&!checked.includes(watched));
-  assert.equal(read(slug).icons,old.icons);
+  const x=db.prepare("SELECT item FROM catalog_keys WHERE key='x'").get().item;
+  assert.deepEqual(JSON.parse(read(slug).icons),{...JSON.parse(old.icons),
+    [x]:config.bundles[0].icons.find(i=>i.key==='x').master});
 });

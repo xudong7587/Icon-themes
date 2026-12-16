@@ -1,3 +1,4 @@
+import {addProjects} from './library.mjs';
 import {build} from 'vite';
 import AdmZip from 'adm-zip';
 import {readFileSync, readdirSync, mkdirSync, chmodSync} from 'node:fs';
@@ -11,7 +12,7 @@ import {indexURL} from '../scripts/catalog-market.mjs';
 import {previousBuiltins,earlierBuiltins} from '../scripts/catalog-previous.mjs';
 
 const apiVersion = JSON.parse(readFileSync('node_modules/@sun-panel/micro-app/package.json')).version;
-const repo=process.env.MARKET_REPO || '';
+const repo=process.argv.includes('--offline')?'':process.env.MARKET_REPO??'xudong7587/Icon-themes';
 if(repo)indexURL(repo);
 // An optional shortcut for a private deployment. It never configures the
 // iframe, makes a request or changes the user's selected theme source.
@@ -23,9 +24,6 @@ if(shortcut.some(Boolean)){
     return url.protocol==='https:' && url.origin===value;
   }) || shortcut[0]===shortcut[1])throw Error('导航页与工作室须分别指定不同的 HTTPS 来源');
 }
-// Account sharing is opt-in for private installations. Public builds never
-// request a data node or transmit a directory grant.
-const share=process.env.WIDGET_ACCOUNT_CATALOG==='1';
 const destination=process.env.WIDGET_OUTPUT || (repo?'packages/online':'packages');
 mkdirSync(destination, {recursive: true});
 // Package only SunPanel artwork. Never include the prompts, private Studio
@@ -92,12 +90,13 @@ await Promise.all(Array.from({length:4}, async()=>{
     assets.set(name, await sharp(bytes).webp({quality:57,alphaQuality:100,effort:4}).toBuffer());
   }
 }));
+addProjects(bundled,assets,registry);
 for (const dock of [false, true]) {
-  const manifest = {...appConfig(dock,repo,share), apiVersion, components};
+  const manifest = {...appConfig(dock,repo), apiVersion, components};
   const {output} = await build({
     configFile: false, publicDir: false,
     resolve: {alias: {'@launcher': resolve(dock ? 'src/dock.js' : 'src/card.js')}},
-    define: {__ACCOUNT_CATALOG__:String(share),__DOCK__: String(dock),__LOCAL_THEMES__:JSON.stringify(bundled),
+    define: {__DOCK__: String(dock),__LOCAL_THEMES__:JSON.stringify(bundled),
       __STUDIO_SHORTCUT__:JSON.stringify(shortcut[0]?shortcut:null),
       __MARKET_REPO__:JSON.stringify(repo),__MARKET_KEYS__:JSON.stringify(registry)},
     build: {

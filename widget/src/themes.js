@@ -11,8 +11,8 @@ import * as icons from './icons.js';
 import style from './panel.css?inline';
 import chooserStyle from './chooser.css?inline';
 
-const defaults=Object.fromEntries(themes.map(t=>[t.id,t.items.map(i=>i.key)]));
-const aliases=Array.from(registry,([key,row])=>[row.title,key,...(row.aliases||[])]);
+const defaults=()=>Object.fromEntries(themes.map(t=>[t.id,t.items.map(i=>i.key)]));
+const aliases=()=>Array.from(registry,([key,row])=>[row.title,key,...(row.aliases||[])]);
 const shortcut=__STUDIO_SHORTCUT__;
 const studioHome=shortcut?.[0]===location.origin ? shortcut[1] : '';
 
@@ -78,7 +78,7 @@ export class StudioPanel {
     this.host = host;
     this.root = host.attachShadow({mode: 'open'});
     this.cache = context?.spCtx?.api?.localCache?.user;
-    this.reader=__ACCOUNT_CATALOG__ ? context?.spCtx?.api?.dataNode?.user : undefined;
+    this.reader=context?.spCtx?.api?.dataNode?.user;
     this.order=makeOrder(this);
     this.network=context?.spCtx?.api?.network;
     this.asset = file=>context.getAssetPath(file);
@@ -298,7 +298,9 @@ export class StudioPanel {
       clearTimeout(this.connectionTimer);
       this.responded = true;
       this.ready = event.data.paired === true;
-      rememberPair(this.cache,this.studio,this.profile,this.ready?event.data.write:undefined,this.reader);
+      if(this.ready && enabled){this.inventory?.close();this.inventory=undefined;}
+      rememberPair(this.cache,this.studio,this.profile,this.ready?event.data.write:undefined,this.reader)
+        .then(()=>{if(!this.destroyed && this.ready)this.inventory?.resume()});
       if (!this.ready) this.overview=false;
       this.draw();
       this.sendMode();
@@ -325,7 +327,7 @@ export class StudioPanel {
     this.send('picker-active',{theme});
   }
   sendMode = () => {
-    this.send('picker-supports-local',{sync:1,defaults,aliases});
+    this.send('picker-supports-local',{sync:1,defaults:defaults(),aliases:aliases()});
     this.sendActive();
     this.send('picker-names', {show: !!this.names});
     this.send('picker-full', {full: !!(this.full || this.hostFullscreen)});
@@ -492,7 +494,11 @@ export class StudioPanel {
   };
   toggleMarket = () => {
     if(this.review)this.closeReview();
-    if (!this.local) return this.send('picker-market',{open:!this.market});
+    if (!this.local){
+      this.detail=this.match=undefined;
+      this.query='';
+      return this.send('picker-market',{open:!this.market});
+    }
     this.market = !this.market;
     this.match=undefined;
     this.localError='';
@@ -518,10 +524,15 @@ export class StudioPanel {
       if(!this.destroyed)this.draw();
     }
   };
+  // When the independent library is enabled the widget owns the shelf.
+  // Studio's frame still handles pairing and its administrative market.
+  get libraryPanel(){
+    return this.local || (enabled && !this.market && (this.ready || !this.responded));
+  }
   draw() {
     // The built-in library is also a catalog reader, regardless of which
     // source supplies the current dashboard skin. Stop polling when hidden.
-    if(this.local && !this.settings && !this.market && !this.fallback){
+    if(this.libraryPanel && (this.local || this.ready) && !this.settings && !this.market && !this.fallback){
       this.inventory??=watchCatalog(this.cache,themes,registry,()=>{
         if(!this.destroyed && this.inventory)this.draw();
       },undefined,this.reader);
@@ -541,7 +552,7 @@ export class StudioPanel {
         <header>
           <button class="names" role="switch" aria-label="名称" title="显示图标名称" aria-checked=${String(!!this.names)} ?disabled=${this.settings || (!this.local && this.market)}
             @click=${() => {this.names = !this.names; this.draw(); this.persist(); this.sendMode()}}>名称<i></i></button>
-          ${!this.local && !this.settings && !this.market && !this.overview && !this.review && this.ready && appliedTheme()?.private ?
+          ${!this.libraryPanel && !this.settings && !this.market && !this.overview && !this.review && this.ready && appliedTheme()?.private ?
             html`<button title="查看与匹配" aria-label="查看与匹配" @click=${this.openReview}>${icons.match}</button>`:nothing}
           <button class="settings" title=${this.local && !this.market?'当前使用内置图标，连接自己的工作室可使用已保存的修改':'主题来源与设置'}
             aria-label="连接设置" aria-pressed=${String(this.settings)} ?disabled=${this.overview}
@@ -571,7 +582,7 @@ export class StudioPanel {
                 }}>显示桌面图标<i></i></button>
               <p>关闭后只保留右上角入口，不占桌面位置。删除小部件会停用主题。</p>
             </div>`:nothing}
-          ${this.local || this.review?themeControls(this):nothing}
+          ${this.libraryPanel || this.review?themeControls(this):nothing}
           <h2>主题来源</h2>
           <div class="sources" role="group" aria-label="选择主题来源">
             <button type="button" aria-pressed=${String(this.source==='library')} @click=${()=>{this.source='library';this.draw();this.root.querySelector('output').textContent=''}}>${enabled?'GitHub 主题库':'内置主题'}</button>
@@ -602,11 +613,11 @@ export class StudioPanel {
           html`<aside role="status">请重新应用原主题。</aside>`:nothing}
         ${!this.local && !this.settings && (this.studioError)?
           html`<aside role="status">${this.studioError}</aside>`:nothing}
-        ${(this.local || this.review) && !this.settings ? gallery(this) : nothing}
-        ${!this.local && this.studio && !this.settings && !this.responded ? html`<aside role="status">正在连接工作室…
+        ${(this.libraryPanel || this.review) && !this.settings ? gallery(this) : nothing}
+        ${!this.libraryPanel && this.studio && !this.settings && !this.responded ? html`<aside role="status">正在连接工作室…
           <button @click=${this.useLocal}>${enabled?'使用 GitHub 主题库':'使用内置主题'}</button></aside>` : nothing}
         ${!this.local && this.studio ? html`<iframe title="选择图标主题" src=${this.studio + '/widget#' + this.profile}
-          ?hidden=${this.settings || !this.responded || this.review} referrerpolicy="no-referrer" @load=${this.sendMode}></iframe>` : nothing}
+          ?hidden=${this.libraryPanel || this.settings || !this.responded || this.review} referrerpolicy="no-referrer" @load=${this.sendMode}></iframe>` : nothing}
       </section></dialog>`, this.root);
     this.panel = this.root.querySelector('section');
     this.viewport=this.root.querySelector('dialog.viewport');

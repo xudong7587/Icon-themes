@@ -21,5 +21,13 @@ catalog/**
 catalog/assets/
 !scripts/
 !scripts/catalog*.mjs
+!widget/
+widget/**
+!widget/alternatives.json
+!widget/library-index.json
+!widget/alternatives/
+!widget/alternatives/*.webp
+!widget/library/
+!widget/library/*.json
 **/.DS_Store
 **/._*

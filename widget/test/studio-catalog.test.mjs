@@ -79,3 +79,75 @@ test('新设备仅使用同来源的账号只读授权，内置和市场不改�
     assert.equal(await pairedStudio(cache),undefined);
   }
 });
+
+test('已有配对升级后自动登记只读授权，未配对、已有授权或组件已移除时不登记',async t=>{
+  const {watchStudioWrites,catalogAccess,rememberPair}=await import('../src/studio-writes.js');
+  const origin='https://panel.example',studio='https://studio.example',profile='a'.repeat(32),grant='c'.repeat(64);
+  globalThis.location={origin,protocol:'https:'};
+  globalThis.window=new EventTarget();
+  globalThis.document=new EventTarget();
+  const source={studio,profile,mode:'github'},paired={studio,profile,write:42};
+  const writes=[],requests=[],frames=new Set();
+  let status,saved,hold=false;
+  const cache={
+    get:async key=>key==='panel-v2'?source:status,
+    set:async(key,value)=>{status=value}
+  };
+  const node={
+    getByKey:async()=>saved,
+    setByKey:async(name,key,value)=>{writes.push([name,key,JSON.parse(value)]);saved=value}
+  };
+  document.createElement=()=>({
+    remove(){frames.delete(this)},
+    contentWindow:{postMessage(message,target){
+      requests.push([message,target]);
+      if(!hold)window.dispatchEvent(Object.assign(new Event('message'),{
+        source:this,origin:studio,data:{type:'picker-inventory',themes:[],grant}
+      }));
+    }}
+  });
+  document.body={append(frame){frames.add(frame);frame.onload()}};
+  const next=()=>new Promise(done=>setImmediate(done));
+  const mount=()=>watchStudioWrites(cache,()=>0,()=>undefined,()=>{},undefined,node);
+  let stop=mount();
+  t.after(()=>{
+    stop();
+    delete globalThis.document;
+    delete globalThis.window;
+    delete globalThis.location;
+  });
+  await next();
+  assert.deepEqual(requests,[]);
+  status=paired;
+  window.dispatchEvent(new Event('online'));
+  await next();
+  assert.deepEqual(requests,[[{type:'picker-catalog',share:true},studio]]);
+  assert.deepEqual(writes,[['iconCatalog','reader',{origin,studio,profile,grant}]]);
+  assert.deepEqual(status,paired);
+  assert.equal(frames.size,0);
+  assert.deepEqual(await catalogAccess({get:async()=>undefined},node),{studio,profile,grant});
+  stop();
+  stop=mount();
+  await next();
+  assert.equal(requests.length,1);
+  assert.equal(writes.length,1);
+  stop();
+  saved=undefined;
+  hold=true;
+  stop=mount();
+  await next();
+  assert.equal(frames.size,1);
+  stop();
+  assert.equal(frames.size,0);
+  assert.equal(writes.length,1);
+  hold=false;
+  saved=JSON.stringify({origin,studio,profile,grant:'d'.repeat(64)});
+  await rememberPair(cache,studio,profile,undefined,node);
+  await rememberPair(cache,studio,profile,42,node);
+  assert.equal(writes.length,2);
+  assert.equal(JSON.parse(saved).grant,grant);
+  saved=JSON.stringify({origin,studio:'https://second.example',profile,grant});
+  await rememberPair(cache,studio,profile,42,node);
+  assert.deepEqual(await catalogAccess(cache,node),{...source,share:false});
+  assert.equal(writes.length,2);
+});

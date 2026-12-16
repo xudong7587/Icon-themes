@@ -1,6 +1,6 @@
 # Icon-themes 社区市场 · 维护者指南
 
-[工作室 1.3.5 和插件 1.7.6](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.5) 沿用已有的公开目录格式。Compose 默认配置和 GitHub 发行包均读取 [xudong7587/Icon-themes](https://github.com/xudong7587/Icon-themes) 的目录。独立插件不依赖工作室，浏览市场不需要 GitHub 登录或令牌。
+[工作室 1.3.6](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.6) 和 [微应用 1.7.7](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.6) 默认从 [xudong7587/Icon-themes](https://github.com/xudong7587/Icon-themes) 的 `main` 分支读取社区市场目录。浏览市场无需 GitHub 登录或令牌。工作室和微应用的 SunPanel 默认图库由 [`icon-library` 分支](https://github.com/xudong7587/Icon-themes/tree/icon-library) 发布，见[图标库维护指南](library.md)。
 
 ## 分工
 
@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | 主仓库维护者 | `market/index.json`，只含审核通过的名称、署名、分类、应用标识、版本、固定链接与 SHA-256 | 审核一套更新一条记录 |
 | 主题作者 | 自己公开仓库中的 `theme.json` 和 `part-*.json` | 每版使用独立提交并重新报审 |
-| 插件和工作室 | 内置六套 SunPanel 风格主题和「项目原标」，工作室另有五套绿联主题 | 内置图稿随软件版本更新，绿联不进入社区市场 |
+| 默认图库维护者 | `icon-library` 分支中的项目索引、正选、备选和预览 | 按项目更新，微应用和工作室在后台接收 |
+| 工作室维护者 | `catalog/` 中的七套 SunPanel 主题和五套绿联主题 | SunPanel 新图同步至独立分支，绿联不进入社区市场 |
 
 作者可以新建公开作品仓库，或 fork 一份空白模板。无需复制整套工作室代码，也无需向主仓库提交图稿。用户可以删除或改名自己的仓库，这时新用户可能无法下载该版。已安装到工作室的副本、浏览器已成功缓存的当前主题以及所有内置主题可以继续使用。必要时从目录下架并请作者重新投稿。
 
@@ -20,13 +21,15 @@
 
 1. 在主仓库的 `main` 分支放置 `market/index.json`，可从空数组开始。启用 Issues，并在 GitHub 的 Watch → Custom 中订阅 Issues，检查站内或邮件通知。投稿链接由工作室预填，作者在 GitHub 网页确认创建后才会产生通知。参考 [GitHub Issue 创建方式](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue)和[通知设置](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications)。
 2. 将工作室 Compose 项目的 `.env` 中的 `MARKET_REPO` 设为实际的 `用户名/仓库名`，重新创建工作室。留空时仍可离线使用，投稿入口隐藏。打开「主题市场」即可查看目录。投稿按钮只在完整工作室里显示。
-3. 在已安装依赖的源码根目录构建联网插件。下面以官方仓库为例。自建时请替换为自己的仓库。构建会把主仓库写入插件，普通安装者无需再设置。
+3. 在已安装依赖的源码根目录运行以下命令。默认使用官方仓库，标准版和悬浮版生成在 `widget/packages/online/`。
 
 ```sh
-MARKET_REPO='xudong7587/Icon-themes' npm --prefix widget run pack
+npm --prefix widget run pack
 ```
 
-联网包位于 `widget/packages/online/`。普通 `npm --prefix widget run pack` 生成 `widget/packages/` 下的离线包。两者按需选一种，标准版和悬浮版也只安装其一。联网版增加 [Sun-Panel 网络权限](https://doc.sun-panel.top/zh_cn/micro_app_dev/config.html)，只放行 `raw.githubusercontent.com`。插件通过[平台接口](https://doc.sun-panel.top/zh_cn/micro_app_dev/api.html)获取公开 JSON，联网版请通过 HTTPS 或本机回环地址访问 SunPanel，以便浏览器使用 Web Crypto 校验摘要。
+如需自建市场，打包时指定 `MARKET_REPO=用户名/仓库名`。微应用也会从所选仓库的 `icon-library` 分支读取默认图库。若该分支不可访问，仍可使用随包图库。离线开发时执行 `MARKET_REPO='' npm --prefix widget run pack`，产物位于 `widget/packages/`，不请求 GitHub。
+
+默认安装包通过 [Sun-Panel 网络权限](https://doc.sun-panel.top/zh_cn/micro_app_dev/config.html) 仅放行 `raw.githubusercontent.com`。插件通过[平台接口](https://doc.sun-panel.top/zh_cn/micro_app_dev/api.html)获取公开 JSON。浏览社区市场时请通过 HTTPS 或本机回环地址访问 Sun-Panel，以便浏览器使用 Web Crypto 校验摘要。
 
 ## 审核一份投稿
 
@@ -51,7 +54,9 @@ node scripts/catalog-share.mjs --review 'https://github.com/OWNER/REPO/blob/COMM
 
 ## 防止高清原图进入公开包
 
-工作室发布用的小图在 `catalog/icons256/`。六套 SunPanel 风格主题各有 161 个条目，去重后为 955 张。另有 136 张[项目原标](originals.md)和 296 张绿联小图，共 1,387 张。项目原标仅有 256 × 256 版本，公开分发前需逐项确认图稿及商标授权。`catalog/assets/` 是保留在本机的旧双尺寸图库，Git 和 Docker 构建均排除。旧版已生成的源码归档与镜像可能仍含高清图，应使用新目录重建。请勿直接压缩整个工作目录或强行加入忽略的文件。
+微应用 1.7.7 随包提供 1,109 枚正选和 1,951 枚备选。七套主题的 X 图标均由项目作者制作，每套 1 枚正选、2 枚备选。[独立图库](library.md)分发 256 × 256 WebP 图标和 64 × 64 WebP 预览。新增正选另存 256 像素 PNG 供工作室写回。发布前请逐项检查图稿来源、授权和图片尺寸。
+
+工作室 1.3.6 发布用的小图在 `catalog/icons256/`。六套 SunPanel 风格主题各有 162 个条目，去重后为 961 张。另有 137 张[项目原标](originals.md)和 296 张绿联小图，共 1,394 张。项目原标仅有 256 × 256 版本，公开分发前需逐项确认图稿及商标授权。`catalog/assets/` 是保留在本机的旧双尺寸图库，Git 和 Docker 构建均排除。旧版已生成的源码归档与镜像可能仍含高清图，应使用新目录重建。请勿直接压缩整个工作目录或强行加入忽略的文件。
 
 维护者有新图时可运行 `node scripts/catalog-sync.mjs` 补齐登记过的 256 副本，再运行 `node scripts/catalog.mjs`。在准备公开的干净源码副本中运行 `node scripts/catalog.mjs --public`，检查缺图、大小、哈希和私有目录。详细投稿方法见仓库根目录的 `CONTRIBUTING.md`。
 

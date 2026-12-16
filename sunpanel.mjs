@@ -2,8 +2,9 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHash,randomBytes} from 'node:crypto';
 import {createMatch,prepareIcon} from './match.mjs';
 import {library} from './library.mjs';
+import {sharedLibrary} from './scripts/catalog-library.mjs';
 import {defaultUpdates} from './scripts/catalog-updates.mjs';
-import {keywords,loadCatalog,matchSuggestions,normalizeKeyword,sunThemeOrder} from './scripts/catalog.mjs';
+import {loadCatalog,matchSuggestions,normalizeKeyword,sunThemeOrder} from './scripts/catalog.mjs';
 import {copyFileSync,linkSync,mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync,existsSync,statSync} from 'node:fs';
 const defaultStyle='生成三个独立的应用图标，背景完全透明。';
 export function sunPanel(dir,generate,local,bridge,credentials,sheets){
@@ -502,10 +503,12 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
  const masterFor=id=>db.prepare('SELECT master FROM theme_small_cache WHERE small=? ORDER BY rowid DESC LIMIT 1').get(id)?.master||db.prepare('SELECT master FROM icon_masters WHERE small=?').get(id)?.master||id;
  const smallFor=master=>fullSmall(master)||db.prepare('SELECT small FROM theme_small_cache WHERE master=?').get(master)?.small||db.prepare('SELECT small FROM icon_masters WHERE master=? ORDER BY rowid DESC LIMIT 1').get(master)?.small;
  const {market,remove,orderThemes,resolveItem,syncCommunity,byIconKey,originalCoverage}=library({db,nas,items,storeFile,picture});
- const syncDefaults=nas?null:defaultUpdates({db,storeFile,resolveItem,searchApps});
+ // Restore legacy receipts. New drawings are served by the shared library.
+ if(!nas)defaultUpdates({db,storeFile,resolveItem,searchApps,repo:''});
+ const shared=nas?null:sharedLibrary({db,storeFile,resolveItem,searchApps,picture});
  function checkUpdates(){
   if(nas)return;
-  void syncDefaults?.();
+  void shared.sync().catch(()=>{});
   void syncCommunity?.();
  }
  for(const theme of themes())themeFiles(theme);
@@ -567,7 +570,6 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
   if(changed.length)set('sunWrite',String(write));
   return changed;
  }
- const standardKeys=nas?null:keywords();
  const receiptsFor=db.prepare('SELECT slug FROM catalog_installs WHERE theme=?');
  function pickerBase(theme){
   const receipts=receiptsFor.all(theme);
@@ -586,7 +588,9 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
   if(!withKeys)return db.prepare('SELECT id,title FROM items ORDER BY id').all();
   const rows=db.prepare(`SELECT i.id,i.title,CASE WHEN count(c.key)=1 THEN min(c.key) END AS key
    FROM items i LEFT JOIN catalog_keys c ON c.item=i.id GROUP BY i.id ORDER BY i.id`).all();
-  for(const row of rows)if(!standardKeys.has(row.key))row.key=null;
+  // Include verified additions immediately, but never promote an alias or
+  // a hand-written catalog_keys row into a standard application ID.
+  for(const row of rows)if(!row.key || searchApps.get(normalizeKeyword(row.key))?.key!==row.key)row.key=null;
   return rows;
  }
  function forgetPicker(session,context=null){
@@ -604,5 +608,5 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
    WHERE f.session=? AND f.context=? AND f.grant_hash=? AND f.expires>?`).get(session,context,grant,Date.now());
   if(row)return {id:row.id,name:row.name,icons:JSON.parse(row.icons)};
  }
- return {action,picture,draftImage,smallFor,pickerDefaults,pickerThemes,pickerItems,lastWrite,forgetPicker,followPicker,followingPicker,close:()=>{if(styles!==db)styles.close();db.close()}};
+ return {action,picture,draftImage,smallFor,pickerBase,libraryVariants:shared?.variants,libraryVariant:shared?.variant,pickerDefaults,pickerThemes,pickerItems,lastWrite,forgetPicker,followPicker,followingPicker,close:()=>{if(styles!==db)styles.close();db.close()}};
 }

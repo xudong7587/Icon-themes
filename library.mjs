@@ -3,6 +3,7 @@ import {sunThemeOrder,loadCatalog,assetBytes,normalizeKeyword,keywords,matchSugg
 import {canonical,checkIndex,indexURL,readParts,readPreview} from './scripts/catalog-market.mjs';
 import {hash,readGitHub,validateArtwork} from './scripts/catalog-share.mjs';
 import {PNG} from 'pngjs';
+import {bundledAdditions} from './scripts/catalog-updates.mjs';
 import {previousBuiltins,earlierBuiltins} from './scripts/catalog-previous.mjs';
 
 let cache;
@@ -157,6 +158,7 @@ export function library({db,nas,storeFile,picture,items,bundles=catalog(),market
     db.prepare('INSERT OR IGNORE INTO shape_smalls VALUES(?,?)').run(i.master,i.small);
     db.prepare('INSERT OR IGNORE INTO icon_masters VALUES(?,?)').run(i.small,i.master);
   }
+  const additions=nas?null:bundledAdditions({db,registry,items,storeArtwork});
   // URLs here have already passed checkIndex's immutable raw-GitHub URL check.
   const repository=entry=>new URL(entry.url).pathname.split('/').slice(1,3).join('/').toLowerCase();
   function install(t,initial=false,reviewed){
@@ -194,6 +196,7 @@ export function library({db,nas,storeFile,picture,items,bundles=catalog(),market
       const id=legacy?.id??Number(db.prepare('INSERT INTO themes(name,icons,editor) VALUES(?,?,?)')
         .run(name,JSON.stringify(icons),JSON.stringify({style:t.style,setLayout:1,details})).lastInsertRowid);
       db.prepare('INSERT OR REPLACE INTO catalog_installs VALUES(?,?,?)').run(t.id,t.version,id);
+      additions?.installed(t,id);
       if(reviewed){
         // Record the upstream artwork, never infer previous keys from a user's
         // current drawings. Older installations with no receipt stay manual.
@@ -305,6 +308,7 @@ export function library({db,nas,storeFile,picture,items,bundles=catalog(),market
       extendOriginal(t,bySlug.get(t.id));
     }
   }
+  additions?.upgrade(available);
   function remove(id){
     db.prepare('DELETE FROM community_sources WHERE theme=?').run(id);
     db.prepare('UPDATE catalog_installs SET theme=NULL WHERE theme=?').run(id);

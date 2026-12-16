@@ -259,9 +259,37 @@ async function editGalleryTheme(scope,theme){
    description.placeholder='补充图标描述';description.maxLength=300;description.value=model.description;description.oninput=()=>model.description=description.value;description.setAttribute('aria-label',title+' 的补充描述');
    preview.src='/'+scope+'-asset/'+image;preview.alt='已选图标';info.append(el('strong',title),description);identity.append(preview,info);
    async function select(src){const staged=await call('stageIcon',{png:src});model.image=staged.image;preview.src='/'+scope+'-asset/'+model.image}
-   function paint(){picks.replaceChildren();if(!model.file)return;
+   function choice(src,label,png){
+    const b=act('',async()=>{
+     await select(await png(img));
+     for(const p of picks.children)p.setAttribute('aria-pressed',String(p===b));
+    });
+    b.setAttribute('aria-label',title+' '+label);
+    const img=el('img');img.alt='';img.loading='lazy';img.src=src;
+    b.append(img);picks.append(b);
+    return img;
+   }
+   function alternatives(){
+    picks.replaceChildren();
+    for(const [i,hash] of (t.variants?.[id]||[]).entries()){
+     choice('/sun-variant/'+hash+'.webp','备选 '+(i+1),async img=>{
+      await img.decode();
+      if(img.naturalWidth!==256||img.naturalHeight!==256)throw Error('图标尺寸不正确');
+      const canvas=el('canvas');canvas.width=canvas.height=256;
+      canvas.getContext('2d').drawImage(img,0,0);
+      return canvas.toDataURL('image/png');
+     });
+    }
+   }
+   function paint(){
+    if(!model.file)return alternatives();
+    picks.replaceChildren();
     const src='/'+scope+'-draft/'+model.file;
-    for(let i=0;i<3;i++){const b=act('',async()=>{await select((await sheetChoices(src))[i].toDataURL('image/png'));for(const p of picks.children)p.setAttribute('aria-pressed',String(p===b))});b.setAttribute('aria-label',title+' 候选 '+(i+1));const img=el('img');img.src=src;img.alt='';img.style.objectFit='cover';img.style.objectPosition=['left','center','right'][i];b.append(img);picks.append(b)}
+    for(let i=0;i<3;i++){
+     const img=choice(src,'候选 '+(i+1),async()=>(await sheetChoices(src))[i].toDataURL('image/png'));
+     img.style.objectFit='cover';img.style.objectPosition=['left','center','right'][i];
+     if(t.variants?.[id]?.length)img.onerror=()=>{if(picks.contains(img))alternatives()};
+    }
    }
    ops.append(act('生成三张',async()=>{const result=await call('themeGenerate',{version:t.version,id:Number(id),style:style.value,description:model.description});model.file=result.file;paint()}),act('从图库选择',()=>galleryGrid(dialog('选择图标'),async src=>{await select(src);$('sheet').close()})),button('移出主题',()=>{rows.delete(id);row.remove()}));
    row.append(identity,picks,ops);table.append(row);paint();

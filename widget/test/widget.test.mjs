@@ -11,8 +11,11 @@ import {createPicker} from '../../picker.mjs';
 import {appConfig} from '../config/app.config.js';
 
 const variants=JSON.parse(readFileSync(new URL('../alternatives.json',import.meta.url)));
+const x=JSON.parse(readFileSync(new URL('../library/x.json',import.meta.url)));
 const drawings=new Set(Object.values(variants).flatMap(rows=>Object.values(rows).flat()));
 const builtins=loadCatalog().filter(t=>t.platform==='sun'&&t.builtin);
+const extras=Object.values(x.icons).flatMap(rows=>rows.slice(1).map(art=>art.id));
+for(const alt of extras)drawings.add(alt);
 const primaries=new Set(builtins.flatMap(t=>t.icons.map(i=>i.small)));
 // A WebP encoder can blur or quantize an otherwise clean PNG outline.
 // Check the delivered pixels, including faint nonzero alpha on the outside.
@@ -40,7 +43,8 @@ test('备选只属于对应的内置风格主题和应用，不改变每套的�
     // Check from the catalog side too. An adopted icon with a lost sheet ID
     // would otherwise disappear from the manifest and escape every check.
     for(const {key} of theme.icons){
-      assert.ok(rows[key]?.length>=2,theme.id+'/'+key+' 应保留同组备选');
+      const count=key===x.key?x.icons[theme.id].length-1:rows[key]?.length;
+      assert.ok(count>=2,theme.id+'/'+key+' 应保留同组备选');
     }
     for(const [key,ids] of Object.entries(rows)){
       assert.ok(theme.icons.some(item=>item.key===key));
@@ -56,7 +60,8 @@ for (const dock of [false, true]) {
   test('分发包校验 '+config.microAppId,async()=>{
     const archive=new AdmZip(fileURLToPath(new URL('../packages/'+config.microAppId+'-'+config.version+'.zip',import.meta.url)));
     const meta=JSON.parse(archive.readAsText('app.json')), js=archive.readAsText('main.js');
-    assert.deepEqual(meta.permissions,['iframe']);
+    assert.deepEqual(meta.permissions,['iframe','dataNode']);
+    assert.deepEqual(meta.dataNodes,{iconCatalog:{scope:'user',isPublic:false}});
     assert.equal(meta.debug,false);
     assert.equal(meta.microAppId,config.microAppId);
     const icon=archive.readFile(meta.icon);
@@ -73,7 +78,7 @@ for (const dock of [false, true]) {
     const size=archive.toBuffer().length;
     assert.ok(size<15*1024**2);
     const images=archive.getEntries().filter(f=>f.entryName.startsWith('icons/'));
-    assert.deepEqual(new Set(images.map(f=>f.entryName)),new Set([...primaries,...drawings].map(id=>'icons/'+id+'.webp')));
+    assert.deepEqual(new Set(images.map(f=>f.entryName)),new Set([...primaries,...drawings,...Object.values(x.icons).map(rows=>rows[0].id)].map(id=>'icons/'+id+'.webp')));
     let extraBytes=0;
     for(const file of images){
       assert.match(file.entryName,/^icons\/[a-f0-9]{64}\.webp$/);

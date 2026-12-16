@@ -69,7 +69,7 @@ try {
     const context=await browser.newContext({viewport:{width:1440,height:940},reducedMotion:'reduce',colorScheme:dock?'light':'dark'});
     const page=await context.newPage();
     // Retain the paired-only path on hosts without dataNode.user.
-    const account=!dock && process.env.WIDGET_ACCOUNT_CATALOG==='1'?{reads:0,writes:[]}:undefined;
+    const account=!dock?{reads:0,writes:[]}:undefined;
     const userCache=await mockUserCache(page,host,account);
     context.on('weberror',e=>{errors.push(e.error().message);console.error(e.error())});
     page.setDefaultTimeout(8500);

@@ -3197,5 +3197,23 @@
       "icon library",
       "palette"
     ]
+  },
+  {
+    "key": "x",
+    "title": "X",
+    "aliases": [
+      "X.com",
+      "Twitter",
+      "Twitter.com",
+      "推特"
+    ],
+    "required": false,
+    "tags": [
+      "社交媒体",
+      "社交网络",
+      "微博客",
+      "social",
+      "microblogging"
+    ]
   }
 ]

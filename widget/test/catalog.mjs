@@ -38,9 +38,9 @@ async function openEditor(page,mobile=false){
   const select=picker.getByLabel('选择图标主题');
   const search=picker.getByLabel('按功能或名称推荐图标');
   const address=form.getByLabel('图像地址');
-  const x=picker.getByRole('button',{name:'选用 X',exact:true});
-  const expectX=async({png},query='x')=>{
-    await x.locator('img[src="'+png+'"]').waitFor();
+  const extraButton=picker.getByRole('button',{name:'选用 NoriTest',exact:true});
+  const expectExtra=async({png},query='noritest')=>{
+    await extraButton.locator('img[src="'+png+'"]').waitFor();
     assert.equal(await search.inputValue(),query);
   };
   const selectTheme=async name=>{
@@ -52,7 +52,7 @@ async function openEditor(page,mobile=false){
   const open=form.getByRole('button',{name:'从 Icon-themes 获取'});
   if(mobile)await open.tap();
   else await open.click();
-  return {form,picker,select,search,address,x,expectX,selectTheme};
+  return {form,picker,select,search,address,extraButton,expectExtra,selectTheme};
 }
 
 // Only the SDK user node crosses these contexts. Neither the local theme
@@ -91,7 +91,7 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
     await tab.goto(page.url());
     await tab.locator('#valid .item-icon[data-sunny-icon]').waitFor({state:'attached'});
     const editor=await openEditor(tab,true);
-    await editor.search.fill('X.com');
+    await editor.search.fill('NoriTest.com');
     return {...editor,tab,cache,requests,authorizations};
   }
   try{
@@ -99,7 +99,7 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
     const other=await device(account);
     const {tab,picker,search,select}=other;
     await picker.getByText('工作室 · 账号只读',{exact:true}).waitFor();
-    await other.expectX(red,'X.com');
+    await other.expectExtra(red,'NoriTest.com');
     assert.match(await select.locator('option:checked').textContent(),/iOS4.*使用中/);
     assert.equal(await select.locator('option').filter({hasText:'iOS4'}).count(),1);
     // Kimi is absent in the Studio copy. Both its bundled default and
@@ -110,12 +110,12 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
       await img.waitFor();
       assert.match(await img.getAttribute('src'),/\/icons\/[a-f0-9]{64}\.webp$/);
     }
-    for(const query of ['X','https://www.x.com/home','X.com']){
+    for(const query of ['NoriTest','https://www.noritest.com/home','NoriTest.com']){
       await search.fill(query);
-      await other.expectX(red,query);
+      await other.expectExtra(red,query);
     }
     const saved=tab.locator('#unmatched .item-icon img');
-    await other.x.tap();
+    await other.extraButton.tap();
     await picker.waitFor({state:'detached'});
     assert.equal(await saved.count(),0);
     const field=await other.address.inputValue();
@@ -134,15 +134,15 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
     }));
 
     const again=await openEditor(tab,true);
-    await again.search.fill('X.com');
-    await again.expectX(red,'X.com');
+    await again.search.fill('NoriTest.com');
+    await again.expectExtra(red,'NoriTest.com');
     change();
-    await again.expectX(blue,'X.com');
+    await again.expectExtra(blue,'NoriTest.com');
     assert.match(await again.select.locator('option:checked').textContent(),/iOS4.*使用中/);
     await again.selectTheme('新增主题');
-    await again.expectX(red,'X.com');
+    await again.expectExtra(red,'NoriTest.com');
     assert.equal(await again.address.inputValue(),field);
-    await again.x.tap();
+    await again.extraButton.tap();
     await again.picker.waitFor({state:'detached'});
     assert.equal(readIconBinding(await again.address.inputValue()).key,binding.key);
     assert.equal(await saved.getAttribute('src'),field);
@@ -152,8 +152,8 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
     await tab.getByRole('button',{name:'打开 Icon-themes',exact:true}).tap();
     await tab.getByRole('button',{name:'查看更多图标 iOS4',exact:true}).tap();
     const detail=tab.locator('.library[aria-label="iOS4"]');
-    await detail.getByLabel('搜索主题或应用').fill('X.com');
-    await detail.locator('img[alt="X"][src="'+blue.png+'"]').waitFor();
+    await detail.getByLabel('搜索主题或应用').fill('NoriTest.com');
+    await detail.locator('img[alt="NoriTest"][src="'+blue.png+'"]').waitFor();
     assert.equal(await tab.locator('iframe[src*="/widget#"]').count(),0);
     assert.equal(other.cache.get('builtin-theme-v1'),'sun-ios4');
     const dashboardArt=png=>tab.waitForFunction(src=>getComputedStyle(document.querySelector('#unmatched .item-icon')).backgroundImage.includes(src),png);
@@ -164,7 +164,7 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
     assert.match(other.cache.get('builtin-theme-v1'),/^sun-private-[a-f0-9]{32}$/);
     await tab.reload();
     // The fixture does not persist a native card edit across reloads.
-    await tab.locator('#unmatched .item-card-title').evaluate(el=>el.textContent='X');
+    await tab.locator('#unmatched .item-card-title').evaluate(el=>el.textContent='NoriTest');
     await dashboardArt(red.png);
     assert.ok(!other.cache.get('paired-write-v1'));
     assert.equal(account.writes.length,writes);
@@ -173,9 +173,9 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
     assert.ok(stranger.reads>0);
     assert.deepEqual(stranger.writes,[]);
     assert.deepEqual(isolated.requests,[]);
-    assert.equal(await isolated.x.count(),0);
+    assert.equal(await isolated.extraButton.count(),0);
     assert.deepEqual(errors,[]);
-    console.log('PASS touch phone, cross-theme X.com, saved origin, iOS4 update, local gallery, isolated account');
+    console.log('PASS touch phone, cross-theme NoriTest.com, saved origin, iOS4 update, local gallery, isolated account');
   }finally{for(const context of contexts)await context.close()}
 }
 
@@ -198,41 +198,41 @@ export async function checkEditorCatalog(page,origin,post,database,userCache,acc
   const before=grants.all(),choice=userCache.get('builtin-theme-v1');
   let item,extra,added;
   try{
-    const {picker,select,search,address,x,expectX,selectTheme}=await openEditor(page);
+    const {picker,select,search,address,extraButton,expectExtra,selectTheme}=await openEditor(page);
     await picker.getByText(/^工作室已连接|^工作室 · 账号只读$/).waitFor();
     await selectTheme('拟物');
-    await search.fill('x');
-    assert.equal(await x.count(),0);
+    await search.fill('noritest');
+    assert.equal(await extraButton.count(),0);
 
     // Publish both additions atomically while the editor is already searching.
     db.exec('BEGIN IMMEDIATE');
-    item=db.prepare("INSERT INTO items(title,ref,image) VALUES('X','custom:x',?) RETURNING id").get(red.image).id;
+    item=db.prepare("INSERT INTO items(title,ref,image) VALUES('NoriTest','custom:noritest',?) RETURNING id").get(red.image).id;
     for(const t of original){
       const image=t.name==='磨砂玻璃'?blue.image:red.image;
       update.run(JSON.stringify({...JSON.parse(t.icons),[item]:image}),t.id);
     }
     extra=db.prepare("INSERT INTO themes(name,icons) VALUES('自建主题',?) RETURNING id").get(JSON.stringify({[item]:red.image})).id;
     db.exec('COMMIT');
-    await expectX(red);
+    await expectExtra(red);
     await search.fill('Kimi');
     await picker.getByRole('button',{name:'选用 Kimi 备选 1'}).waitFor();
-    await search.fill('x');
+    await search.fill('noritest');
     await selectTheme('磨砂玻璃');
-    await expectX(blue);
+    await expectExtra(blue);
     await selectTheme('自建主题');
-    await expectX(red);
+    await expectExtra(red);
     // A second revision has no theme-list changes. Keep the manual choice.
     update.run(JSON.stringify({[item]:blue.image}),extra);
-    await expectX(blue);
+    await expectExtra(blue);
     assert.match(await select.locator('option:checked').textContent(),/自建主题/);
     assert.equal(await address.inputValue(),'/old.png');
-    await x.click();
+    await extraButton.click();
     await picker.waitFor({state:'detached'});
     const binding=readIconBinding(await address.inputValue());
     assert.match(binding.key,/^custom-[a-f0-9]{32}$/);
     assert.match(binding.themeId,/^sun-private-[a-f0-9]{32}$/);
     if(account){
-      // Only the standalone Studio theme has X when the phone first opens.
+      // Only the standalone Studio theme has NoriTest when the phone first opens.
       const ios=original.find(t=>t.name==='iOS4');
       const {item:kimi}=db.prepare("SELECT item FROM catalog_keys WHERE key='kimi'").get();
       const partial=JSON.parse(ios.icons);

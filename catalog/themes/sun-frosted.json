@@ -813,6 +813,11 @@
       "key": "icon-themes",
       "master": "5ba787cbae2ba4b0b3dd8b41bd1b944d2116061b570de402fff8e8e1f12c8cc0",
       "small": "3690d92f616b2d1c847d128be9673a2b1ca82e52011f6f2e375e361a0dc21299"
+    },
+    {
+      "key": "x",
+      "master": "c4902aaf59e53cc3e156aa3c171bc65f308f09c9240630eb15da5ec55add462a",
+      "small": "ebe8c2c75c472126f070ba2d81d6c35533b2ec823ca4f03ad2aa03569c0e3072"
     }
   ]
 }

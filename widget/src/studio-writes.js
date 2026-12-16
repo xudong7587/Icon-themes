@@ -19,18 +19,28 @@ export function studioOrigin(value){
 export async function rememberPair(cache,studio,profile,write,node){
   const status=Number.isSafeInteger(write) && write>=0 ? {studio,profile,write} : null;
   try{
+    // After a re-pair the profile may stay the same but its grant changes.
+    const previous=status && node && await cache?.get(statusKey);
     await cache?.set(statusKey,status);
-    if(!status || !node)return;
-    // Publish read-only access at pairing time, even if this device never
-    // opens a native card editor. Never replace a different Studio's node.
-    const reader=await accountReader(node);
-    if(reader && (reader.studio!==studio || reader.profile===profile))return;
-    await readCatalog(cache,{studio,profile,share:true},{},new AbortController().signal,node);
-  }catch{ /* The native picker retries a failed registration on next open. */ }
+    if(status && node)await shareCatalog(cache,node,new AbortController().signal,status,!sameAccount(status,previous));
+  }catch{ /* A later dashboard load or picker open can retry registration. */ }
 }
 
-// A local dashboard can still have an authorized Studio. Only the native
-// picker uses this link independently of the dashboard's theme source.
+// Migrate an existing pairing when the first widget loads. Never turn a
+// configured URL into a share or displace an existing reader on startup.
+// A new pairing may replace a previous profile from the same Studio.
+async function shareCatalog(cache,node,signal,paired,renew=false){
+  if(!node || signal.aborted)return;
+  const status=paired || (await studioSettings(cache)).status;
+  if(!status || signal.aborted)return;
+  const {studio,profile}=status;
+  const reader=await accountReader(node);
+  if(reader && (!renew || reader.studio!==studio))return;
+  await readCatalog(cache,{studio,profile,share:true},{},signal,node);
+}
+
+// A local dashboard can still have an authorized Studio. Reading the
+// inventory is independent of the dashboard's theme source.
 // A missing write watermark on a configured Studio is recoverable. The
 // Studio frame still verifies the browser's session before returning data.
 export async function studioSettings(cache){
@@ -106,9 +116,10 @@ export async function catalogAccess(cache,node,skipShared=false){
   const {studio,account}=await studioSettings(cache).catch(()=>({}));
   if(node && !skipShared){
     try{
-      const reader=await accountReader(node,studio);
-      if(reader)return reader;
-    }catch{if(!account)throw Error('无法读取账号的图标目录')}
+      const reader=await accountReader(node);
+      if(reader && (!studio || studio===reader.studio))return reader;
+      if(reader)return account && {...account,share:false};
+    }catch{if(!account)return}
   }
   if(account)return {...account,share:!!node};
 }
@@ -141,9 +152,16 @@ export async function readCatalog(cache,pair,params,signal,node){
   return reply;
 }
 
-export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys) {
+export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys,node) {
   if(!cache)return;
-  let disposed=false,away=false,inFlight;
+  let disposed=false,away=false,inFlight,registration;
+  function register(){
+    if(!node || disposed)return;
+    registration?.abort();
+    registration=new AbortController();
+    void shareCatalog(cache,node,registration.signal).catch(()=>{});
+  }
+  register();
   async function check(returning=false){
     const previous=current(),follow=previous?.saved?.follow;
     if(disposed || !idle() || (!returning && (!follow || inFlight)))return;
@@ -193,7 +211,7 @@ export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys) 
   };
   const visibility=()=>document.hidden?leave():focus();
   const refresh=()=>{if(current()?.saved?.follow)void check()};
-  const reconnect=()=>{if(current()?.saved?.follow)void check(true)};
+  const reconnect=()=>{register();if(current()?.saved?.follow)void check(true)};
   const timer=setInterval(refresh,5000);
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('blur',leave);
@@ -201,6 +219,7 @@ export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys) 
   window.addEventListener('online',reconnect);
   return Object.assign(()=>{
     disposed=true;
+    registration?.abort();
     inFlight?.abort();
     clearInterval(timer);
     document.removeEventListener('visibilitychange',visibility);

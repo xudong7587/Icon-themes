@@ -155,24 +155,24 @@ test('配对写入兼容旧小图，保留原布局，缺图时自动生成，�
   assert.equal(writes.length,3);
 });
 
-test('161 枚图标用 7 页缩略图预览，复用缓存且不影响本机 256 图标',async t=>{
-  const {preview,reads}=await fixture(t,161);
+test('162 枚图标用 7 页缩略图预览，复用缓存且不影响本机 256 图标',async t=>{
+  const {preview,reads}=await fixture(t,162);
   const query={revision:undefined,compact:true};
   assert.deepEqual(await preview(query,'denied'),{unauthorized:true});
   await assert.rejects(preview({...query,ifRevision:'stale'}),/主题已更新/);
   assert.equal(reads.length,0);
   let total=0;
-  for(let offset=0;offset<161;offset+=24){
+  for(let offset=0;offset<162;offset+=24){
     const page=await preview({...query,offset});
-    assert.equal(page.total,161);
-    assert.equal(page.icons.length,Math.min(24,161-offset));
+    assert.equal(page.total,162);
+    assert.equal(page.icons.length,Math.min(24,162-offset));
     const img=PNG.sync.read(Buffer.from(page.icons[0].src.split(',')[1],'base64'));
     assert.equal(img.width,96);assert.equal(img.height,96);
     total+=page.icons.length;
   }
-  assert.equal(total,161);
+  assert.equal(total,162);
   await preview(query);
-  assert.equal(reads.length,161);
+  assert.equal(reads.length,162);
   const local=await preview({compact:true});
   assert.equal(local.icons.length,8);
   assert.equal(PNG.sync.read(Buffer.from(local.icons[0].src.split(',')[1],'base64')).width,256);
@@ -199,7 +199,7 @@ test('补齐提醒按项目原标的收录范围检查，个人服务不误报�
     return report.missing;
   };
   const rows=db.prepare('SELECT i.id,i.title,k.key FROM items i JOIN catalog_keys k ON k.item=i.id').all();
-  assert.equal(rows.length,161);
+  assert.equal(rows.length,162);
   for(const {id,title} of rows)cards.push({ref:'link-'+id,title,previous:[],read:()=>undefined});
   const original=db.prepare("SELECT theme FROM catalog_installs WHERE slug='sun-original'").get().theme;
   db.prepare("UPDATE themes SET name='改名的原标' WHERE id=?").run(original);
@@ -272,7 +272,7 @@ test('共享目录只允许原来源和账号读取，不能扩权，随原配�
   assert.deepEqual(await share(next),denied);
 });
 
-test('配对选图目录包含新保存的 X 和另存的主题，按版本取图，不改变已有跟随',async t=>{
+test('配对选图目录包含新保存的测试电台和另存的主题，按版本取图，不改变已有跟随',async t=>{
   const {mkdtempSync,rmSync}=await import('node:fs');
   const {tmpdir}=await import('node:os');
   const {sunPanel}=await import('../sunpanel.mjs');
@@ -297,7 +297,7 @@ test('配对选图目录包含新保存的 X 和另存的主题，按版本取�
   const grant=await request('follow',{theme,revision});
   const reader='catalog-'+(await request('catalog-share')).grant;
   const shared=params=>request('catalog',params,reader);
-  const {ticket}=await sun.action('matchStart',{name:'X',description:'私有说明',themes:[theme]});
+  const {ticket}=await sun.action('matchStart',{name:'测试电台',description:'私有说明',themes:[theme]});
   const {file}=await sun.action('matchGenerate',{ticket,theme});
   assert.deepEqual((await catalog()).themes,initial);
   const {item,results}=await sun.action('matchSave',{ticket,choices:[{theme,file,index:1}]});
@@ -311,9 +311,10 @@ test('配对选图目录包含新保存的 X 和另存的主题，按版本取�
   await assert.rejects(catalog({theme,revision,indices:[0]}),/已更新/);
   const read={theme,revision:latest.revision};
   const {items}=await catalog(read);
-  assert.equal(items.length,162);
+  assert.equal(items.length,163);
+  assert.equal(items.filter(i=>i.key==='x' && i.name==='X').length,1);
   assert.ok(items.some(i=>i.key==='emby'));
-  assert.deepEqual(items.at(-1),{name:'X',key:null,hash:results[0].image});
+  assert.deepEqual(items.at(-1),{name:'测试电台',key:null,hash:results[0].image});
   const {icons}=await catalog({...read,indices:[items.length-1,0]});
   assert.equal(icons.length,2);
   assert.deepEqual(PNG.sync.read(Buffer.from(imageBytes(icons[0].split(',')[1],256))).data,

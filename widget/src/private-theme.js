@@ -29,6 +29,19 @@ function identifier(value) {
   return hash.toString(16).padStart(32,'0');
 }
 
+// Old Studio-only picks have no public key. Promote a saved key only
+// when one unambiguous project now owns the original name or alias.
+export function adoptedKeys(registry){
+  const replacements=new Map();
+  for(const [key,row] of registry){
+    for(const name of [key,row.title,...(row.aliases||[])]){
+      const legacy='custom-'+identifier(fold(name));
+      replacements.set(legacy,replacements.has(legacy) && replacements.get(legacy)!==key?null:key);
+    }
+  }
+  return replacements;
+}
+
 export function studioIdentifier(origin,profile,id) {
   return 'sun-private-'+identifier(JSON.stringify([origin,profile,id]));
 }

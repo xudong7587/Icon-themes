@@ -1,3 +1,4 @@
+import {libraryImage} from './default-library.js';
 import {readIconBinding,validKey,validTheme} from '../../scripts/catalog-binding.mjs';
 
 // Sun-Panel 2.0.2 renders its add/edit dialog outside .sun-main. Limit the
@@ -38,6 +39,7 @@ async function iconAddress({src,themeId,key,alternate}) {
         !/^https?:$/.test(uri.protocol) || !asset)
       throw Error('图标地址不属于当前主题');
     if (alternate) binding.set('alt',asset[1]);
+    src=libraryImage('icons/'+asset[1]+'.webp') || src;
   }
   const image=new Image();
   image.src=src;

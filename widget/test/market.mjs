@@ -48,7 +48,8 @@ try{
   browser=await chromium.launch({headless:true});
   for(const dock of [false,true]){
     const config=JSON.parse(archives.get(dock).zip.readAsText('app.json'));
-    assert.deepEqual(config.permissions,['iframe','network']);
+    assert.deepEqual(config.permissions,['iframe','dataNode','network']);
+    assert.deepEqual(config.dataNodes,{iconCatalog:{scope:'user',isPublic:false}});
     assert.deepEqual(config.networkDomains,['raw.githubusercontent.com']);
     const mode=dock?'dock':'standard';
     const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1440,height:940}});
@@ -64,6 +65,7 @@ try{
     await page.exposeFunction('requestMarket',async options=>{
       const target=options.request.targetUrl;
       assert.deepEqual(options,{request:{targetUrl:target,method:'GET'}});
+      if(target==='https://raw.githubusercontent.com/'+repo+'/icon-library/index.json')return {status:404};
       calls.push(target);
       if(failure==='offline')throw Error('offline');
       const value=target===indexURL(repo)?index:read(target);
