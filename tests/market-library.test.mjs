@@ -177,3 +177,30 @@ test('错误复用旧摘要时拒绝把缓存图稿当作另一套主题',async 
   await assert.rejects(market('install',{slug:forged.id}),/校验/);
   assert.equal(stored.length,0);
 });
+
+test('工作室作者页只读已收录的仓库介绍，合并并发读取并拒绝已撤回的主题',async t=>{
+  const {market,publish,calls,files,stored,state}=fixture(t);
+  const entry=publish();
+  const result=await market('market');
+  const creator=result.themes[1].creator;
+  assert.equal(result.themes[0].creator,undefined);
+  assert.deepEqual(creator,{id:'fixture',name:'公开作者',repo:'fixture/harbor',url:'https://github.com/fixture/harbor',bio:''});
+  const profileURL=entry.url.replace('theme.json','author.json');
+  files.set(profileURL,{schema:1,bio:'海边的玻璃'});
+  const req=()=>market('market',{slug,profile:true,url:'https://untrusted.invalid'});
+  const [a,b]=await Promise.all([req(),req()]);
+  assert.equal(a.profile.bio,'海边的玻璃');
+  assert.deepEqual(a,b);
+  assert.deepEqual(calls,[index,profileURL]);
+  assert.equal(stored.length,0);
+  files.delete(profileURL);
+  assert.deepEqual(await req(),{profile:creator});
+  let unblock,started;
+  const entered=new Promise(resolve=>{started=resolve});
+  state.delay=url=>url===profileURL?new Promise(resolve=>{unblock=resolve;started()}):null;
+  const pending=req();await entered;
+  files.set(index,{schema:1,themes:[]});await market('market');
+  unblock();
+  await assert.rejects(pending,/已变更/);
+  await assert.rejects(req(),/主题不存在/);
+});

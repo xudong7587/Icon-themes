@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {PNG} from 'pngjs';
 import {keywords,checkPng,loadCatalog,readManifest} from './catalog.mjs';
+import {authorBio,readAuthor} from './catalog-authors.mjs';
 import {canonical,checkIndex,checkSummary,imageBytes,pinnedURL,readParts,readPreview,summary} from './catalog-market.mjs';
 
 export {hash,readGitHub,validateArtwork};
@@ -60,6 +61,7 @@ export function writeTheme(out,metadata,icons){
   try{
     parts.forEach((p,n)=>save('part-'+n+'.json',p));
     save('theme.json',manifest);
+    if(metadata.bio!==undefined)save('author.json',{schema:1,bio:authorBio(metadata.bio)});
   }catch(e){rmSync(out,{recursive:true,force:true});throw e;}
   return manifest;
 }
@@ -113,6 +115,8 @@ if(import.meta.main || fileURLToPath(import.meta.url)===process.argv[1]){
   const [action,url,out]=process.argv.slice(2);
   if(action==='--review' && url && process.argv.length<=5) {
     const entry=await review(url,readGitHub,out);
+    const profile=await readAuthor(entry,readGitHub);
+    console.error('作者仓库',profile.repo,profile.bio);
     console.log(JSON.stringify(entry,null,2));
   } else if(action==='--check' && !url){
     const index=readManifest(fileURLToPath(new URL('../market/index.json',import.meta.url)));

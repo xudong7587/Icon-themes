@@ -56,3 +56,13 @@
  .market-view .market-filters{gap:2px}
  .market-view .market-filter{padding-inline:6px}
 }
+.market-view .market-author{margin:0 0 20px;padding:0 0 18px;border-bottom:1px solid var(--m-rule)}
+.market-view .market-author>.market-filter{margin-inline-start:-10px}
+.market-view .market-author-title,.market-view .market-repos{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap;overflow-wrap:anywhere}
+.market-view .market-author h2{font-size:clamp(21px,3.8cqw,26px);font-weight:650;letter-spacing:-.02em}
+.market-view .market-author-title span,.market-view .market-author p{color:var(--text-2)}
+.market-view .market-author p:not(:empty){margin:5px 0;max-width:62ch}
+.market-view .market-repos a,.market-view .market-by{display:inline-flex;align-items:center;overflow-wrap:anywhere;font-size:13px;padding:0;color:var(--accent);text-decoration:none;min-height:30px}
+.market-view .market-by{max-width:100%;text-align:left;line-height:1.4;justify-content:flex-start}
+.market-view :is(.market-by,.market-repos a):hover{text-decoration:underline}
+@media(pointer:coarse){.market-view .market-by,.market-view .market-repos a{min-height:44px}}

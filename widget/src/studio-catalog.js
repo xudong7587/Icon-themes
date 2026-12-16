@@ -1,5 +1,5 @@
 import {onLibraryChange} from './default-library.js';
-import {catalogAccess,readCatalog} from './studio-writes.js';
+import {catalogAccess,onStudioChange,readCatalog} from './studio-writes.js';
 import {editorItems,studioIdentifier,withAlternatives} from './private-theme.js';
 
 // A Studio installation of a bundled theme occupies that theme's slot.
@@ -75,38 +75,32 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
   }
   function clear(){
     stopLoading();
-    poll?.abort();
     list=[];
     signature=stamp=pair=undefined;
     report('unpaired');
-    publish(list);
+    publish(list,true);
   }
   async function check(){
     if(closed || document.hidden || poll)return;
     const job=poll=new AbortController();
     let delay=3000;
     try{
+      // Re-evaluate both the local preference and the shared reader after
+      // every long poll. Two containers may have identical theme revisions.
+      const account=await catalogAccess(cache,node);
+      if(job.signal.aborted)return;
+      if(pair && (!account || pair.studio!==account.studio || pair.profile!==account.profile || pair.grant!==account.grant))clear();
+      if(closed || job.signal.aborted)return;
+      if(!account){report('unpaired');return}
       if(!pair){
-        const account=await catalogAccess(cache,node);
-        if(job.signal.aborted)return;
-        if(!account){report('unpaired');return}
         pair=account;
         report('checking');
       }
       const since=stamp;
       stamp=undefined; // After a timeout, ask for an immediate snapshot.
-      let result=await readCatalog(cache,pair,{since},job.signal,node);
-      if(result?.unpaired && pair?.grant && !job.signal.aborted){
-        // A different paired device can renew a revoked or expired reader.
-        const local=await catalogAccess(cache,node,true);
-        if(job.signal.aborted)return;
-        if(local){
-          pair=local;
-          result=await readCatalog(cache,pair,{},job.signal,node);
-        }
-      }
+      const result=await readCatalog(cache,pair,{since},job.signal,node);
       if(job.signal.aborted)return;
-      if(result?.unpaired){clear();return}
+      if(result?.unpaired){clear();if(result.changed && !closed)resume();return}
       if(!Array.isArray(result?.themes))throw Error();
       const next=JSON.stringify(result.themes);
       if(signature!==next){
@@ -189,7 +183,12 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
       const defaults=indexed?[...bundledKeys]:local?.items.map(item=>item.key);
       const result=await readCatalog(cache,pair,{theme:remote,revision,defaults,known:[...known,...reuse.keys()].slice(0,4096)},job.signal,node);
       if(job.signal.aborted)return;
-      if(result?.unpaired){clear();return}
+      if(result?.unpaired){
+        poll?.abort();
+        clear();
+        if(result.changed && !closed)resume();
+        return;
+      }
       if(result?.stale){
         failed.add(theme);
         resume();
@@ -226,6 +225,15 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
     poll=stamp=undefined;
     void check();
   }
+  const unwatch=onStudioChange(reset=>{
+    if(closed)return;
+    if(reset){
+      clearTimeout(timer);
+      poll?.abort();
+      poll=undefined;
+      clear();
+    }else resume();
+  });
   const unsubscribe=onLibraryChange(()=>{
     indexLocal();
     stopLoading();
@@ -242,6 +250,7 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
   return {select,all,resume,close(){
     closed=true;
     unsubscribe();
+    unwatch();
     poll?.abort();
     stopLoading();
     clearTimeout(timer);

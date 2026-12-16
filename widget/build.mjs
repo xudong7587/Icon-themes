@@ -8,11 +8,12 @@ import {appConfig} from './config/app.config.js';
 import {components} from './config/components.config.js';
 import sharp from 'sharp';
 import {assetBytes, loadCatalog, keywords} from '../scripts/catalog.mjs';
+import {officialRepo} from '../scripts/catalog-official.mjs';
 import {indexURL} from '../scripts/catalog-market.mjs';
 import {previousBuiltins,earlierBuiltins} from '../scripts/catalog-previous.mjs';
 
 const apiVersion = JSON.parse(readFileSync('node_modules/@sun-panel/micro-app/package.json')).version;
-const repo=process.argv.includes('--offline')?'':process.env.MARKET_REPO??'xudong7587/Icon-themes';
+const repo=process.argv.includes('--offline')?'':process.env.MARKET_REPO??officialRepo;
 if(repo)indexURL(repo);
 // An optional shortcut for a private deployment. It never configures the
 // iframe, makes a request or changes the user's selected theme source.

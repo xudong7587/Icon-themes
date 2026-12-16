@@ -275,6 +275,54 @@ try{
     }
     return true;
   }),true);
+  // The author page groups approved themes from the same repository owner.
+  // A second maintainer can share the display name without being merged.
+  const size=page.viewportSize();
+  await page.evaluate(async()=>{
+    const root=document.createElement('section');root.id='creator-test';
+    root.style.cssText='position:fixed;inset:0;overflow:auto;z-index:9999;background:var(--bg,#eee);padding:16px';document.body.append(root);
+    const icons=[...document.querySelectorAll('.market-item:first-child img')].map((img,i)=>({src:img.src,name:'图标'+i,key:'item'+i,aliases:[]}));
+    const make=(id,repo,slug,name)=>({community:true,name,slug,entries:icons,author:'拾光',category:'玻璃',
+      creator:{id,name:'拾光',repo,url:'https://github.com/'+repo,bio:''}});
+    const themes=[make('studio','Studio/icons','sun-islands','晴屿'),make('studio','Studio/frost','sun-winter','薄雾'),
+      make('elsewhere','Elsewhere/blue','sun-blue','海蓝')];
+    root.load=authorId=>window.mountMarket(root,{authorId,onOpen(){},request:async(op,data)=>{
+      if(!data.slug)return {marketRepo:'fixture/market',themes};
+      if(op==='install')return {id:85};
+      if(data.profile)return {profile:{...themes.find(t=>t.slug===data.slug).creator,bio:'日常使用的图标与轻柔的光。'}};
+      return data.preview?{samples:icons}:{entries:icons};
+    }});
+    await root.load();
+  });
+  const panelAuthor=by('#creator-test');
+  try{
+    const search=panelAuthor.getByRole('searchbox');
+    await search.fill('晴屿');
+    const first=panelAuthor.locator('.market-by').first();
+    await first.click();
+    await panelAuthor.getByText('日常使用的图标与轻柔的光。').waitFor();
+    assert.equal(await panelAuthor.locator('.market-item:visible').count(),2);
+    assert.equal(await panelAuthor.locator('.market-repos a').count(),2);
+    assert.equal(await panelAuthor.locator('.market-by:visible').count(),0);
+    assert.equal(await panelAuthor.locator('.market-repos a').first().getAttribute('href'),'https://github.com/Studio/icons');
+    for(const width of [1440,390,320]){
+      await page.setViewportSize({width,height:810});
+      assert.equal(await panelAuthor.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+      if(width!==320)await capture('studio-author-'+width);
+    }
+    await search.fill('薄雾');
+    await panelAuthor.getByRole('button',{name:'预览市场主题 薄雾'}).click();
+    await panelAuthor.locator('.market-detail .market-cta').click();
+    await panelAuthor.locator('.market-detail [data-added]').waitFor();
+    await panelAuthor.getByText('返回作者页',{exact:false}).click();
+    assert.equal(await search.inputValue(),'薄雾');
+    await panelAuthor.getByText('返回市场',{exact:false}).click();
+    assert.equal(await search.inputValue(),'晴屿');
+    assert.ok(await first.evaluate(n=>n===document.activeElement));
+    await panelAuthor.evaluate(r=>r.load('Elsewhere'));
+    assert.equal(await panelAuthor.locator('.market-item:visible').count(),1);
+    assert.equal(await panelAuthor.locator('.market-item:visible h3').innerText(),'海蓝');
+  }finally{await panelAuthor.evaluate(n=>n.remove());await page.setViewportSize(size)}
   const toggle=button('投稿主题'),manifest=page.getByLabel('公开主题清单链接');
   const next=by('.market-submit a'),rev='ab02'.repeat(10);
   const url='https://github.com/alice/my.theme/blob/'+rev+'/themes/sun_tide-1/theme.json';

@@ -1,6 +1,7 @@
 // The versioned catalog is read-only. Each installation owns an editable copy.
 import {sunThemeOrder,loadCatalog,assetBytes,normalizeKeyword,keywords,matchSuggestions} from './scripts/catalog.mjs';
 import {canonical,checkIndex,indexURL,readParts,readPreview} from './scripts/catalog-market.mjs';
+import {authorFor,readAuthor} from './scripts/catalog-authors.mjs';
 import {hash,readGitHub,validateArtwork} from './scripts/catalog-share.mjs';
 import {PNG} from 'pngjs';
 import {bundledAdditions} from './scripts/catalog-updates.mjs';
@@ -79,6 +80,14 @@ function community(repo,registry,reserved,read){
       return manifest;
     });
   }
+  function profile(entry){
+    return run('profile:'+identity(entry),async()=>{
+      checkCurrent(entry);
+      const value=await readAuthor(entry,read);
+      checkCurrent(entry);
+      return value;
+    });
+  }
   async function download(entry){
     checkCurrent(entry);
     const key=identity(entry);
@@ -104,7 +113,7 @@ function community(repo,registry,reserved,read){
       return icons;
     });
   }
-  return {index,currentIndex,find,preview,download,checkCurrent};
+  return {index,currentIndex,find,preview,download,checkCurrent,profile};
 }
 export function library({db,nas,storeFile,picture,items,bundles=catalog(),marketRepo=process.env.MARKET_REPO||'',read=readGitHub}){
   const available=bundles.filter(t=>t.platform===(nas?'nas':'sun'));
@@ -326,6 +335,9 @@ export function library({db,nas,storeFile,picture,items,bundles=catalog(),market
   const remoteEntries=t=>t.keys.map(key=>describeIcon(registry.get(key)));
   async function remote(op,data){
     const entry=await online.find(data.slug);
+    if(op==='market' && data.profile===true){
+      return {profile:await online.profile(entry)};
+    }
     if(op==='install'){
       const {installed,update}=describe(entry);
       if(installed&&!update)return {id:installed};
@@ -353,7 +365,7 @@ export function library({db,nas,storeFile,picture,items,bundles=catalog(),market
     const result={marketRepo,themes:available.map(t=>({...describe(t),entries:localEntries(t)}))};
     if(!online)return result;
     return online.index().then(list=>{
-      for(const t of list)result.themes.push({...describe(t),community:true,entries:remoteEntries(t),samples:[]});
+      for(const t of list)result.themes.push({...describe(t),community:true,creator:authorFor(t),entries:remoteEntries(t),samples:[]});
       return result;
     },error=>({...result,marketWarning:error.message}));
   }

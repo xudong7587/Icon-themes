@@ -150,3 +150,21 @@ output {display:block;margin-top:8px}
 .library[data-market] .compact{grid-template-columns:repeat(4,minmax(0,1fr))}
 .library[data-market] .shelves{grid-template-columns:repeat(auto-fill,minmax(min(100%,272px),1fr));gap:21px 16px}
 .library[data-market] article[data-selected] .sample{outline:2px solid #c1dcff;outline-offset:-2px}
+
+/* The author view uses the same gallery and application controls as the market. */
+.library[data-market] .title span,.book-title .creator-link span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.book-title .creator-link:not(.title){width:auto;max-width:44%;padding-inline:6px;color:var(--pale);font-size:13px}
+.book-title .creator-link span{text-decoration:underline;text-underline-offset:3px}
+.library[data-author] .lead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:3px}
+.library[data-author] .filter{margin-top:0;width:230px}
+.library[data-author] .back{flex:none;white-space:nowrap}
+.library[data-author] h2{font-size:21px}
+.creator-info{color:var(--pale);padding:0 5px 14px;overflow-wrap:anywhere}
+.creator-info p{margin:3px 0 2px;font-size:14px;line-height:1.55;max-width:60em;user-select:text}
+.creator-info div{display:flex;align-items:center;flex-wrap:wrap;column-gap:2px}
+.creator-info a{max-width:100%;color:inherit;text-decoration:underline;text-underline-offset:3px}
+@container(max-width:585px){
+  .library[data-author] .filter{width:100%}
+  .library[data-author] h2{font-size:18px}
+  .creator-info{padding-bottom:8px}
+}

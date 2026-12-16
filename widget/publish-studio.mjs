@@ -4,12 +4,12 @@ import {createHash} from 'node:crypto';
 import {readFileSync,lstatSync,realpathSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {officialRepo,libraryBranch as branch,officialOwnerId} from '../scripts/catalog-official.mjs';
 import {canonical} from '../scripts/catalog-market.mjs';
 import {validKey} from '../scripts/catalog-binding.mjs';
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-const branch='icon-library';
-const remote='https://github.com/xudong7587/Icon-themes.git';
+const remote='https://github.com/'+officialRepo+'.git';
 const hash=s=>typeof s==='string' && /^[a-f0-9]{64}$/.test(s);
 function check(ok){if(!ok)throw Error('请检查图标分支、待发布文件及 Git 工作区')}
 
@@ -55,19 +55,26 @@ function publish(){
   const status=()=>git('status','--porcelain','--untracked-files=all');
   check(realpathSync(git('rev-parse','--show-toplevel'))===dir && git('branch','--show-current')===branch &&
     git('remote','get-url','origin')===remote && git('remote','get-url','--push','--all','origin')===remote && !status());
-  git('pull','--ff-only','origin',branch);
-  check(git('rev-parse','HEAD')===git('rev-parse','FETCH_HEAD') && !status());
+  // Author preview remains local. A publish must use the authenticated
+  // owner's GitHub CLI identity for both the check and the push.
+  const preview=flags.includes('--dry-run');
+  if(!preview){
+    const owner=execFileSync('gh',['api','--hostname','github.com','user','--jq','.id'],{encoding:'utf8'}).trim();
+    if(owner!==String(officialOwnerId))throw Error('只有官方图库所有者可以发布。第三方主题请使用工作室导出和市场投稿');
+  }
+  if(!preview)git('pull','--ff-only','origin',branch);
+  if(!preview)check(git('rev-parse','HEAD')===git('rev-parse','FETCH_HEAD') && !status());
   const index=()=>JSON.parse(readFileSync(join(dir,'index.json')));
   const before=index();
   execFileSync(process.execPath,[fileURLToPath(new URL('./from-studio.mjs',import.meta.url)),resolve(data),dir,...flags],
     {stdio:'inherit'});
   const changes=status();
-  if(!changes)return;
+  if(preview || !changes)return;
   const {files,keys}=additions(dir,before,index(),changes.split('\n'));
   git('add','--',...files);
   check(git('diff','--cached','--name-only').split('\n').sort().join()===files.sort().join());
   git('commit','-m','Add SunPanel artwork for '+keys.join(', '));
-  git('push','origin','HEAD:refs/heads/'+branch);
+  git('-c','credential.helper=','-c','credential.helper=!gh auth git-credential','push',remote,'HEAD:refs/heads/'+branch);
   console.log('图标库已发布',git('rev-parse','HEAD'));
 }
 if(import.meta.main || resolve(process.argv[1]??'')===fileURLToPath(import.meta.url)){

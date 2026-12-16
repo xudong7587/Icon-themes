@@ -231,9 +231,15 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
     localOnly:{label:'工作室已连接 · 账号共享暂不可用'},
     offline:{label:'工作室暂时不可用',hint:'暂时无法同步最新图标，连接恢复后会自动重试。'}
   };
-  let connection;
-  const sync=watchCatalog(cache,themes,registry,list=>{
+  let connection,sourceVersion=0;
+  const sync=watchCatalog(cache,themes,registry,(list,reset)=>{
     catalog=list;
+    if(reset){
+      sourceVersion++;
+      current=themes.find(t=>t.id===(current?.base||current?.id)) || writtenTheme(themes,sources);
+      const base=themes.find(t=>t.id===(state.theme.base||state.theme.id));
+      state=editorState(base || current || themes[0],state);
+    }
     if(!state.busy && mount.isConnected)refresh(true);
   },key=>{
     if(connection===status[key])return;
@@ -258,8 +264,8 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
   const changed=onLibraryChange(()=>{if(!state.busy && mount.isConnected)refresh(true)});
   const unsubscribe=subscribe(()=>{
     const restored=appliedTheme();
-    if(!restored || restored===current || state.busy)return;
-    current=restored;
+    if(restored===current || state.busy)return;
+    current=restored || writtenTheme(themes,sources);
     refresh();
   });
   const resetScroll=()=>{
@@ -274,12 +280,14 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
   };
   const pick=async (item,alternate)=>{
     if(state.busy)return;
+    const start=sourceVersion;
     state.busy=true;state.message='正在填入图标…';draw();
     try{
       await onSelect({src:imageURL(item,asset,alternate),alternate:!!alternate,key:item.key,name:item.name,
-        themeId:alternate && state.theme.base || item.owner || state.theme.base || state.theme.id,isOpen:()=>mount.isConnected&&modal.open});
-      close();
+        themeId:alternate && state.theme.base || item.owner || state.theme.base || state.theme.id,isOpen:()=>start===sourceVersion&&mount.isConnected&&modal.open});
+      if(start===sourceVersion)close();
     }catch(error){
+      if(start!==sourceVersion)return;
       state.busy=false;
       state.message=error.message||'无法填入图标，请重新选择';
       if(mount.isConnected){refresh();draw()}

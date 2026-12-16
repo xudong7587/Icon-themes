@@ -3,8 +3,8 @@ import {makeOrder} from './order.js';
 import {desktop} from './desktop.js';
 import {subscribe,changeTheme,selectedTheme,themes,appliedTheme,studioSelection,needsReapply} from './local-theme.js';
 import {watchCatalog} from './studio-catalog.js';
-import {enabled,catalog,observePreviews,registry} from './community.js';
-import {rememberPair,observePanel} from './studio-writes.js';
+import {enabled,catalog,observePreviews,registry,authorProfile} from './community.js';
+import {rememberPair,observePanel,selectStudio,studioChanged} from './studio-writes.js';
 import {SunPanelPageElement} from '@sun-panel/micro-app';
 import {html, render, css, nothing} from 'lit';
 import * as icons from './icons.js';
@@ -176,7 +176,8 @@ export class StudioPanel {
   };
   persist() {
     this.widths={...this.widths,[this.toolbar?'toolbarWidth':'width']:this.width};
-    this.cache?.set('panel-v2', {studio:this.studio, ...this.widths, names:!!this.names, mode:this.preferLocal?'local':'studio', profile:this.profile}).catch(() => {});
+    this.cache?.set('panel-v2', {studio:this.studio, ...this.widths, names:!!this.names, mode:this.preferLocal?'local':'studio', profile:this.profile})
+      .then(()=>studioChanged(this.cache)).catch(() => {});
   }
   send(type, data = {}) {
     if (this.studio) this.frame?.contentWindow?.postMessage({type, ...data}, this.studio);
@@ -194,6 +195,35 @@ export class StudioPanel {
     this.query=this.localError='';
     this.draw();
   };
+  visitAuthor(theme) {
+    // Keep the original market separate from the author's own searchable
+    // list. Detail navigation already has its own scroll and query state.
+    const previous=this.author;
+    if(theme){
+      if(!theme.creator || this.busy || this.refreshing)return;
+      this.author={creator:theme.creator,theme:theme.id,query:this.query,category:this.category,
+        offset:this.root.querySelector('.books')?.scrollTop || 0};
+      const view=this.author;
+      authorProfile(theme,this.network).then(creator=>{
+        if(!this.destroyed && this.author===view && creator.bio){
+          view.creator=creator;
+          this.draw();
+        }
+      });
+    }else{
+      this.author=this.busy=undefined;
+    }
+    this.localError='';
+    this.query=previous?.query || '';
+    this.category=previous?.category || '';
+    this.draw();
+    const books=this.root.querySelector('.books');
+    if(!books)return;
+    books.scrollTop=previous?.offset || 0;
+    const focus=previous?[...books.querySelectorAll('.creator-link')].find(b=>b.dataset.theme===previous.theme)
+      :this.root.querySelector('.back');
+    focus?.focus({preventScroll:true});
+  }
   inspect(theme) {
     if (this.review) return this.closeReview();
     const previous=this.detail;
@@ -210,11 +240,12 @@ export class StudioPanel {
       [...books.querySelectorAll('.sample')].find(button=>button.dataset.theme===previous?.id);
     focus?.focus({preventScroll:true});
   }
-  get expanded() {return !!(this.full || this.overview || this.detail || this.review)}
+  get expanded() {return !!(this.full || this.overview || this.detail || this.review || this.author)}
   dismiss = () => {
     if (this.settings) return this.toggleSettings();
     if (this.overview) return this.send('picker-overview',{open:false});
     if (this.detail || this.review) return this.inspect();
+    if (this.author) return this.visitAuthor();
     if (this.market) return this.toggleMarket();
     if (this.full) return this.toggleFull();
     this.close?.();
@@ -461,9 +492,10 @@ export class StudioPanel {
   connect = next => {
     const same=!this.local && next===this.studio;
     if(this.studio!==next && appliedTheme()?.private)changeTheme('',this.cache).catch(()=>{});
+    if(this.studio!==next)selectStudio(this.cache,next,this.profile);
     this.studio=next;
     this.local=this.preferLocal=this.fallback=this.settings=false;
-    this.review=this.busy=this.detail=this.match=undefined;
+    this.author=this.review=this.busy=this.detail=this.match=undefined;
     this.studioError='';
     this.localError=this.query=this.category='';
     if(!same){this.market=false;this.waitForStudio()}
@@ -484,7 +516,7 @@ export class StudioPanel {
     clearTimeout(this.connectionTimer);
     this.preferLocal=this.local=true;
     this.fallback=false;
-    this.review=this.detail=this.busy=this.match=undefined;
+    this.author=this.review=this.detail=this.busy=this.match=undefined;
     this.studioError='';
     this.localError=this.query=this.category='';
     this.settings=this.market=this.overview=this.ready=this.responded=false;
@@ -493,6 +525,7 @@ export class StudioPanel {
     else this.draw();
   };
   toggleMarket = () => {
+    this.author=undefined;
     if(this.review)this.closeReview();
     if (!this.local){
       this.detail=this.match=undefined;
@@ -602,6 +635,7 @@ export class StudioPanel {
           ${this.ready ? html`<button type="button" @click=${() => {
             this.settings=false;
             if(appliedTheme()?.private)changeTheme('',this.cache).catch(()=>{});
+            selectStudio(this.cache,this.studio,this.profile,true);
             this.draw();this.send('picker-unpair')
           }}>取消配对</button>` : nothing}
           </div>

@@ -263,3 +263,15 @@ test('市场公开模式拒绝必备图稿重复或损坏，不得退回原图�
   assert.match(run('--market',...base).stderr,/校验不通过/);
   assert.ok(!existsSync(out));
 });
+
+test('作者简介可独立发布，旧版清单保持兼容，拒绝附带外部链接的简介', t => {
+  const {run,out} = fixture(t,{full:true,smallOnly:true});
+  for(const bad of ['<img src=x>', 'https://example.invalid', 'a'.repeat(161)]) {
+    assert.equal(run('--market',...base,'--bio',bad).status,1);
+    assert.ok(!existsSync(out));
+  }
+  const result=run('--market',...base,'--bio','纸与光的图标集');
+  assert.equal(result.status,0,result.stderr);
+  assert.deepEqual(readManifest(join(out,'author.json')),{schema:1,bio:'纸与光的图标集'});
+  assert.equal(Object.hasOwn(readManifest(join(out,'theme.json')),'bio'),false);
+});

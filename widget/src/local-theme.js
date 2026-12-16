@@ -7,8 +7,8 @@ import {mergeProjects,watchCatalog} from './studio-catalog.js';
 import {privateTheme,adoptedKeys} from './private-theme.js';
 import {artworkLookup,revisedAlternate} from './chooser-state.js';
 import {readIconBinding,readStudioIcon} from '../../scripts/catalog-binding.mjs';
-import {watchStudioWrites} from './studio-writes.js';
-import {readStudio,saveStudio} from './studio-cache.js';
+import {onStudioChange,watchStudioWrites} from './studio-writes.js';
+import {readStudio,saveStudio,StudioChanged} from './studio-cache.js';
 export const themes = __LOCAL_THEMES__;
 let artworkKey=artworkLookup(themes),adopted=adoptedKeys(registry),stopLibrary;
 export const canonicalKey=key=>adopted.get(key)||key;
@@ -74,7 +74,7 @@ function showFullIcons() {
   document.head.append(iconStyle);
 }
 let current = '', version = 0;
-let afterWrite=0,stopChecking,legacyProfile;
+let afterWrite=0,stopChecking,stopSelection,studioVersion=0,legacyProfile;
 export const needsReapply=profile=>!!profile && legacyProfile===profile;
 let active,extension;
 let overrides=new Map(), candidates=[];
@@ -330,8 +330,9 @@ function watchSelection(theme) {
   const api=clients.values().next().value?.spCtx?.api;
   const start=version;
   let previous;
-  const reader=watchCatalog(api?.localCache?.user,themes,registry,list=>{
+  const reader=watchCatalog(api?.localCache?.user,themes,registry,(list,reset)=>{
     if(extension!==reader || version!==start)return;
+    if(reset && active!==base)clearIcons();
     const match=list.find(t=>base?t.base===base.id:t.id===theme.id);
     if(!match){
       if(!base || active!==base)install(base,{result:overrides},afterWrite,!!base);
@@ -393,9 +394,10 @@ export async function changeTheme(id,cache,community,observe=true) {
   const theme = findTheme(id) || ((community?.saved || community?.remote && community.ready) && community.id===id ? community : undefined);
   if (id && !theme) throw Error('未找到内置主题');
   if (id && !clients.size) throw Error('请先将 Icon-themes 小部件添加到导航页');
-  const stamp=++version;
+  const stamp=++version,start=studioVersion;
+  const stale=()=>stamp!==version || (theme?.private || theme?.remote) && start!==studioVersion;
   const choices=await readChoices(theme,cache);
-  if(stamp!==version)return;
+  if(stale())return;
   const baseline=latestWrite();
   // Publish the new selection before marking it applied. In particular a
   // reload immediately after restoring originals must never revive a skin.
@@ -404,8 +406,11 @@ export async function changeTheme(id,cache,community,observe=true) {
     if (!cache) throw Error();
     const choice=theme?.saved || id;
     await saveStudio(cache,cacheKey,choice && baseline ? {afterWrite:baseline,choice} : choice);
-  } catch {stored=false}
-  if(stamp!==version)return;
+  } catch(error){
+    if(error instanceof StudioChanged)throw error;
+    stored=false;
+  }
+  if(stale())return;
   install(theme,choices,baseline,false,observe);
   if(!stored)throw Error('已在当前页面生效，但浏览器未能保存偏好');
 }
@@ -415,7 +420,7 @@ export function attachCard(card) {
   if (clients.size !== 1) return;
   beginRestore();
   showFullIcons();
-  stopLibrary=maintainLibrary(card.spCtx?.api,__MARKET_REPO__,baseline,themes,registry,()=>{
+  stopLibrary=maintainLibrary(card.spCtx?.api,Boolean(__MARKET_REPO__),baseline,themes,registry,()=>{
     artworkKey=artworkLookup(themes);
     adopted=adoptedKeys(registry);
     const base=active && findTheme(active.base || active.id);
@@ -425,7 +430,15 @@ export function attachCard(card) {
       !base.items.some(i=>i.key===canonicalKey(item.key))));
     install({...active,items},{result:overrides},afterWrite,true);
   });
-  const started = version;
+  const started=version,source=studioVersion;
+  stopSelection=onStudioChange(reset=>{
+    if(!reset)return;
+    studioVersion++;
+    legacyProfile=undefined;
+    // The ordinary bundled overlay is already watched by watchSelection.
+    // A saved private snapshot, however, has no inventory subscription.
+    if(active?.private || active?.remote)install(findTheme(active.base),{result:overrides},afterWrite);
+  });
   const cache = card.spCtx?.api?.localCache?.user;
   stopChecking=watchStudioWrites(cache,latestWrite,appliedTheme,async(previous,data,valid)=>{
     const stamp=version;
@@ -452,6 +465,7 @@ export function attachCard(card) {
     const id=baseline?saved.choice:saved;
     const theme=await readTheme(id,cache);
     const choices=await readChoices(theme,cache);
+    if((theme?.remote || theme?.private) && source!==studioVersion)return;
     if (version === started && clients.size && theme) {
       install(theme,choices,baseline);
       if(theme.saved?.follow)stopChecking?.refresh();
@@ -464,6 +478,7 @@ export function detachCard(card) {
   clients.delete(card);
   if (!clients.size) {
     stopChecking?.();stopChecking=undefined;
+    stopSelection?.();stopSelection=undefined;
     iconStyle?.remove(); iconStyle = undefined;
     install();
     stopLibrary?.();stopLibrary=undefined;

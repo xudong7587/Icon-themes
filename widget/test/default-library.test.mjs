@@ -13,7 +13,7 @@ const hash=row=>createHash('sha256').update(canonical(row)).digest('hex');
 const repo='fixture/market';
 function memory(){
   const data=new Map();
-  return {get:async key=>structuredClone(data.get(key)),set:async(k,v)=>data.set(k,structuredClone(v))};
+  return {data,get:async key=>structuredClone(data.get(key)),set:async(k,v)=>data.set(k,structuredClone(v))};
 }
 test('按本地日历每天凌晨 3 点检查一次，跨页复用记录，错过后仅补当天',async()=>{
   const time=(day,hour,min=0)=>new Date(2026,11,day,hour,min).getTime();
@@ -66,6 +66,7 @@ test('只下载变更的项目，坏分片不覆盖，断网可恢复，拒绝�
   function open(){
     const network={async request({request:{targetUrl,method}}){
       assert.equal(method,'GET');
+      assert.ok(targetUrl.startsWith('https://raw.githubusercontent.com/xudong7587/Icon-themes/icon-library/'));
       calls.push(targetUrl);
       return {status:200,data:JSON.stringify(targetUrl.endsWith('index.json')?index:body)};
     }};
@@ -75,6 +76,7 @@ test('只下载变更的项目，坏分片不覆盖，断网可恢复，拒绝�
   await client.refresh();assert.equal(calls.length,1);assert.equal(seen.length,0);
   index={...baseline,version:2,projects:{...baseline.projects,fixture:hash(next)}};
   await client.refresh();
+  assert.ok(cached.data.has('default-library-v1:xudong7587/Icon-themes'));
   assert.equal(calls.length,3);assert.ok(calls.at(-1).endsWith('/projects/'+hash(next)+'.json'));
   assert.deepEqual(seen.at(-1),[next]);
   await client.refresh();assert.equal(calls.length,4);

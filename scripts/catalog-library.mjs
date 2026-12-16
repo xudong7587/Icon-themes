@@ -2,7 +2,8 @@
 // The extra PNG is needed for Studio's export/write-back path only.
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {canonical,indexURL} from './catalog-market.mjs';
+import {libraryRoot as root} from './catalog-official.mjs';
+import {canonical} from './catalog-market.mjs';
 import {validKey} from './catalog-binding.mjs';
 import {checkedWebp} from './catalog-variants.mjs';
 import {checkPng,keywords,normalizeKeyword,sunThemeOrder,loadCatalog} from './catalog.mjs';
@@ -42,10 +43,8 @@ function validate(p,key,hash){
   return text;
 }
 
-export function sharedLibrary({db,searchApps,storeFile,resolveItem,picture,repo=process.env.MARKET_REPO,
+export function sharedLibrary({db,searchApps,storeFile,resolveItem,picture,enabled=Boolean(process.env.MARKET_REPO),
   read=async url=>JSON.parse(await bytes(url,limit)),download=url=>bytes(url,393216),now=Date.now}){
-  const official=repo?.toLowerCase()==='xudong7587/icon-themes';
-  const root=official && indexURL(repo).replace('/main/market/index.json','/icon-library/');
   db.exec('CREATE TABLE IF NOT EXISTS catalog_library(key TEXT PRIMARY KEY,sha TEXT,entry TEXT)');
   const base=keywords(), known=new Map(), images=new Map();
   const bundled=new Map(loadCatalog().filter(t=>sunThemeOrder.includes(t.id))
@@ -117,7 +116,7 @@ export function sharedLibrary({db,searchApps,storeFile,resolveItem,picture,repo=
     }
   }
   async function refresh(){
-    if(!root)return 0;
+    if(!enabled)return 0;
     const index=await read(root+'index.json');
     check(index.schema===1 && Number.isSafeInteger(index.version) && index.version>0);
     const entries=Object.entries(index.projects);

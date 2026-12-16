@@ -345,9 +345,9 @@ async function showGaps(current,gaps,list){
  });
  gaps.append(line,open);gaps.hidden=false;
 }
-async function market(){
+async function market(authorId){
  const box=page('主题市场','market');box.className='market-panel panel';
- await mountMarket(box,{request:(op,data)=>request('/sun/'+op,data),onOpen:id=>{scope='sun';return themes(id)}});
+ await mountMarket(box,{authorId,request:(op,data)=>request('/sun/'+op,data),onOpen:id=>{scope='sun';return themes(id)}});
 }
 function contributionGuide(){
  const guide=el('details',undefined,'contribution-guide');
@@ -468,7 +468,7 @@ for(const [id,target] of [['targetSun','sun'],['targetNas','nas']]){
 }
 function start(){
  const params=new URLSearchParams(location.hash.slice(1));
- if(params.has('market'))return market();
+ if(params.has('market'))return market(params.get('author'));
  if(params.has('match'))return matchIcon({name:params.get('match'),theme:Number(params.get('theme'))});
  if(params.has('theme'))return themes(params.get('theme'));
  const loaded=themes();

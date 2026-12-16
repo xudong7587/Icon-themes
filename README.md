@@ -2,21 +2,25 @@
 
 在自己的 Docker 主机上管理 SunPanel 和绿联 NAS 图标。装好即可预览、下载和使用内置图稿。连接设备后，工作室会列出缺少图标的应用。需要新图时，你可以按每套主题原有的提示词分别生成。
 
-[工作室 1.3.6](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.6) · [微应用 1.7.7](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.6) · [微应用安装说明](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
+[工作室 1.3.7](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.7) · [微应用 1.7.8](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.7) · [微应用安装说明](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
 
 ![SunPanel 主题市场，支持分类、搜索和预览](docs/preview/market.png)
 
 | 平台 | 首次安装 | 可以在哪些位置使用 |
 | --- | --- | --- |
-| Sun-Panel 微应用 1.7.7 | 6 套风格主题各 162 枚，另有「项目原标」137 枚 | 右侧主题卡片、编辑链接时的「从 Icon-themes 获取」 |
-| Docker 工作室 1.3.6 | 6 套 SunPanel 风格主题各 162 枚，另有「项目原标」137 枚 | 我的主题、主题市场、图标生成 |
+| Sun-Panel 微应用 1.7.8 | 6 套风格主题各 162 枚，另有「项目原标」137 枚 | 右侧主题卡片、编辑链接时的「从 Icon-themes 获取」 |
+| Docker 工作室 1.3.7 | 6 套 SunPanel 风格主题各 162 枚，另有「项目原标」137 枚 | 我的主题、主题市场、图标生成 |
 | 绿联 NAS | 5 套，每套 62 枚 | 我的主题、图标生成 |
 
-**X 已加入工作室和微应用的默认图标库。** 在「从 Icon-themes 获取」里选择任一主题，搜索 `X`、`X.com`、`Twitter` 或「推特」，都能找到作者为该主题制作的 1 枚正选和 2 枚备选。微应用 1.7.7 随包提供 1,109 枚正选和 1,951 枚备选，离线也可选用。
+**图标跟随当前工作室。** 切换连接后，右侧卡片与「从 Icon-themes 获取」自动改用新容器的补充图库。没有连接时仍可使用官方默认图库。
 
-工作室 1.3.6 的 PNG 图包也包含 X。可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.6/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.6/sun-original-137-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
+**第三方作者页。** 在「主题市场」点作者署名，查看该作者的介绍、GitHub 仓库和已收录主题。想发布自己的作品，请看[作者指南](docs/authors.md)。
 
-**图标库独立更新。** 微应用和工作室从 GitHub 的 [`icon-library` 分支](https://github.com/xudong7587/Icon-themes/tree/icon-library) 获取新增或修订的项目。维护者可以[单独发布图标和备选](docs/library.md)，用户无需重装微应用或部署工作室。
+**X 已加入工作室和微应用的默认图标库。** 在「从 Icon-themes 获取」里选择任一主题，搜索 `X`、`X.com`、`Twitter` 或「推特」，都能找到作者为该主题制作的 1 枚正选和 2 枚备选。微应用 1.7.8 随包提供 1,109 枚正选和 1,951 枚备选，离线也可选用。
+
+工作室 1.3.7 的 PNG 图包也包含 X。可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.7/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.7/sun-original-137-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
+
+**图标库独立更新。** 微应用和工作室从 GitHub 的 [`icon-library` 分支](https://github.com/xudong7587/Icon-themes/tree/icon-library) 获取新增或修订的项目。维护者可以[单独发布图标和备选](docs/library.md)，用户无需重装微应用或部署工作室。只有仓库所有者可以发布到官方图库，个人容器保存的图标不会上传。
 
 **保存时自动检查图标**　从工作室 1.3.4 起，绿联和 SunPanel 在保存、编辑、另存主题及新增项目图标时会检查可见轮廓，清理孤立碎边和外部半透明底色，并按比例居中。640 像素母版的主体长边为 600 像素，256 像素小图的主体长边为 240 像素。合格图稿会复用，无法识别主体时会提示重新选图。绿联五套内置主题仅升级仍与旧版一致的图稿，已替换或删除的项目保留。升级工作室不会自动改写系统桌面，需在图库中应用一次所选主题。
 
@@ -24,13 +28,13 @@
 
 **点一次即可换图。** 点主题卡片上的环形箭头，微应用立即用本机默认图库换图，已连接的工作室在后台补齐缺少的项目。保存新图标或主题后，右侧卡片和选图窗口都会更新。
 
-**升级工作室 1.3.6**　工作室升级前请备份数据卷，并为新图预留一套图包的空间。首次启动时仅更新能核对为旧版内置图的项目，保留已改、已删和另存的内容。旧图文件和升级前的对应关系仍保存在本机。已写入 Sun-Panel 的图片不会自动改写。
+**升级工作室 1.3.7**　工作室升级前请备份数据卷，并为新图预留一套图包的空间。首次启动时仅更新能核对为旧版内置图的项目，保留已改、已删和另存的内容。旧图文件和升级前的对应关系仍保存在本机。已写入 Sun-Panel 的图片不会自动改写。
 
 ## 只想给导航页换图标
 
 在现有 Sun-Panel V2 中安装 [Icon-themes](docs/plugin.md) 并添加小部件，就能直接选用内置主题。无需另装工作室、提供 Token 或配置图片 API。点主题卡片上的任一预览图标可全屏浏览，点环形箭头应用主题，只改变当前浏览器内的图标外观。需要设计新图、保存自己的主题或批量写入服务器时，再部署下面的工作室。
 
-1.7.7 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
+1.7.8 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
 
 添加或编辑项目时，选择「图标风格 → 图片」，在「本地上传」右侧点「从 Icon-themes 获取」。标题可以稍后填写。比如搜「反代」选中 Lucky，再回到 Sun-Panel 保存。以后切换主题，这张卡片会跟着显示新主题的 Lucky。新主题缺少 Lucky 时，保留卡片已保存的图片。
 
@@ -51,16 +55,16 @@
 
 ## 用 Docker 镜像安装
 
-在 Linux AMD64 主机上，将 [1.3.6 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.6/sunny-icon-studio-1.3.6-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.6/compose.yaml) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.6/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
+在 Linux AMD64 主机上，将 [1.3.7 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.7/sunny-icon-studio-1.3.7-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.7/compose.yaml) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.7/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-docker load -i sunny-icon-studio-1.3.6-linux-amd64.tar
+docker load -i sunny-icon-studio-1.3.7-linux-amd64.tar
 docker compose up -d
 docker compose exec studio cat /data/admin-password
 ```
 
-使用最后一条命令显示的初始密码登录 [http://localhost:18780](http://localhost:18780)。需要从其他设备访问时，请先按[访问设置](#访问设置)配置地址。使用镜像升级时，导入新镜像后，在原 Compose 文件中将 `image` 更新为 `sunny-icon-studio:1.3.6-public-amd64`，保留项目名、配置与挂载，再执行 `docker compose up -d`。
+使用最后一条命令显示的初始密码登录 [http://localhost:18780](http://localhost:18780)。需要从其他设备访问时，请先按[访问设置](#访问设置)配置地址。使用镜像升级时，导入新镜像后，在原 Compose 文件中将 `image` 更新为 `sunny-icon-studio:1.3.7-public-amd64`，保留项目名、配置与挂载，再执行 `docker compose up -d`。
 
 ## 从源码安装
 
@@ -95,7 +99,7 @@ docker compose exec studio cat /data/admin-password
 | `PUBLIC_ORIGIN` | 工作室在浏览器中的完整来源，含协议和非默认端口，例如 `https://studio.example.com`。使用独立域名的根路径，登录和保存会校验来源。 |
 | `STUDIO_ADMIN_PASSWORD` | 可选。若在首次启动前预设了 10 至 256 个字符的密码，直接使用该密码，跳过读取密码文件的命令。更改此环境变量并重建容器会重设密码。 |
 | `SUNPANEL_WIDGET_ORIGIN` | 允许嵌入插件的 SunPanel 页面来源，例如 `https://panel.example.com`。第二个可信来源可写在 `SUNPANEL_WIDGET_PUBLIC_ORIGIN`。 |
-| `MARKET_REPO` | Docker 镜像和 Compose 默认读取 `xudong7587/Icon-themes`。可改为自己的 `用户名/公开仓库名`，详见[审核及分发说明](docs/market-plan.md)。留空时只展示随包主题。 |
+| `MARKET_REPO` | Docker 镜像和 Compose 默认读取 `xudong7587/Icon-themes`。自建市场只影响社区主题。默认图库固定使用官方分支，详见[审核及分发说明](docs/market-plan.md)。留空时只展示随包主题。 |
 | `SUN_CONF_DIR`、`UGREEN_ICONS_DIR` | 需要写回设备时才设置，还需加载下文的 Compose 扩展。 |
 
 浏览器访问地址必须与 `PUBLIC_ORIGIN` 一致。跨设备和插件连接推荐使用可信 HTTPS。若浏览器通过 HTTPS 访问 SunPanel，工作室也要使用 HTTPS。更改环境变量后，用原来同一组 Compose 文件再次运行 `up -d`。

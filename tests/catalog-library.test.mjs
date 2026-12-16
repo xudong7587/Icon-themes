@@ -27,7 +27,7 @@ function setup(t){
   const opts={db,items,storeFile,picture:id=>({bytes:files.get(id)}),searchApps};
   const {resolveItem}=library({...opts,bundles:loadCatalog().filter(t=>t.id===slug),marketRepo:''});
   const state={index:base,clock:1,bad:false};
-  const input={...opts,resolveItem,repo:'xudong7587/Icon-themes',now:()=>state.clock,read:async url=>{
+  const input={...opts,resolveItem,enabled:true,repo:'alternate/catalog',now:()=>state.clock,read:async url=>{
     calls.push(url);
     return url.endsWith('index.json')?state.index:state.p;
   },download:async url=>{
@@ -54,7 +54,7 @@ test('独立分支只下载新项目和变更 PNG，校验失败不入库，离�
   const id=resolveItem('New Waves').id;
   assert.equal(row()[id],art[0].id);
   assert.deepEqual(client.variants(slug,key),art.slice(1).map(v=>v.id));
-  const restored=sharedLibrary({...input,repo:'',searchApps:new Map()});
+  const restored=sharedLibrary({...input,enabled:false,searchApps:new Map()});
   assert.equal(sha(restored.variant(art[2].id)),art[2].id);
   assert.equal(await restored.sync(),0);
   assert.equal(input.searchApps.get('新电台').key,key);
@@ -70,11 +70,11 @@ test('独立分支只下载新项目和变更 PNG，校验失败不入库，离�
   await client.sync();assert.deepEqual(row(),initial);
   assert.ok(calls.every(url=>url.startsWith('https://raw.githubusercontent.com/xudong7587/Icon-themes/icon-library/')));
 });
-test('内置项目别名更新复用现有正选，拒绝不可信仓库、损坏的备选和回退',async t=>{
+test('内置项目别名更新复用现有正选，自建市场不能改变官方来源，拒绝损坏的备选和回退',async t=>{
   const {input,client,calls,row,state,change}=setup(t);
   const initial=row();
   change({...x,aliases:[...x.aliases,'test-sky']});
-  assert.equal(await sharedLibrary({...input,repo:'alternate/catalog'}).sync(),0);
+  assert.equal(await sharedLibrary({...input,enabled:false}).sync(),0);
   assert.equal(calls.length,0);
   assert.equal(await client.sync(),1);assert.equal(calls.length,2);
   assert.deepEqual(row(),initial);

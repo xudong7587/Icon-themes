@@ -16,41 +16,86 @@ export function studioOrigin(value){
        (location.protocol!=='https:'||url.protocol==='https:'))return value;
   }catch{}
 }
+// The card, settings and native editor may receive different wrappers for
+// the same SDK cache. Cancel the old requests at the click, before the
+// asynchronous panel-v2 write (and before loading the new Studio frame).
+const changes=new Set(),requests=new Set();
+let changing,epoch=0;
+export function onStudioChange(fn){
+  changes.add(fn);
+  return ()=>changes.delete(fn);
+}
+function changed(reset){
+  if(reset){
+    epoch++;
+    for(const cancel of requests)cancel();
+  }
+  for(const fn of [...changes])fn(reset);
+}
+export function selectStudio(cache,studio,profile,disconnect=false){
+  changing={studio,profile,disconnect};
+  changed(true);
+  if(disconnect){
+    const disabled={studio,profile,disabled:true};
+    void cache?.set(statusKey,disabled).catch(()=>{});
+  }
+}
+export async function studioChanged(cache){
+  const next=changing;
+  if(!next || next.disconnect)return;
+  const source=await cache?.get('panel-v2');
+  if(changing===next && sameAccount(next,source)){
+    changing=undefined;
+    changed(false);
+  }
+}
+
 export async function rememberPair(cache,studio,profile,write,node){
-  const status=Number.isSafeInteger(write) && write>=0 ? {studio,profile,write} : null;
+  const target={studio,profile},start=epoch;
   try{
-    // After a re-pair the profile may stay the same but its grant changes.
-    const previous=status && node && await cache?.get(statusKey);
-    await cache?.set(statusKey,status);
-    if(status && node)await shareCatalog(cache,node,new AbortController().signal,status,!sameAccount(status,previous));
+    const [source,previous]=await Promise.all([cache?.get('panel-v2'),cache?.get(statusKey)]);
+    if(start!==epoch || !sameAccount(target,source) || changing && !sameAccount(target,changing))return;
+    const disconnect=changing?.disconnect;
+    const paired=!disconnect && Number.isSafeInteger(write) && write>=0;
+    const disabled=disconnect || previous?.disabled && sameAccount(target,previous);
+    const status=paired?{studio,profile,write}:disabled?{studio,profile,disabled:true}:null;
+    await cache.set(statusKey,status);
+    if(start!==epoch)return;
+    changing=undefined;
+    const renew=paired && (!sameAccount(status,previous) || previous.disabled);
+    const lost=!paired && sameAccount(target,previous) && !previous.disabled;
+    if(lost)changed(true);
+    if(renew || lost)changed(false);
+    if(paired && node)await shareCatalog(cache,node,new AbortController().signal,status,renew);
+    if(disconnect && node){
+      const reader=await accountReader(node,studio);
+      if(start===epoch && sameAccount(reader,target))await node.setByKey('iconCatalog','reader','');
+    }
   }catch{ /* A later dashboard load or picker open can retry registration. */ }
 }
 
-// Migrate an existing pairing when the first widget loads. Never turn a
-// configured URL into a share or displace an existing reader on startup.
-// A new pairing may replace a previous profile from the same Studio.
+// A new, verified local pairing can move the shared reader to another
+// container. Merely loading a previously paired device cannot move it back.
 async function shareCatalog(cache,node,signal,paired,renew=false){
   if(!node || signal.aborted)return;
   const status=paired || (await studioSettings(cache)).status;
   if(!status || signal.aborted)return;
   const {studio,profile}=status;
-  const reader=await accountReader(node);
-  if(reader && (!renew || reader.studio!==studio))return;
+  if(!renew && await accountReader(node))return;
   await readCatalog(cache,{studio,profile,share:true},{},signal,node);
 }
 
 // A local dashboard can still have an authorized Studio. Reading the
 // inventory is independent of the dashboard's theme source.
-// A missing write watermark on a configured Studio is recoverable. The
-// Studio frame still verifies the browser's session before returning data.
 export async function studioSettings(cache){
   const [source,status]=await Promise.all([cache?.get('panel-v2'),cache?.get(statusKey)]);
   const studio=studioOrigin(source?.studio);
   const valid=studio && /^[a-f0-9]{32}$/.test(source.profile);
-  const paired=valid && sameAccount(status,source);
-  const probe=valid && source.mode==='studio' && status===undefined;
+  const disabled=!!(changing || source?.studio && !studio || status?.disabled && sameAccount(source,status));
+  const paired=!disabled && valid && sameAccount(status,source);
+  const probe=!disabled && valid && source.mode==='studio' && status===undefined;
   const account=paired || probe ? {studio,profile:source.profile,mode:source.mode} : undefined;
-  return {source,studio,account,status:paired?status:undefined};
+  return {source,studio,account,status:paired?status:undefined,disabled};
 }
 
 export async function pairedStudio(cache){
@@ -72,6 +117,7 @@ function frameRequest(studio,profile,request,live,signal) {
     const frame=live||document.createElement('iframe');
     function finish(value) {
       clearTimeout(timer);
+      requests.delete(cancel);
       window.removeEventListener('message',receive);
       signal.removeEventListener('abort',cancel);
       if(!live)frame.remove();
@@ -86,6 +132,7 @@ function frameRequest(studio,profile,request,live,signal) {
     const timeout=sync || request.theme?60000:catalog?8000:4500;
     const timer=setTimeout(cancel,timeout);
     const ask=()=>frame.contentWindow?.postMessage(request,studio);
+    requests.add(cancel);
     signal.addEventListener('abort',cancel,{once:true});
     window.addEventListener('message',receive);
     if(live)return ask();
@@ -112,44 +159,55 @@ export async function accountReader(node,studio) {
   return {studio:value.studio,profile:value.profile,grant:value.grant};
 }
 
-export async function catalogAccess(cache,node,skipShared=false){
-  const {studio,account}=await studioSettings(cache).catch(()=>({}));
-  if(node && !skipShared){
-    try{
-      const reader=await accountReader(node);
-      if(reader && (!studio || studio===reader.studio))return reader;
-      if(reader)return account && {...account,share:false};
-    }catch{if(!account)return}
-  }
-  if(account)return {...account,share:!!node};
+export async function catalogAccess(cache,node){
+  const {studio,account,disabled}=await studioSettings(cache);
+  if(disabled)return;
+  // A verified local session needs neither a shared-node round trip nor
+  // another browser's grant, even when both point at the same hostname.
+  if(account)return {...account,share:false};
+  return accountReader(node,studio);
 }
 
+let publishing=Promise.resolve();
 export async function readCatalog(cache,pair,params,signal,node){
-  const {studio,profile,grant}=pair;
-  const local=async()=>sameAccount(pair,(await studioSettings(cache)).account);
-  if(signal.aborted || (!grant && !await local()))return {unpaired:true};
-  if(signal.aborted)return;
+  const {studio,profile,grant}=pair,start=epoch;
+  const cancelled=()=>signal.aborted || start!==epoch;
+  const validGrant=async()=>{
+    const reader=await accountReader(node,studio);
+    return !!reader && reader.grant===grant && reader.profile===profile;
+  };
+  const allowed=async()=>{
+    const settings=await studioSettings(cache);
+    if(cancelled() || settings.disabled)return false;
+    if(!grant)return sameAccount(pair,settings.account);
+    return !settings.account && (!settings.studio || settings.studio===studio);
+  };
+  if(cancelled() || !await allowed() || grant && !await validGrant())return {unpaired:true,changed:true};
+  if(cancelled())return;
   const share=!!pair.share && !params.theme && !params.since;
   const reply=await frameRequest(studio,profile,{type:'picker-catalog',...params,
     ...(grant?{grant}:share?{share:true}:{})},null,signal);
-  if(signal.aborted)return;
+  if(cancelled())return;
+  if(!await allowed())return {unpaired:true,changed:true};
   if(grant){
-    // Recheck the user-scoped capability after a network wait, before
-    // making any private data visible. A removed node invalidates the view.
-    const reader=await accountReader(node,studio);
-    if(reader?.grant!==grant || reader.profile!==profile)return {unpaired:true};
-  }else{
-    if(!await local())return {unpaired:true};
-    if(share && /^[a-f0-9]{64}$/.test(reply?.grant) && !signal.aborted){
-      try{
-        await node.setByKey('iconCatalog','reader',JSON.stringify({
-          origin:location.origin,studio,profile,grant:reply.grant
-        }));
-        pair.share=false;
-      }catch{ /* The local pairing remains usable if the account is offline. */ }
-    }
+    // Recheck after a network wait before publishing any private data.
+    if(!await validGrant())return {unpaired:true,changed:true};
+  }else if(!share && reply?.unpaired){
+    // The frame no longer has this session. A matching reader can still
+    // supply the catalog, never the revoked write/follow permissions.
+    if(!cancelled())await rememberPair(cache,studio,profile,undefined,node);
+  }else if(share && /^[a-f0-9]{64}$/.test(reply?.grant)){
+    // Always commit the newer grant last if an earlier SDK write was slow.
+    publishing=publishing.then(async()=>{
+      if(!await allowed() || cancelled())return;
+      await node.setByKey('iconCatalog','reader',JSON.stringify({
+        origin:location.origin,studio,profile,grant:reply.grant
+      }));
+      pair.share=false;
+    }).catch(()=>{});
+    await publishing;
   }
-  return reply;
+  if(!cancelled())return reply;
 }
 
 export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys,node) {
@@ -162,6 +220,12 @@ export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys,n
     void shareCatalog(cache,node,registration.signal).catch(()=>{});
   }
   register();
+  const unsubscribe=onStudioChange(reset=>{
+    if(reset){
+      registration?.abort();
+      inFlight?.abort();
+    }
+  });
   async function check(returning=false){
     const previous=current(),follow=previous?.saved?.follow;
     if(disposed || !idle() || (!returning && (!follow || inFlight)))return;
@@ -219,6 +283,7 @@ export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys,n
   window.addEventListener('online',reconnect);
   return Object.assign(()=>{
     disposed=true;
+    unsubscribe();
     registration?.abort();
     inFlight?.abort();
     clearInterval(timer);

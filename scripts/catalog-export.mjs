@@ -10,7 +10,7 @@ import {writeTheme} from './catalog-share.mjs';
 
 const usage = `用法（--data 默认使用 DATA_DIR 或 /data）
   node scripts/catalog-export.mjs --list [--theme 7]
-  node scripts/catalog-export.mjs --market --theme 7 --out /tmp/tide --id sun-tide --name 潮汐 --author 作者 --category 玻璃 [--version 1]
+  node scripts/catalog-export.mjs --market --theme 7 --out /tmp/tide --id sun-tide --name 潮汐 --author 作者 --category 玻璃 [--version 1] [--bio 作者简介]
   node scripts/catalog-export.mjs --market --theme 7 --item 88 --key immich --out /tmp/immich
 市场模式只读取 256 × 256 图稿，整套需覆盖全部必备应用。单图仅写一个 PNG。
 省略 --market 的双尺寸导出仅限本地备份，整套备份需指定 --style 或 --include-style。
@@ -32,7 +32,7 @@ function publicText(value, max = 64) {
   return value.trim();
 }
 function options() {
-  const words = ['data','theme','out','id','name','author','category','style','item','key','version'];
+  const words = ['data','theme','out','id','name','author','bio','category','style','item','key','version'];
   const flags = ['market','include-style','list','help'];
   const {values: opt} = parseArgs({
     options: Object.fromEntries([...words, ...flags].map(k => [k, {type: words.includes(k) ? 'string' : 'boolean'}]))
@@ -51,6 +51,7 @@ function options() {
   } else {
     for (const k of ['id','name','author','category']) opt[k] = publicText(opt[k]);
     requireSafe(/^sun-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(opt.id), usage);
+    if (opt.bio!==undefined) {requireSafe(opt.market,usage);opt.bio=publicText(opt.bio,160)}
     if (opt.market) {
       requireSafe(opt.style === undefined && !opt['include-style'] && safeId(opt.version ?? '1'), usage);
     } else {
@@ -148,7 +149,7 @@ function exportMarket(opt, library, out, selected, registry) {
     }
   } else {
     const {id,name,author,category} = opt;
-    writeTheme(out,{id,name,author,category,version:Number(opt.version ?? 1)},icons);
+    writeTheme(out,{id,name,author,bio:opt.bio,category,version:Number(opt.version ?? 1)},icons);
   }
   console.log(`已导出 ${icons.length} 枚 256 × 256 图标。请检查图稿、授权和署名后再公开。`);
 }

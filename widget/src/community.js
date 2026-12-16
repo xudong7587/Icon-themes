@@ -1,6 +1,7 @@
 // The GitHub owner is chosen by the maintainer at build time. Read only reviewed,
 // immutable author manifests and numbered data files via the Sun-Panel SDK.
 import {checkIndex,indexURL,readParts,readPreview} from '../../scripts/catalog-market.mjs';
+import {authorFor,readAuthor} from '../../scripts/catalog-authors.mjs';
 export const enabled=Boolean(__MARKET_REPO__);
 export const registry=new Map(__MARKET_KEYS__);
 const hash=async text=>{
@@ -29,13 +30,18 @@ function describe(entry){
     const {title,aliases}=registry.get(key);
     return {key,name:title,aliases};
   });
-  return {...entry,entry,items};
+  return {...entry,entry,items,creator:authorFor(entry)};
 }
 export async function catalog(network,builtins){
   if(!enabled)return [];
   if(!globalThis.crypto?.subtle)throw Error('请使用 HTTPS 或本机地址打开 SunPanel');
   const index=await reader(network)(indexURL(__MARKET_REPO__));
   return checkIndex(index,registry,builtins.map(t=>t.id)).map(describe);
+}
+// Keep the market fast. The optional biography belongs only to the
+// selected author's pinned repository and never blocks the list.
+export function authorProfile(theme,network){
+  return theme.profileRead??=readAuthor(theme.entry,reader(network));
 }
 async function checkImage(data,edge) {
   const image=new Image();

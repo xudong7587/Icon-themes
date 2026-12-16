@@ -1,7 +1,7 @@
 'use strict';
 // Shared view for the full Studio and the paired SunPanel window. All API
 // operations go through the host so the iframe never needs an admin session.
-window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen}){
+window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,authorId}){
   const node=(tag,cls,text)=>{
     const n=document.createElement(tag);
     if(cls)n.className=cls;
@@ -22,7 +22,7 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen})
   status.setAttribute('role','status');screen.append(status);root.replaceChildren(screen);
   let themes,marketRepo,marketWarning;
   try{({themes,marketRepo,marketWarning}=await request('market',{}))}
-  catch(e){status.textContent=e.message;screen.append(btn('重新加载','market-cta',()=>mountMarket(root,{request,onInstalled,onOpen})));return}
+  catch(e){status.textContent=e.message;screen.append(btn('重新加载','market-cta',()=>mountMarket(root,{request,onInstalled,onOpen,authorId})));return}
   status.textContent=marketWarning||'';
   const index=node('div','market-index'),bar=node('header','market-bar'),list=node('div','market-list');
   const filters=node('div','market-filters'),search=node('input'),count=node('output','market-count');
@@ -33,6 +33,7 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen})
   const tools=node('div','market-tools');
   label.append(search);tools.append(label);bar.append(filters,tools);index.append(bar,count,list);screen.append(index);
   const repository=/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,99}$/;
+  let submitToggle;
   // Only the full Studio provides onOpen without the paired window's onInstalled.
   if(onOpen && !onInstalled && repository.test(marketRepo)){
     const submit=node('section','market-submit'),input=node('input'),link=node('a','','去 GitHub 确认 ↗');
@@ -44,7 +45,7 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen})
       (submit.hidden?toggle:input).focus();
     });
     toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',submit.id);
-    tools.append(toggle);
+    submitToggle=toggle;tools.append(toggle);
     field.htmlFor='market-manifest';input.id=field.htmlFor;
     input.type='url';input.autocomplete='off';input.spellcheck=false;
     input.placeholder='https://github.com/…/theme.json';
@@ -80,6 +81,54 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen})
   for(const name of ['',...new Set(themes.map(t=>t.category))]){
     const b=btn(name||'全部','market-filter',()=>{category=name;filter()});
     b.dataset.category=name;filters.append(b);
+  }
+  const authorHeader=node('section','market-author');
+  authorHeader.hidden=true;
+  index.prepend(authorHeader);
+  let author;
+  function openAuthor(t,trigger){
+    if(author||detail||!t.creator)return;
+    const creator=t.creator,scrollHost=root.closest('dialog');
+    const state=author={id:creator.id,query:search.value,category,top:scrollHost?.scrollTop??window.scrollY};
+    const back=btn('‹  返回市场','market-filter',()=>{
+      if(detail||state!==author)return;
+      author=undefined;
+      authorHeader.hidden=true;
+      authorHeader.replaceChildren();
+      category=state.category;search.value=state.query;
+      filters.hidden=false;
+      for(const b of filters.children)b.hidden=false;
+      if(submitToggle)submitToggle.hidden=false;
+      filter();
+      trigger.focus({preventScroll:true});
+      if(scrollHost)scrollHost.scrollTop=state.top;else window.scrollTo(0,state.top);
+    });
+    const row=node('div','market-author-title'),links=node('div','market-repos'),bio=node('p');
+    const matches=themes.filter(v=>v.creator?.id===creator.id);
+    row.append(node('h2','',creator.name),node('span','','@'+creator.id));
+    for(const [repo,url] of new Map(matches.map(v=>[v.creator.repo,v.creator.url]))){
+      const link=node('a','',repo+' ↗');
+      link.target='_blank';link.rel='noopener noreferrer';link.href=url;
+      links.append(link);
+    }
+    authorHeader.replaceChildren(back,row,bio,links);
+    authorHeader.hidden=false;
+    if(submitToggle){
+      const form=screen.querySelector('.market-submit');
+      if(!form.hidden)submitToggle.click();
+      submitToggle.hidden=true;
+    }
+    const categories=new Set(matches.map(v=>v.category));
+    filters.hidden=categories.size<2;
+    for(const b of filters.children)b.hidden=!!b.dataset.category&&!categories.has(b.dataset.category);
+    category=search.value='';status.textContent='';
+    filter();back.focus({preventScroll:true});screen.scrollIntoView({block:'start'});
+    index.onkeydown=e=>{
+      if(e.key==='Escape'&&!search.value&&state===author){e.preventDefault();e.stopPropagation();back.click()}
+    };
+    request('market',{slug:t.slug,profile:true}).then(({profile})=>{
+      if(author===state && profile?.id===state.id)bio.textContent=profile.bio;
+    }).catch(()=>{ /* The theme list is available even without a profile. */ });
   }
   function command(t){
     const open=t.installed&&!t.update;
@@ -119,7 +168,7 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen})
     index.hidden=true;status.textContent='';
     detail=node('section','market-detail');
     const header=node('header','market-bar');
-    const back=btn('‹  返回市场','market-filter',()=>{
+    const back=btn(author?'‹  返回作者页':'‹  返回市场','market-filter',()=>{
       detail.remove();detail=null;index.hidden=false;status.textContent='';
       trigger.focus({preventScroll:true});if(scrollHost)scrollHost.scrollTop=scroll;else window.scrollTo(0,top);
     });
@@ -153,7 +202,13 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen})
     }else for(const entry of samples)preview.append(image(entry));
     const caption=node('div','market-info');
     caption.append(node('h3','',t.name),command(t));card.append(preview,caption);list.append(card);
-    return {card,t,preview,samples,keywords:t.entries.map(i=>[i.name,i.key,...i.aliases].join(' ').toLowerCase())};
+    let by;
+    if(t.community&&t.creator){
+      by=btn(t.author+' · @'+t.creator.id,'market-by',()=>openAuthor(t,by));
+      by.setAttribute('aria-label','查看作者 '+t.author+' @'+t.creator.id);
+      card.append(by);
+    }
+    return {card,t,preview,by,samples,keywords:t.entries.map(i=>[i.name,i.key,...i.aliases].join(' ').toLowerCase())};
   });
   const empty=node('div','market-empty');
   empty.append(node('p','','没有找到匹配的主题'),btn('清除筛选','market-filter',()=>{category=search.value='';filter();search.focus()}));
@@ -161,9 +216,10 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen})
   function filter(){
     const q=search.value.trim().toLowerCase();let matches=0;
     for(const b of filters.children)b.setAttribute('aria-pressed',String(category===b.dataset.category));
-    for(const {card,t,preview,samples,keywords} of cards){
+    for(const {card,t,preview,samples,keywords,by} of cards){
+      if(by)by.hidden=!!author;
       const hit=q?keywords.findIndex(w=>w.includes(q)):-1;
-      card.hidden=!!((category&&t.category!==category)||(q&&hit<0&&![t.name,t.author,t.category].join(' ').toLowerCase().includes(q)));
+      card.hidden=!!((author&&t.creator?.id!==author.id)||(category&&t.category!==category)||(q&&hit<0&&![t.name,t.author,t.category,t.creator?.repo,t.creator?.id&&'@'+t.creator.id].join(' ').toLowerCase().includes(q)));
       if(card.hidden)continue;
       matches++;
       if(t.community)continue;
@@ -173,8 +229,9 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen})
         preview.replaceChildren(...entries.map(image));
       }
     }
-    count.textContent='SunPanel · '+matches+' 套主题';
+    count.textContent=(author?'':'SunPanel · ')+matches+' 套主题';
     empty.hidden=!!matches;list.hidden=!matches;
   }
   search.oninput=filter;filter();
+  if(authorId)cards.find(c=>c.t.creator?.id===authorId.toLowerCase())?.by?.click();
 };

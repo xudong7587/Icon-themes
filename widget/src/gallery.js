@@ -97,7 +97,8 @@ export function gallery(panel) {
   const isSelected=t=>(selected?.base||selected?.id)===t.id && selected.entry?.sha256===t.entry?.sha256;
   const inventory=panel.inventory?.all() || [];
   const local=panel.market?themes:panel.order.list(themes);
-  const entries=panel.market?[...themes,...(panel.community||[])]:[
+  const creator=panel.market && panel.author?.creator;
+  const entries=creator?panel.community.filter(t=>t.creator.id===creator.id):panel.market?[...themes,...(panel.community||[])]:[
     ...local.map(t=>{
       const version=inventory.find(r=>r.base===t.id && r.ready);
       return version?{...t,items:version.items}:t;
@@ -162,24 +163,27 @@ export function gallery(panel) {
   else panel.projects??=projectAliases();
   for(const t of detail?[detail]:entries){
     if(!detail && panel.category && panel.category!==t.category)continue;
-    const matches=!query || [t.name,t.author,t.category].some(s=>s && fold(s).includes(query))
+    const matches=!query || [t.name,t.author,t.category,t.creator?.repo].some(s=>s && fold(s).includes(query))
       ? t.items : rankIcons(t.items,panel.query,registry,panel.projects,{suggest:false}).map(hit=>hit.item);
     if(matches.length || t===detail)visible.push({t,matches});
   }
   const status=panel.localError || (panel.busy?'正在下载并校验主题':'');
-  return html`<div class="library" ?data-market=${panel.market && !detail} aria-label=${detail?.name || (panel.market?'主题市场':'内置主题')}>
+  const profile=creator && !detail;
+  const sources=profile?[...new Map(entries.map(t=>[t.creator.repo.toLowerCase(),t.creator])).values()]:[];
+  return html`<div class="library" ?data-market=${panel.market && !detail} ?data-author=${profile}
+    aria-label=${detail?.name || creator?.name || (panel.market?'主题市场':'内置主题')}>
     ${detail || panel.market ? html`<div class="lead">
       <div class="lead-title">
-        ${detail?html`<button class="back" @click=${()=>panel.inspect()}>‹ 返回</button>`:nothing}
-        <h2>${detail?.name || '主题市场'}</h2>
-        <small>${detail?detail.items.length:entries.length}</small>
+        ${detail || profile?html`<button class="back" @click=${()=>detail?panel.inspect():panel.visitAuthor()}>‹ 返回</button>`:nothing}
+        <h2>${detail?.name || creator?.name || '主题市场'}</h2>
+        <small>${detail?detail.items.length:profile?entries.length+' 套主题':entries.length}</small>
         ${detail&&!panel.review?action(detail):nothing}
-        ${enabled && panel.market && !detail ? html`<button ?disabled=${panel.refreshing||!!panel.busy}
+        ${enabled && panel.market && !detail && !profile ? html`<button ?disabled=${panel.refreshing||!!panel.busy}
           @click=${panel.refreshMarket}>${panel.refreshing?'更新中':'刷新市场'}</button>`:nothing}
         ${panel.review?themeControls(panel):nothing}
       </div>
       <div class="filter">
-        ${detail?nothing:html`<div role="group" aria-label="分类">
+        ${detail || profile?nothing:html`<div role="group" aria-label="分类">
           ${['',...new Set(entries.map(t=>t.category))].map(c=>html`<button aria-pressed=${String(c===(panel.category||''))} @click=${()=>update('category',c)}>${c||'全部'}</button>`)}
         </div>`}
         <input type="search" aria-label="搜索主题或应用" placeholder="搜索主题、项目名或功能" .value=${panel.query||''}
@@ -188,6 +192,10 @@ export function gallery(panel) {
     </div>`:nothing}
     ${status?html`<aside role="status">${status}</aside>`:nothing}
     <div class="books" tabindex="0">
+      ${profile?html`<div class="creator-info">
+        ${creator.bio?html`<p>${creator.bio}</p>`:nothing}
+        <div><span>GitHub</span>${sources.map(({url,repo})=>html`<a href=${url} target="_blank" rel="noopener noreferrer">${repo} ↗</a>`)}</div>
+      </div>`:nothing}
       ${matchView(panel)}
       ${cache(detail ? html`${guard([detail.items,query,panel.names],()=>pieces(detail,visible[0].matches))}` :
         html`<div class="shelves">${repeat(visible,({t})=>t.id,({t,matches})=>html`
@@ -195,6 +203,9 @@ export function gallery(panel) {
             @click=${e=>{if(!e.target.closest('button'))open(t)}}>
             <div class="book-title"><button class="title" @click=${()=>open(t)}><span>${t.name}</span>
               ${panel.market?nothing:html`<small title=${t.items.length+' 个图标'}>${t.items.length}</small>`}</button>
+              ${panel.market && !creator && t.creator?html`
+                <button class="creator-link" data-theme=${t.id} title=${t.creator.name+' · @'+t.creator.id}
+                  ?disabled=${!!panel.busy || panel.refreshing} @click=${()=>panel.visitAuthor(t)}><span>${t.creator.name}</span></button>`:nothing}
               ${panel.market || t.remote?nothing:tools(t)}${action(t)}</div>
             <button class="sample" data-theme=${t.id} aria-label=${'预览 '+t.name} @click=${()=>open(t)}>
               ${t.entry ? (t.samples ? pieces(t,t.samples,true) : html`<span>${t.failed?'预览不可用':'载入预览…'}</span>`)

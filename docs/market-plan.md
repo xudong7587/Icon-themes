@@ -1,6 +1,6 @@
 # Icon-themes 社区市场 · 维护者指南
 
-[工作室 1.3.6](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.6) 和 [微应用 1.7.7](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.6) 默认从 [xudong7587/Icon-themes](https://github.com/xudong7587/Icon-themes) 的 `main` 分支读取社区市场目录。浏览市场无需 GitHub 登录或令牌。工作室和微应用的 SunPanel 默认图库由 [`icon-library` 分支](https://github.com/xudong7587/Icon-themes/tree/icon-library) 发布，见[图标库维护指南](library.md)。
+[工作室 1.3.7](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.7) 和 [微应用 1.7.8](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.7) 默认从 [xudong7587/Icon-themes](https://github.com/xudong7587/Icon-themes) 的 `main` 分支读取社区市场目录。浏览市场无需 GitHub 登录或令牌。工作室和微应用的 SunPanel 默认图库由 [`icon-library` 分支](https://github.com/xudong7587/Icon-themes/tree/icon-library) 发布，见[图标库维护指南](library.md)。
 
 ## 分工
 
@@ -11,7 +11,7 @@
 | 默认图库维护者 | `icon-library` 分支中的项目索引、正选、备选和预览 | 按项目更新，微应用和工作室在后台接收 |
 | 工作室维护者 | `catalog/` 中的七套 SunPanel 主题和五套绿联主题 | SunPanel 新图同步至独立分支，绿联不进入社区市场 |
 
-作者可以新建公开作品仓库，或 fork 一份空白模板。无需复制整套工作室代码，也无需向主仓库提交图稿。用户可以删除或改名自己的仓库，这时新用户可能无法下载该版。已安装到工作室的副本、浏览器已成功缓存的当前主题以及所有内置主题可以继续使用。必要时从目录下架并请作者重新投稿。
+作者可以新建公开作品仓库，或使用自己 Fork 的仓库。无需复制整套工作室代码，也无需向主仓库提交图稿。用户可以删除或改名自己的仓库，这时新用户可能无法下载该版。已安装到工作室的副本、浏览器已成功缓存的当前主题以及所有内置主题可以继续使用。必要时从目录下架并请作者重新投稿。
 
 ## 官方仓库与自建市场
 
@@ -27,13 +27,13 @@
 npm --prefix widget run pack
 ```
 
-如需自建市场，打包时指定 `MARKET_REPO=用户名/仓库名`。微应用也会从所选仓库的 `icon-library` 分支读取默认图库。若该分支不可访问，仍可使用随包图库。离线开发时执行 `MARKET_REPO='' npm --prefix widget run pack`，产物位于 `widget/packages/`，不请求 GitHub。
+如需自建市场，打包时指定 `MARKET_REPO=用户名/仓库名`。这项设置只指定第三方市场。启用联网后，工作室和两种微应用的默认图库固定指向 `xudong7587/Icon-themes` 的 `icon-library` 分支。离线开发时执行 `MARKET_REPO='' npm --prefix widget run pack`，产物位于 `widget/packages/`，不请求 GitHub。
 
 默认安装包通过 [Sun-Panel 网络权限](https://doc.sun-panel.top/zh_cn/micro_app_dev/config.html) 仅放行 `raw.githubusercontent.com`。插件通过[平台接口](https://doc.sun-panel.top/zh_cn/micro_app_dev/api.html)获取公开 JSON。浏览社区市场时请通过 HTTPS 或本机回环地址访问 Sun-Panel，以便浏览器使用 Web Crypto 校验摘要。
 
 ## 审核一份投稿
 
-先核对 Issue 发起人、作品仓库、作者、署名与再分发授权。复制作者提供的 [GitHub 文件永久链接](https://docs.github.com/en/repositories/working-with-files/using-files/getting-permanent-links-to-files)。链接必须指向 40 位提交编号下的 `theme.json`。不能使用可随时更新的分支、带参数的下载地址、私人文件或任意图床。作者的下一次提交不会自动替换已审核的版本。
+先核对 Issue 发起人、作品仓库、作者、署名与再分发授权。审核命令会输出仓库和可选作者简介。核对同目录的 `author.json`，确认简介适合公开。复制作者提供的 [GitHub 文件永久链接](https://docs.github.com/en/repositories/working-with-files/using-files/getting-permanent-links-to-files)。链接必须指向 40 位提交编号下的 `theme.json`。不能使用可随时更新的分支、带参数的下载地址、私人文件或任意图床。作者的下一次提交不会自动替换已审核的版本。
 
 在本机项目根目录执行以下命令，替换示例链接，审核路径须尚不存在。使用 `.local` 目录可防止把临时审核图误加入 Git。
 
@@ -48,15 +48,15 @@ node scripts/catalog-share.mjs --review 'https://github.com/OWNER/REPO/blob/COMM
 
 ## 浏览与安装
 
-市场卡片只显示名称、四枚预览图及操作。社区卡片进入可见范围时才加载该作者的清单，四张预览均为 64 × 64。作者、分类和应用别名仍能搜索。点开详情或应用才请求该版的 `part-0.json` 等数据文件。按编号分片是为兼容平台 JSON 转发。每枚完整图都是 256 × 256 透明 PNG，内置插件图是 256 × 256 WebP。主索引不保存图片、提示词、密钥或作者的本地导航信息。
+社区主题卡片展示作者署名。点击后进入[作者专页](authors.md)，按 GitHub 仓库所有者归类。简介仅从已审核版本的同目录 `author.json` 按需读取，缺失时仍展示主题。社区卡片进入可见范围时才加载该作者的清单，四张预览均为 64 × 64。作者、分类和应用别名仍能搜索。点开详情或应用才请求该版的 `part-0.json` 等数据文件。按编号分片是为兼容平台 JSON 转发。每枚完整图都是 256 × 256 透明 PNG，内置插件图是 256 × 256 WebP。主索引不保存图片、提示词、密钥或作者的本地导航信息。
 
 插件仅在全部分片的摘要和图像解码均通过后切换，工作室按版本另存，避免覆盖用户修改。摘要绑定主仓库认可的内容，仍需维护者控制主仓库写入权限。断网时保留内置主题。清除浏览器数据后，使用过的社区主题需要重新下载。
 
 ## 防止高清原图进入公开包
 
-微应用 1.7.7 随包提供 1,109 枚正选和 1,951 枚备选。七套主题的 X 图标均由项目作者制作，每套 1 枚正选、2 枚备选。[独立图库](library.md)分发 256 × 256 WebP 图标和 64 × 64 WebP 预览。新增正选另存 256 像素 PNG 供工作室写回。发布前请逐项检查图稿来源、授权和图片尺寸。
+微应用 1.7.8 随包提供 1,109 枚正选和 1,951 枚备选。七套主题的 X 图标均由项目作者制作，每套 1 枚正选、2 枚备选。[独立图库](library.md)分发 256 × 256 WebP 图标和 64 × 64 WebP 预览。新增正选另存 256 像素 PNG 供工作室写回。发布前请逐项检查图稿来源、授权和图片尺寸。
 
-工作室 1.3.6 发布用的小图在 `catalog/icons256/`。六套 SunPanel 风格主题各有 162 个条目，去重后为 961 张。另有 137 张[项目原标](originals.md)和 296 张绿联小图，共 1,394 张。项目原标仅有 256 × 256 版本，公开分发前需逐项确认图稿及商标授权。`catalog/assets/` 是保留在本机的旧双尺寸图库，Git 和 Docker 构建均排除。旧版已生成的源码归档与镜像可能仍含高清图，应使用新目录重建。请勿直接压缩整个工作目录或强行加入忽略的文件。
+工作室 1.3.7 发布用的小图在 `catalog/icons256/`。六套 SunPanel 风格主题各有 162 个条目，去重后为 961 张。另有 137 张[项目原标](originals.md)和 296 张绿联小图，共 1,394 张。项目原标仅有 256 × 256 版本，公开分发前需逐项确认图稿及商标授权。`catalog/assets/` 是保留在本机的旧双尺寸图库，Git 和 Docker 构建均排除。旧版已生成的源码归档与镜像可能仍含高清图，应使用新目录重建。请勿直接压缩整个工作目录或强行加入忽略的文件。
 
 维护者有新图时可运行 `node scripts/catalog-sync.mjs` 补齐登记过的 256 副本，再运行 `node scripts/catalog.mjs`。在准备公开的干净源码副本中运行 `node scripts/catalog.mjs --public`，检查缺图、大小、哈希和私有目录。详细投稿方法见仓库根目录的 `CONTRIBUTING.md`。
 

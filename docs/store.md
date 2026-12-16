@@ -1,7 +1,7 @@
 # Icon-themes · 商店发布资料
 
-- 开发者为 Sunny，标识为 `sunny`。应用 ID 为 `sunny-icon-themes`，版本为 `1.7.7`。
-- 只提交[标准版安装包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.6/sunny-icon-themes-1.7.7.zip)审核。分类为美化，免费，无应用内购买。商店版本通过审核后才会上架。
+- 开发者为 Sunny，标识为 `sunny`。应用 ID 为 `sunny-icon-themes`，版本为 `1.7.8`。
+- 只提交[标准版安装包](https://github.com/xudong7587/Icon-themes/releases/download/v1.3.7/sunny-icon-themes-1.7.8.zip)审核。分类为美化，免费，无应用内购买。商店版本通过审核后才会上架。
 
 ## 应用简介
 
@@ -34,6 +34,10 @@
 ![主题市场](preview/standard-market.png)
 
 ## 版本说明
+
+- 在主题市场点作者署名，进入作者专页，查看其作品与公开仓库。
+- 个人图标跟随当前连接的工作室。换容器后，旧连接的图标不会混入新图库。
+- 官方默认图库与第三方主题的来源分开。
 
 - 默认图库独立更新。每天凌晨 3 点检查一次，错过后当天打开页面时补查。新增图标无需再升级微应用。
 - 七套主题均已加入作者制作的 X 图标，每套 1 枚正选和 2 枚备选。可搜索 `X`、`X.com`、`Twitter` 或「推特」。随包共 1,109 枚正选和 1,951 枚备选。

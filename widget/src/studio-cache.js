@@ -4,12 +4,14 @@ import {studioIdentifier} from './private-theme.js';
 
 const choice=value=>value?.choice??value;
 const lockName='sunny-icon-studio-v1';
+export class StudioChanged extends Error {}
 async function owner(cache,theme) {
-  const settings=await cache.get('panel-v2');
+  const [settings,pair]=await Promise.all([cache.get('panel-v2'),cache.get('paired-write-v1')]);
   const profile=settings?.profile;
   if(!/^[a-f0-9]{32}$/.test(profile) || !settings.studio ||
+    pair!==undefined && (!pair || pair.disabled || pair.studio!==settings.studio || pair.profile!==profile) ||
     studioIdentifier(new URL(settings.studio).origin,profile,theme.payload?.id)!==theme.id)
-    throw Error('工作室账号已切换');
+    throw new StudioChanged('工作室账号已切换');
 }
 
 // Serialize across tabs when possible. HTTP LANs may only support a local

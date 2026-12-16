@@ -1,6 +1,7 @@
 // The library branch contains public artwork only. Each SHA addresses one
 // complete project across themes. It never supplies a URL or executable code.
-import {canonical,indexURL} from '../../scripts/catalog-market.mjs';
+import {libraryRoot as root,officialRepo} from '../../scripts/catalog-official.mjs';
+import {canonical} from '../../scripts/catalog-market.mjs';
 import {validKey,validTheme} from '../../scripts/catalog-binding.mjs';
 import {sha256} from './library-hash.js';
 
@@ -109,9 +110,8 @@ async function read(network,targetUrl) {
 
 // Keep just the delta from this ZIP in the official, user-scoped SDK cache.
 // A single set replaces it only after the entire next revision is readable.
-export function librarySync({repo,baseline,cache,network,themes,publish,decode}){
-  const root=indexURL(repo).replace('/main/market/index.json','/icon-library/');
-  const cacheKey='default-library-v1:'+repo;
+export function librarySync({baseline,cache,network,themes,publish,decode}){
+  const cacheKey='default-library-v1:'+officialRepo;
   const themeIds=new Set(themes.map(t=>t.id));
   const bundled=indexEntries(baseline);
   let current=baseline,projects={},pending,closed=false;
@@ -200,8 +200,8 @@ export function dailyLibrary(sync,repo,cache,now=Date.now){
   },close(){closed=true;sync.close()}};
 }
 
-export function maintainLibrary(api,repo,baseline,themes,registry,refresh) {
-  if(!repo || !api?.network?.request)return;
+export function maintainLibrary(api,enabled,baseline,themes,registry,refresh) {
+  if(!enabled || !api?.network?.request)return;
   const defaults=themes.map(t=>({...t,items:t.items.slice()}));
   const names=new Map(registry);
   function replace(projects){
@@ -229,8 +229,8 @@ export function maintainLibrary(api,repo,baseline,themes,registry,refresh) {
     refresh();
     for(const listener of changed)listener();
   }
-  const sync=librarySync({repo,baseline,cache:api?.localCache?.user,network:api?.network,themes,publish:replace});
-  const daily=dailyLibrary(sync,repo,api?.localCache?.user);
+  const sync=librarySync({baseline,cache:api?.localCache?.user,network:api?.network,themes,publish:replace});
+  const daily=dailyLibrary(sync,officialRepo,api?.localCache?.user);
   let timer;
   function checkNow(){
     clearTimeout(timer);
