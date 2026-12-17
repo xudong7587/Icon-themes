@@ -11,7 +11,7 @@ export function localName(value,max,token) {
 export async function readLocalTheme({id,name,revision},token,pageAt,active,withKeys,progress) {
   if (!active() || !Number.isSafeInteger(id) || id<=0 || typeof revision!=='string' ||
       !/^[a-f0-9]{64}$/.test(revision)) throw Error('无法读取主题，请重新连接');
-  const theme={id,name:localName(name,80,token),revision,items:[]},keys=[];
+  const theme={id,name:localName(name,80,token),revision,items:[]},keys=[],revised=[];
   const encoder=new TextEncoder();
   let total, bytes=encoder.encode(JSON.stringify({type:'picker-local-theme',theme})).length;
   if(withKeys)bytes+=256; // envelope, grant and built-in slug
@@ -31,6 +31,7 @@ export async function readLocalTheme({id,name,revision},token,pageAt,active,with
       if(withKeys){
         const key=page.keys[index];
         if(key!==null && (typeof key!=='string' || key.length>64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)))throw Error('图标标识无效');
+        if(key && page.icons[index].revised===true)revised.push(key);
         keys.push(key);
         bytes+=JSON.stringify(key).length+1;
       }
@@ -41,7 +42,7 @@ export async function readLocalTheme({id,name,revision},token,pageAt,active,with
     }
     progress?.(theme.items.length,total);
   } while (theme.items.length<total);
-  return withKeys?{theme,keys}:{theme};
+  return withKeys?{theme,keys,...(revised.length?{revised}:{})}:{theme};
 }
 
 // The native editor has read-only access to the paired catalogue. The
@@ -70,9 +71,13 @@ export async function editorCatalog(request,context,token,active,call) {
   if(!Array.isArray(items) || !items.length || items.length>512)throw Error();
   const available=new Set(known);
   const defaults=new Set(Array.isArray(request.defaults)?request.defaults:[]);
-  const rows=items.map(({name,key,hash})=>({name:localName(name,100,token),key,hash}));
+  // Keep original indices for the paged API. A key in the local library
+  // can still point at a different drawing in this Studio installation.
+  const rows=items.map(({name,key,hash,revised})=>({name:localName(name,100,token),key,hash,
+    ...(revised===true && key?{revised:true}:{})}));
+  const include=row=>row.revised || !defaults.has(row.key);
   const missing=[];
-  for(const [index,{hash,key}] of rows.entries())if(!defaults.has(key) && !available.has(hash))missing.push(index);
+  for(const [index,row] of rows.entries())if(include(row) && !available.has(row.hash))missing.push(index);
   let size=0;
   for(let i=0;i<missing.length;i+=8){
     const indices=missing.slice(i,i+8);
@@ -87,5 +92,5 @@ export async function editorCatalog(request,context,token,active,call) {
       rows[indices[j]].src=src;
     }
   }
-  return {items:rows.filter(item=>!defaults.has(item.key))};
+  return {items:rows.filter(include)};
 }

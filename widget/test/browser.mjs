@@ -3,7 +3,7 @@ import {chromium} from 'playwright';
 import {DatabaseSync} from 'node:sqlite';
 import {PNG} from 'pngjs';
 import assert from 'node:assert/strict';
-import {realpathSync,mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {readFileSync,realpathSync,mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {randomBytes} from 'node:crypto';
@@ -380,9 +380,10 @@ try {
       const book=picker.locator('#themes article[data-theme="'+theme+'"]');
       const items=(await post('/sun/list',{})).items;
       const item=name=>items.find(i=>i.title===name).id;
+      const pristine=(await post('/sun/openTheme',{theme})).icons;
       const replace=async (...names)=>{
         const saved=await post('/sun/openTheme',{theme});
-        for(const [target,source] of names)saved.icons[item(target)]=saved.icons[item(source)];
+        for(const [target,source] of names)saved.icons[item(target)]=source?saved.icons[item(source)]:pristine[item(target)];
         const rows=Object.fromEntries(Object.entries(saved.icons).map(([id,image])=>[id,{image}]));
         await post('/sun/editTheme',{theme,rows,name:saved.name,version:saved.version,style:saved.style,setLayout:1});
       };
@@ -397,13 +398,10 @@ try {
         page.waitForResponse(r=>r.url()===origin+'/picker/list'),
         frame.evaluate(()=>window.dispatchEvent(new Event('focus')))
       ]);
-      // A modified Docker default never supplants a built-in, including
-      // after a preview invalidation while the overview remains open.
-      await studioIcon.waitFor();
-      assert.equal(await studioIcon.getAttribute('src'),original);
+      // Kimi now points at Emby's picture, even though Kimi exists in the ZIP.
+      await frame.waitForFunction(src=>document.querySelector('dialog.overview img[alt="Kimi"]')?.src===src,emby);
       await back.click();
-      // Seed a genuinely new service without a catalog binding. Its drawing
-      // should follow Studio while bundled Emby wins over an edited default.
+      // One application should pick up revisions and new services together.
       const custom='Fixture Hub';
       const source=await post('/sun/openTheme',{theme});
       const data=Buffer.alloc(256*256*4);
@@ -423,7 +421,26 @@ try {
       await book.locator('.apply').focus();
       await replace(['Kimi','Lucky'],['Emby','Lucky']);
       const standard=catalog.find(t=>t.id==='sun-macos');
-      const embyFile='/icons/'+standard.icons.find(i=>i.key==='emby').small+'.webp';
+      const bundledFile=key=>'/icons/'+standard.icons.find(i=>i.key===key).small+'.webp';
+      const embyFile=bundledFile('emby'),luckyFile=bundledFile('lucky');
+      // A native card can explicitly select a different picture for the same key.
+      const [alt]=JSON.parse(readFileSync('alternatives.json'))[standard.id].emby;
+      const selected='data:image/webp;base64,'+readFileSync('alternatives/'+alt+'.webp').toString('base64')+
+        '#icon-themes='+standard.id+'&key=emby&alt='+alt;
+      await page.locator('#valid').evaluate((card,src)=>{
+        const copy=card.cloneNode(true),image=new Image();
+        copy.id='picked-alternate';
+        image.src=src;
+        copy.querySelector('.item-icon').replaceChildren(image);
+        card.after(copy);
+        return image.decode();
+      },selected);
+      const checkUnchanged=async()=>{
+        const alternate=page.locator('#picked-alternate .item-icon');
+        assert.equal(await alternate.evaluate(el=>getComputedStyle(el).backgroundImage),'none');
+        assert.equal(await alternate.locator('img').getAttribute('src'),selected);
+        assert.ok(await page.locator('#wide .item-icon').evaluate((el,file)=>getComputedStyle(el).backgroundImage.includes(file),luckyFile));
+      };
       // Prove that even a stalled Studio cannot delay the bundled skin.
       const release=Promise.withResolvers(),held=Promise.withResolvers();
       const listURL=origin+'/picker/list';
@@ -446,10 +463,10 @@ try {
       await overview.locator('figure:visible img[alt="Fixture Hub"]').waitFor();
       assert.equal(await overview.locator('figure:visible').count(),1);
       await back.click();
-      await page.waitForFunction(file=>{
-        const image=id=>getComputedStyle(document.querySelector('#'+id+' .item-icon')).backgroundImage;
-        return image('valid').includes(file) && image('unmatched').includes('data:image/png');
-      },embyFile,{timeout:20000});
+      const waitForArt=(id,src)=>page.waitForFunction(({id,src})=>
+        getComputedStyle(document.querySelector('#'+id+' .item-icon')).backgroundImage.includes(src),{id,src},{timeout:30000});
+      await waitForArt('unmatched',png);
+      await checkUnchanged();
       assert.equal(await page.locator('aside').filter({hasText:'本机自动同步'}).count(),0);
       // No open palette, no explicit reapply and no writes to Sun-Panel.
       // This variant is opened inside the platform's window; the host
@@ -460,7 +477,16 @@ try {
       assert.match(saved.follow.id,/^[a-f0-9]{32}$/);
       assert.equal(saved.follow.base,standard.id);
       const extraIcon=snapshot=>snapshot.payload.items.find(i=>i.name===custom).src;
-      assert.equal(saved.payload.items.length,standard.icons.length-47);
+      // Only two of the 48 packaged projects were revised. Other packaged
+      // entries still come from local WebP files, even after the transfer.
+      const checkKeys=snapshot=>{
+        assert.deepEqual(snapshot.keys.filter(k=>bundled.icons.some(i=>i.key===k)).sort(),['emby','kimi']);
+        assert.deepEqual([...snapshot.revised].sort(),['emby','kimi']);
+      };
+      checkKeys(saved);
+      const revisedArt=saved.payload.items[saved.keys.indexOf('emby')].src;
+      assert.match(revisedArt,/^data:image\/png;base64,/);
+      await waitForArt('valid',revisedArt);
       const firstExtra=extraIcon(saved);
       assert.match(firstExtra,/^data:image\/png;base64,/);
       const displayed=async()=>page.locator('#unmatched .item-icon').evaluate(el=>getComputedStyle(el).backgroundImage);
@@ -474,20 +500,54 @@ try {
       const synced=()=>page.waitForResponse(r=>r.url()===origin+'/picker/sync');
       const [check]=await Promise.all([synced(),comeBack()]);
       assert.deepEqual(Object.keys(await check.json()),['write']);
-      await replace([custom,'Kimi']);
+      // Move the new project's PNG to a pre-existing key. Both must update
+      // on the dashboard without the palette, even after a native edit.
+      await replace(['Emby',custom],[custom,'Kimi']);
       await comeBack();
-      await page.waitForFunction(({file,previous})=>{
-        const image=id=>getComputedStyle(document.querySelector('#'+id+' .item-icon')).backgroundImage;
-        return image('valid').includes(file) && image('unmatched').includes('data:image/png') &&
-          !image('unmatched').includes(previous);
-      },{file:embyFile,previous:firstExtra},{timeout:30000});
+      await waitForArt('valid',firstExtra);
+      await waitForArt('unmatched',revisedArt);
+      await checkUnchanged();
       const refreshed=userCache.get('builtin-theme-v1');
       assert.equal(refreshed.follow.id,saved.follow.id);
-      assert.equal(refreshed.payload.items.length,standard.icons.length-47);
+      checkKeys(refreshed);
       assert.ok((await displayed()).includes(extraIcon(refreshed)));
       assert.equal(await title.innerText(),custom);
       assert.equal(writes,0);
-      await replace([custom,'Lucky']);
+      // An older release saved this exact theme revision but dropped
+      // changed defaults. Upgrade in a fresh tab with the same pairing.
+      const upgrade=await context.newPage();
+      try{
+        const cache=await mockUserCache(upgrade,host);
+        for(const [key,value] of userCache)cache.set(key,value);
+        const {revised,keys,payload,...legacy}=refreshed;
+        const keep=(_,i)=>!revised.includes(keys[i]);
+        cache.set('builtin-theme-v1',{...legacy,keys:keys.filter(keep),payload:{...payload,items:payload.items.filter(keep)}});
+        const restored=()=>upgrade.waitForFunction(src=>
+          getComputedStyle(document.querySelector('#valid .item-icon')).backgroundImage.includes(src),firstExtra,{timeout:30000});
+        await upgrade.goto(host+'/standard');
+        await restored();
+        const migrated=cache.get('builtin-theme-v1');
+        assert.deepEqual(migrated.follow,refreshed.follow);
+        assert.equal(migrated.payload.revision,payload.revision);
+        assert.deepEqual(migrated.revised,revised);
+        checkKeys(migrated);
+        // The repaired snapshot can paint before the next sync replies.
+        await upgrade.route(origin+'/picker/sync',route=>route.fulfill({json:{write:0}}));
+        await upgrade.reload();
+        await restored();
+      }finally{await upgrade.close()}
+      console.log('PASS migrated same-revision snapshot and restored cached edits');
+      // Reverting both edited keys removes the cached overrides. Original
+      // WebP files become active without disconnecting the Studio.
+      await replace([custom,'Lucky'],['Kimi'],['Emby']);
+      await comeBack();
+      await waitForArt('valid',embyFile);
+      await checkUnchanged();
+      const restored=userCache.get('builtin-theme-v1');
+      assert.equal(restored.follow.id,saved.follow.id);
+      assert.ok(!restored.keys.includes('emby') && !restored.keys.includes('kimi'));
+      await page.locator('#picked-alternate').evaluate(el=>el.remove());
+      console.log('PASS paired Studio revisions, cached reapply, preserved alternate and default restoration');
       await button('选择图标主题').click();
       await book.locator('img[alt="Lucky"]').waitFor();
       await button('查看与匹配').click();

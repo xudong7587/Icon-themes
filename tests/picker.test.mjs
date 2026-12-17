@@ -437,3 +437,89 @@ test('本机同步只跟随已授权的主题、配对、来源和浏览器，�
   assert.deepEqual(await sync({id:beforeUnpair.id},newToken),{unauthorized:true});
   assert.equal(db.prepare('SELECT count(*) AS n FROM picker_follows').get().n,0);
 });
+
+test('iOS4 已改的默认图标跨重启保留，预览、共享选图和跟随均使用修订，恢复默认后停止覆盖',async t=>{
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {sunPanel}=await import('../sunpanel.mjs');
+  const dir=mkdtempSync(tmpdir()+'/picker-revised-');
+  let sun=sunPanel(dir);
+  const db=new DatabaseSync(dir+'/sunpanel.db'),sessions=new DatabaseSync(':memory:');
+  t.after(()=>{sessions.close();db.close();sun.close();rmSync(dir,{recursive:true,force:true})});
+  const context={origin:'https://sun.test',profile:'1'.repeat(32)};
+  const connect=()=>createPicker(sun,sessions,()=>1,()=>7,[context.origin]);
+  let picker=connect();
+  const pairing=await picker('pair',{});
+  await picker('approve',pairing,true);
+  const {token}=await picker('exchange',{...pairing,...context});
+  const request=(op,body={},bearer=token)=>picker(op,{...context,...body},false,bearer);
+  const reader='catalog-'+(await request('catalog-share')).grant;
+  const catalog=body=>request('catalog',body,reader);
+  const current=async()=>(await catalog()).themes.find(t=>t.base==='sun-ios4');
+  const {id:theme,revision}=await current();
+  const initial=await catalog({theme,revision});
+  const defaults=initial.items.map(i=>i.key);
+  assert.equal(defaults.length,162);
+  assert.ok(initial.items.every(i=>!i.revised));
+  const {id}=await request('follow',{theme,revision});
+  const sync=from=>request('sync',{id,revision:from,defaults});
+  const row=db.prepare("SELECT item FROM catalog_keys WHERE key='x'").get().item;
+  const original=await sun.action('openTheme',{theme});
+  const slot=defaults.indexOf('x');
+  const compact=ifRevision=>request('preview',{theme,ifRevision,defaults:['x'],compact:true});
+  const before=(await compact(revision)).icons[0].src;
+  // A historical save has no extra revision-log record. Recover it from
+  // existing file references, even when the theme itself has been renamed.
+  const png=new PNG({width:256,height:256,fill:true});
+  for(let y=8;y<248;y++)for(let x=8;x<248;x++){
+    const i=(y*256+x)*4;
+    png.data[i]=227;png.data[i+3]=255;
+  }
+  const {image}=await sun.action('stageIcon',{png:'data:image/png;base64,'+PNG.sync.write(png).toString('base64')});
+  db.prepare("UPDATE themes SET icons=?,name='我的 iOS4' WHERE id=?")
+    .run(JSON.stringify({...original.icons,[row]:image}),theme);
+  sun.close();
+  sun=sunPanel(dir);
+  picker=connect();
+  const {revision:changed}=await current();
+  assert.notEqual(changed,revision);
+  assert.deepEqual(await catalog({theme,revision,live:true}),{stale:true});
+  const reads=[],picture=sun.picture;
+  sun.picture=id=>{reads.push(id);return picture(id)};
+  const {items}=await catalog({theme,revision:changed});
+  assert.deepEqual(items.filter(i=>i.revised),[{...initial.items[slot],hash:image,revised:true}]);
+  assert.deepEqual(reads,[]);
+  const extra=await sync(revision);
+  assert.equal(extra.total,1);
+  assert.deepEqual(extra.keys,['x']);
+  assert.equal(extra.icons[0].revised,true);
+  assert.deepEqual(reads,[image]);
+  const page=await catalog({theme,revision:changed,indices:[slot]});
+  assert.equal(page.icons[0],extra.icons[0].src);
+  const compactPage=await compact(changed);
+  assert.equal(compactPage.total,defaults.length);
+  assert.notEqual(compactPage.icons[0].src,before);
+  const preview=PNG.sync.read(Buffer.from(compactPage.icons[0].src.split(',')[1],'base64'));
+  assert.equal(preview.width,96);
+  assert.equal(preview.data[4*(48*96+48)],227);
+  assert.deepEqual(await sync(changed),{write:0});
+  const edit=async image=>{
+    const open=await sun.action('openTheme',{theme});
+    const rows=Object.fromEntries(Object.entries({...open.icons,[row]:image}).map(([id,image])=>[id,{image}]));
+    await sun.action('editTheme',{theme,name:open.name,version:open.version,style:open.style,setLayout:1,rows});
+    return (await current()).revision;
+  };
+  const replaced=await edit(original.icons[db.prepare("SELECT item FROM catalog_keys WHERE key='emby'").get().item]);
+  const updated=await sync(changed);
+  assert.equal(updated.theme.revision,replaced);
+  assert.deepEqual(updated.keys,['x']);
+  assert.notEqual(updated.icons[0].src,extra.icons[0].src);
+  const restored=await edit(original.icons[row]);
+  assert.equal(restored,revision);
+  const clear=await sync(replaced);
+  assert.equal(clear.theme.revision,revision);
+  assert.equal(clear.total,0);
+  assert.deepEqual(clear.keys,[]);
+  assert.deepEqual(await catalog({theme,revision}),initial);
+  assert.equal((await compact(restored)).icons[0].src,before);
+});

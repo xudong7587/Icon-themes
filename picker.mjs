@@ -98,8 +98,8 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
     return src;
   }
   const imageId=master=>sun.smallFor(master)||master;
-  function themeRows(icons,withKeys,local) {
-    const rows=sun.pickerItems(withKeys).filter(i=>icons[i.id]);
+  function themeRows(theme,icons,withKeys,local) {
+    const rows=sun.pickerItems(withKeys,theme,icons).filter(i=>icons[i.id]);
     if (local && (!rows.length || rows.length>512)) throw Error('本机应用支持 1–512 个图标');
     if (local && rows.length!==Object.keys(icons).length) throw Error('主题缺少图标，请在工作室重新保存');
     return rows;
@@ -125,11 +125,11 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
       if(data.live===true)return {stale:true};
       throw Error('主题已更新，请刷新后重试');
     }
-    const rows=themeRows(icons,true,true);
-    if(indices===undefined)return {items:rows.map(({id,title,key})=>({name:title,key,hash:imageId(icons[id])}))};
+    const rows=themeRows(theme,icons,true,true);
+    if(indices===undefined)return {items:rows.map(({title,key,hash,revised})=>({name:title,key,hash,...(revised?{revised:true}:{})}))};
     if(!Array.isArray(indices) || indices.length<1 || indices.length>8 || new Set(indices).size!==indices.length ||
       indices.some(i=>!Number.isSafeInteger(i) || i<0 || i>=rows.length))throw Error('图标序号无效');
-    return {icons:indices.map(i=>localPng(sun.picture(imageId(icons[rows[i].id]))))};
+    return {icons:indices.map(i=>localPng(sun.picture(rows[i].hash)))};
   }
   let busy = false;
   async function picker(route, data, auth, bearer) {
@@ -228,12 +228,19 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
     // as the plugin. Only the installation receipt can identify its base.
     const defaults=compact && Array.isArray(data.defaults) && data.defaults.length<=512
       ? new Set(data.defaults) : undefined;
-    let rows=themeRows(saved.icons,withKeys || !!defaults,local);
+    let rows=themeRows(sync?saved.id:data.theme,saved.icons,withKeys || !!defaults,local);
     if(defaults?.size){
       const base=sun.pickerDefaults(data.theme)?.filter(i=>defaults.has(i.key));
       if(base?.length){
         const covered=new Set(base.map(i=>i.key));
-        rows=[...base,...rows.filter(i=>!covered.has(i.key))];
+        // Keep the default slot and ordering. Its saved revision wins over
+        // the bundled thumbnail, including originals from the official library.
+        const selected=new Map(rows.map(i=>[i.key,i]));
+        const slots=base.map(i=>{
+          const current=selected.get(i.key);
+          return current && current.hash!==i.small?current:i;
+        });
+        rows=[...slots,...rows.filter(i=>!covered.has(i.key))];
       }
     }
     // The browser may narrow the followed theme, never pick another theme
@@ -242,12 +249,12 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
       if(!Array.isArray(data.defaults) || data.defaults.length>512 ||
           data.defaults.some(key=>typeof key!=='string' || key.length>64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)))return {write};
       const defaults=new Set(data.defaults);
-      rows=rows.filter(row=>!defaults.has(row.key));
+      rows=rows.filter(row=>row.revised || !defaults.has(row.key));
     }
     const offset = Number.isSafeInteger(data.offset) && data.offset >= 0 ? data.offset : 0;
     const icons=[],batch=rows.slice(offset,offset+(compact?24:8));
     for (const i of batch){
-      const id=i.small || imageId(saved.icons[i.id]);
+      const id=i.small || i.hash || imageId(saved.icons[i.id]);
       if(compact){
         icons.push({name:i.title,src:preview(id,!!i.small)});
         // Large themes must not block unrelated Studio requests.
@@ -257,7 +264,7 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
       const pic=sun.picture(id);
       const src=local?localPng(pic):
         pic?'data:'+pic.mime+';base64,'+pic.bytes.toString('base64'):null;
-      icons.push({name:i.title,src});
+      icons.push({name:i.title,src,...(sync && i.revised?{revised:true}:{})});
     }
     return {...(sync?{write,theme:{id:saved.id,name:saved.name,revision}}:{}),
       ...(local?{revision}:{}),...(withKeys?{keys:batch.map(i=>i.key??null)}:{}),total:rows.length,icons};

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {editorChoices,findChoice} from '../src/studio-catalog.js';
+import {editorChoices,findChoice,mergeProjects} from '../src/studio-catalog.js';
 import {pairedStudio} from '../src/studio-writes.js';
 import {editorCatalog} from '../../public/picker-local.js';
 
@@ -150,4 +150,41 @@ test('已有配对升级后自动登记只读授权，未配对、已有授权�
   await rememberPair(cache,studio,profile,42,node);
   assert.deepEqual(await catalogAccess(cache,node),{...source,share:false});
   assert.equal(writes.length,2);
+});
+
+test('只有明确修订的正选替换本地同一项目，官方回补保留备选，撤销恢复默认',()=>{
+  const row={key:'x',name:'X',aliases:['X.com'],file:'icons/old.webp',alternatives:['icons/alt.webp']};
+  const base={id:'sun-ios4',items:[row,{key:'ntfy',file:'icons/ntfy.webp'}]};
+  const art={key:'x',name:'X',aliases:['Twitter'],src:'data:image/png;base64,AA=='};
+  assert.equal(mergeProjects(base,[art])[0],row);
+  const [updated,untouched]=mergeProjects(base,[{...art,revised:true}]);
+  assert.equal(updated.src,art.src);
+  assert.ok(!updated.file && !updated.thumb);
+  assert.deepEqual(updated.aliases,['X.com','Twitter']);
+  assert.equal(updated.alternatives,row.alternatives);
+  assert.equal(untouched,base.items[1]);
+  const fresh={...row,file:'icons/new.webp',alternatives:['icons/new-alt.webp']};
+  const [merged]=mergeProjects({items:[fresh]},[updated]);
+  assert.equal(merged.src,art.src);
+  assert.equal(merged.alternatives,fresh.alternatives);
+  assert.equal(mergeProjects(base,[])[0],row);
+  assert.ok(!row.src && !row.revised);
+});
+
+test('内置、已改和新增项目混排时保留原始序号，仅下载缺少的修订图和新图',async()=>{
+  const items=['emby','ntfy','x','custom'].map((key,i)=>({name:key,key,hash:String(i).repeat(64)}));
+  items[1].revised=items[2].revised=true;
+  const reads=[];
+  const data=await editorCatalog({type:'picker-catalog',theme:6,revision:'f'.repeat(64),
+    known:[items[2].hash],defaults:['emby','ntfy','x']},{},'secret',()=>true,
+    async (_,request)=>{
+      if(!request.indices)return {items};
+      reads.push(request.indices);
+      return {icons:request.indices.map(()=>'data:image/png;base64,AA==')};
+    });
+  assert.deepEqual(reads,[[1,3]]);
+  assert.deepEqual(data.items.map(i=>i.key),['ntfy','x','custom']);
+  assert.equal(data.items[1].src,undefined);
+  assert.equal(data.items[1].revised,true);
+  assert.equal(data.items[2].revised,undefined);
 });

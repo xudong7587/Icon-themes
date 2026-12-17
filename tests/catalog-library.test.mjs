@@ -53,9 +53,15 @@ test('独立分支只下载新项目和变更 PNG，校验失败不入库，离�
   const task=client.sync();assert.equal(task,client.sync());assert.equal(await task,1);
   const id=resolveItem('New Waves').id;
   assert.equal(row()[id],art[0].id);
+  assert.equal(client.revised(slug,key,art[0].id),false);
+  assert.equal(client.revised(slug,key,'personal'),true);
+  assert.equal(client.revised('sun-original',key,'personal'),true);
+  assert.equal(client.revised('',key,'personal'),false);
+  assert.equal(client.revised(slug,null,'personal'),false);
   assert.deepEqual(client.variants(slug,key),art.slice(1).map(v=>v.id));
   const restored=sharedLibrary({...input,enabled:false,searchApps:new Map()});
   assert.equal(sha(restored.variant(art[2].id)),art[2].id);
+  assert.equal(restored.revised(slug,key,art[0].id),false);
   assert.equal(await restored.sync(),0);
   assert.equal(input.searchApps.get('新电台').key,key);
   const count=calls.length;

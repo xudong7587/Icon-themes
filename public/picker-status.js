@@ -56,7 +56,7 @@ window.addEventListener('message',async function receive(event){
         const payload=first.total===0 && request.defaults && first.keys?.length===0 && first.icons?.length===0
           ? {theme:{...first.theme,items:[]},keys:[]}
           : await readLocalTheme(first.theme,token,pageAt,active,true);
-        if(payload && active())Object.assign(reply,payload);
+        if(payload && active())Object.assign(reply,{revised:[]},payload);
       }
     }
   }catch{}

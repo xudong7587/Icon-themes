@@ -102,6 +102,15 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
     await other.expectExtra(red,'NoriTest.com');
     assert.match(await select.locator('option:checked').textContent(),/Macos.*使用中/);
     assert.equal(await select.locator('option').filter({hasText:'Macos'}).count(),1);
+    // The read-only phone sees edits to existing keys on the dashboard
+    // and in the child-card picker. An unrelated account keeps its WebP.
+    const checkRevision=async({png})=>{
+      await search.fill('Emby');
+      await picker.getByRole('button',{name:'选用 Emby',exact:true}).locator('img[src="'+png+'"]').waitFor();
+      await tab.waitForFunction(src=>getComputedStyle(document.querySelector('#valid .item-icon')).backgroundImage.includes(src),png);
+      assert.ok(await isolated.tab.locator('#valid .item-icon').evaluate(i=>getComputedStyle(i).backgroundImage.includes('.webp')));
+    };
+    await checkRevision(red);
     // Kimi is absent in the Studio copy. Both its bundled default and
     // its local primary must remain available without an internet connection.
     await search.fill('Kimi');
@@ -138,6 +147,8 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
     await again.expectExtra(red,'NoriTest.com');
     change();
     await again.expectExtra(blue,'NoriTest.com');
+    await checkRevision(blue);
+    await again.search.fill('NoriTest.com');
     assert.match(await again.select.locator('option:checked').textContent(),/Macos.*使用中/);
     await again.selectTheme('新增主题');
     await again.expectExtra(red,'NoriTest.com');
@@ -235,7 +246,9 @@ export async function checkEditorCatalog(page,origin,post,database,userCache,acc
       // Only the standalone Studio theme has NoriTest when the phone first opens.
       const ios=original.find(t=>t.name==='Macos');
       const {item:kimi}=db.prepare("SELECT item FROM catalog_keys WHERE key='kimi'").get();
+      const {item:emby}=db.prepare("SELECT item FROM catalog_keys WHERE key='emby'").get();
       const partial=JSON.parse(ios.icons);
+      partial[emby]=red.image;
       assert.ok(partial[kimi]);
       delete partial[kimi];
       db.exec('BEGIN IMMEDIATE');
@@ -244,7 +257,7 @@ export async function checkEditorCatalog(page,origin,post,database,userCache,acc
       db.exec('COMMIT');
       await checkAccountCatalog(page,origin,account,red,blue,extra,()=>{
         db.exec('BEGIN IMMEDIATE');
-        update.run(JSON.stringify({...partial,[item]:blue.image}),ios.id);
+        update.run(JSON.stringify({...partial,[item]:blue.image,[emby]:blue.image}),ios.id);
         added=db.prepare("INSERT INTO themes(name,icons) VALUES('新增主题',?) RETURNING id").get(JSON.stringify({[item]:red.image})).id;
         db.exec('COMMIT');
       });

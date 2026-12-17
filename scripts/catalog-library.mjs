@@ -161,5 +161,12 @@ export function sharedLibrary({db,searchApps,storeFile,resolveItem,picture,enabl
     if(now()<until)return Promise.resolve(0);
     until=now()+300000;
     return pending=refresh().finally(()=>{pending=undefined});
+  },revised(slug,key,hash){
+    // Only the verified installation and project binding can override a
+    // default. A missing slot in a sparse theme can also be filled locally.
+    const theme=bundled.get(slug);
+    if(!theme || !key)return false;
+    const shipped=theme.get(key);
+    return hash!==shipped?.small && hash!==shipped?.master && hash!==known.get(key)?.p.icons[slug]?.[0]?.id;
   },variants:(slug,key)=>known.get(key)?.p.icons[slug]?.slice(1).map(p=>p.id),variant:id=>images.get(id)};
 }

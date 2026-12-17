@@ -91,7 +91,7 @@ export function releaseIcons(panel) {
 async function choose(panel,theme) {
   panel.busy=panel.match=undefined;
   panel.localError='';
-  try {await changeTheme(theme?.id||'',panel.cache,theme)}
+  try {await changeTheme(theme?.id||'',panel.cache,theme,true,panel.inventory)}
   catch(e){panel.localError=e.message}
   if(!panel.destroyed)panel.draw();
 }

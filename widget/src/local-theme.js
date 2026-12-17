@@ -131,7 +131,7 @@ export function subscribe(fn) {
 export function selectedTheme() { return current; }
 // The iframe only supplies a catalog slug and service keys. Resolve artwork
 // paths exclusively from our own package, never from a remote theme.
-export async function studioSelection(raw,studio,profile,follow,keys){
+export async function studioSelection(raw,studio,profile,follow,keys,revised){
   const base=follow && /^[a-f0-9]{32}$/.test(follow.id) && findTheme(follow.base);
   const theme=await privateTheme(raw,studio,profile,registry,keys,!!base);
   const saved={kind:'studio',id:theme.id,payload:raw};
@@ -141,6 +141,15 @@ export async function studioSelection(raw,studio,profile,follow,keys){
     theme.source={studio,profile};
     if(base){
       theme.base=base.id;
+      if(revised!==undefined){
+        if(!Array.isArray(revised) || revised.length>theme.items.length)throw Error('工作室修订清单无效');
+        const changed=new Set(revised);
+        for(const [i,item] of theme.items.entries()){
+          if(item.key===keys?.[i] && changed.delete(item.key))item.revised=true;
+        }
+        if(changed.size || new Set(revised).size!==revised.length)throw Error('工作室修订标识无效');
+        saved.revised=revised;
+      }
       theme.items=mergeProjects(base,theme.items);
     }
   }
@@ -158,7 +167,10 @@ async function readTheme(value,cache) {
   if(value?.kind!=='studio')return restore(value,themes);
   const settings=await cache.get('panel-v2');
   if(!settings?.studio || !settings.profile)return;
-  const theme=await studioSelection(value.payload,settings.studio,settings.profile,value.follow,value.keys);
+  const theme=await studioSelection(value.payload,settings.studio,settings.profile,value.follow,value.keys,value.revised);
+  // Old snapshots omitted modified defaults even when the theme revision
+  // was current. Force one scoped re-read using the existing follow grant.
+  if(theme.base && value.revised===undefined)theme.revision='0'.repeat(64);
   if(theme.id===value.id)return theme;
 }
 function notify() { for (const fn of listeners) fn(); }
@@ -404,7 +416,7 @@ function install(theme,choices,baseline=0,refresh=false,observe=true) {
   startup?.();startup=undefined;
   notify();
 }
-export async function changeTheme(id,cache,community,observe=true) {
+export async function changeTheme(id,cache,community,observe=true,inventory) {
   const theme = findTheme(id) || ((community?.saved || community?.remote && community.ready) && community.id===id ? community : undefined);
   if (id && !theme) throw Error('未找到内置主题');
   if (id && !clients.size) throw Error('请先将 Icon-themes 小部件添加到导航页');
@@ -425,7 +437,10 @@ export async function changeTheme(id,cache,community,observe=true) {
     stored=false;
   }
   if(stale())return;
-  install(theme,choices,baseline,false,observe);
+  // Reuse the shelf's already validated view for first paint. The normal
+  // watcher still checks the connected Studio, including on a fresh apply.
+  const view=theme && start===studioVersion && inventory?.ready(id);
+  install(view?{...theme,items:view.items}:theme,choices,baseline,false,observe);
   if(!stored)throw Error('已在当前页面生效，但浏览器未能保存偏好');
 }
 export function attachCard(card) {
@@ -458,7 +473,7 @@ export function attachCard(card) {
     const stamp=version;
     const {studio,profile}=previous.source;
     if(data.theme?.id!==previous.saved.payload.id || data.theme.revision===previous.revision)return;
-    const next=await studioSelection(data.theme,studio,profile,previous.saved.follow,data.keys);
+    const next=await studioSelection(data.theme,studio,profile,previous.saved.follow,data.keys,data.revised);
     if(next.id!==previous.id || !await valid() || active!==previous || version!==stamp)return;
     // Keep the explicit application's write baseline. A single later Studio
     // write must continue to win over a passive refresh, even after reload.

@@ -158,7 +158,7 @@ async function openCache(session){
         read.onerror=()=>resolve();
         read.onsuccess=()=>{
           const row=read.result;
-          if(!row || row.baseKeys!==JSON.stringify(packaged[theme.base]) || row.revision!==theme.revision || Date.now()-row.time>86400000 ||
+          if(row?.format!==2 || row.baseKeys!==JSON.stringify(packaged[theme.base]) || row.revision!==theme.revision || Date.now()-row.time>86400000 ||
             !Array.isArray(row.entries) || !Number.isSafeInteger(row.total) || row.entries.length>row.total ||
             !row.entries.every(i=>typeof i?.name==='string' && typeof i.src==='string' && i.src.startsWith('data:image/png;base64,')))return resolve();
           resolve(row);
@@ -170,7 +170,7 @@ async function openCache(session){
       const size=entries.reduce((n,i)=>n+i.src.length,0);
       if(size>8*1024*1024)return;
       const st=store('readwrite');
-      st.put({baseKeys:JSON.stringify(packaged[theme.base]),revision:theme.revision,total,entries,time:Date.now(),size},prefix+theme.id);
+      st.put({format:2,baseKeys:JSON.stringify(packaged[theme.base]),revision:theme.revision,total,entries,time:Date.now(),size},prefix+theme.id);
       st.transaction.onabort=e=>e.preventDefault();
       prune(st);
     },
@@ -429,7 +429,8 @@ async function shareLocal({id,name,revision},status,sync,defaults) {
   if (defaults) {
     const {items}=await editorCatalog({theme:id,revision,known:[],defaults},
       {origin,profile:profile.slice(1)},session,active,call);
-    payload={theme:{id,name,revision,items:items.map(({name,src})=>({name,src}))},keys:items.map(i=>i.key)};
+    payload={theme:{id,name,revision,items:items.map(({name,src})=>({name,src}))},keys:items.map(i=>i.key),
+      revised:items.filter(i=>i.revised).map(i=>i.key)};
   }else{
     payload=await readLocalTheme({id,name,revision},session,
       offset=>call('preview',{theme:id,revision,offset,...(sync?{keys:true}:{})}),active,sync,

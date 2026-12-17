@@ -38,7 +38,15 @@ function inventory(themes,pair,bundled) {
 export function mergeProjects(base,remote){
   if(!base)return remote;
   const byKey=new Map(base.items.map(item=>[item.key,item]));
-  for(const item of remote)if(!byKey.has(item.key) || byKey.get(item.key).thumb)byKey.set(item.key,item);
+  for(const item of remote){
+    const local=byKey.get(item.key);
+    if(!local){byKey.set(item.key,item);continue}
+    if(!item.revised && !local.thumb)continue;
+    // Overlay only the primary drawing. Keep official search and alternate
+    // metadata even when the full library arrives after the Studio response.
+    byKey.set(item.key,{...item,aliases:[...new Set([...local.aliases||[],...item.aliases||[]])],
+      alternatives:local.alternatives,previousAlternatives:local.previousAlternatives});
+  }
   return [...byKey.values()];
 }
 
@@ -108,8 +116,13 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
         const updated=inventory(result.themes,pair,bundled);
         // Keep unrelated completed and in-flight themes. A superseded revision
         // cannot publish into a newer snapshot or overwrite a manual choice.
-        list=updated.map(t=>list.find(old=>old.id===t.id && old.revision===t.revision &&
-          old.base===t.base && old.name===t.name) || t);
+        list=updated.map(t=>{
+          const old=list.find(r=>r.id===t.id && r.base===t.base);
+          if(!old)return t;
+          if(old.revision===t.revision && old.name===t.name)return old;
+          // Only reuse validated bytes by hash, never the old key mapping.
+          return {...t,pictures:old.pictures};
+        });
         signature=next;
         for(const [theme,request] of loading)if(!list.includes(theme))request.abort();
       }
@@ -209,7 +222,12 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
       const items=(local || indexed) && !rows.length?[]:await editorItems(rows,registry,result.items.map(row=>row.key),files);
       if(job.signal.aborted || !list.includes(theme))return;
       withAlternatives(items,local);
-      const projects=items.map(item=>({...item,owner:theme.id}));
+      const projects=items.map((item,i)=>{
+        const row=result.items[i];
+        // An unbound name or alias may suggest a project, but cannot
+        // override a known service. Require the actual catalog key.
+        return {...item,owner:theme.id,...(local && row.revised===true && row.key===item.key?{revised:true}:{})};
+      });
       const complete={...theme,indexed,ready:!indexed,projects,pictures,items:mergeProjects(local,projects)};
       list=list.map(t=>t===theme?complete:t);
       publish(list);
@@ -249,7 +267,7 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
   void check();
   for(const event of ['focus','online'])window.addEventListener(event,resume);
   document.addEventListener('visibilitychange',resume);
-  return {select,all,resume,close(){
+  return {select,all,resume,ready:base=>!closed && list.find(t=>t.ready && t.base===base),close(){
     closed=true;
     unsubscribe();
     unwatch();

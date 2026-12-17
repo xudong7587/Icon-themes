@@ -637,13 +637,31 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
   return rows.map(({id,name,icons})=>({id,name,revision:createHash('sha256').update(icons).digest('hex'),
    ...(withBase?{base:pickerBase(id)}:{})}));
  }
- function pickerItems(withKeys=false){
+ // Resolve the same thumbnail order as smallFor in a single read. Saves
+ // already store content hashes, including edits made before this version.
+ const pickerFiles=db.prepare(`SELECT j.key AS item,coalesce(s.small,c.small,
+    (SELECT small FROM icon_masters WHERE master=j.value ORDER BY rowid DESC LIMIT 1),j.value) AS hash
+   FROM json_each(?) j
+   LEFT JOIN shape_icons n ON n.source=j.value
+   LEFT JOIN shape_smalls s ON s.master=coalesce(n.image,j.value)
+   LEFT JOIN theme_small_cache c ON c.master=j.value`);
+ function pickerItems(withKeys=false,theme,icons){
   if(!withKeys)return db.prepare('SELECT id,title FROM items ORDER BY id').all();
   const rows=db.prepare(`SELECT i.id,i.title,CASE WHEN count(c.key)=1 THEN min(c.key) END AS key
    FROM items i LEFT JOIN catalog_keys c ON c.item=i.id GROUP BY i.id ORDER BY i.id`).all();
   // Include verified additions immediately, but never promote an alias or
   // a hand-written catalog_keys row into a standard application ID.
   for(const row of rows)if(!row.key || searchApps.get(normalizeKeyword(row.key))?.key!==row.key)row.key=null;
+  if(icons){
+   const slug=pickerBase(theme);
+   const hashes=new Map(pickerFiles.all(JSON.stringify(icons)).map(r=>[r.item,r.hash]));
+   for(const row of rows){
+    const hash=hashes.get(String(row.id));
+    if(!hash)continue;
+    row.hash=hash;
+    if(shared?.revised(slug,row.key,hash))row.revised=true;
+   }
+  }
   return rows;
  }
  function forgetPicker(session,context=null){

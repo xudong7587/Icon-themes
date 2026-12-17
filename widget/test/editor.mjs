@@ -2,6 +2,8 @@
 // packaged plugins. All traffic stays on the loopback fixture host.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
+import {createHash} from 'node:crypto';
+import {PNG} from 'pngjs';
 import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
@@ -9,6 +11,39 @@ import {chromium} from 'playwright';
 import {onlinePackages,cloudFixture} from './cloud-fixture.mjs';
 import {loadCatalog} from '../../scripts/catalog.mjs';
 import {readIconBinding} from '../../scripts/catalog-binding.mjs';
+
+// This browser already has the full official cache. Only the read-only
+// catalog replies are synthetic; the Studio bridge and the ZIP are real.
+async function revisionReaders(page,origin) {
+  const readers=[];
+  for(const [port,color] of [[18667,[223,27,35,255]],[18668,[35,27,223,255]]]){
+    const studio='http://127.0.0.1:'+port;
+    const png=PNG.sync.write({width:256,height:256,data:Buffer.alloc(256*256*4,Buffer.from(color))});
+    const hash=createHash('sha256').update(png).digest('hex');
+    const src='data:image/png;base64,'+png.toString('base64');
+    const grant=hash,profile=hash.slice(0,32),revision='a'.repeat(64);
+    const reader={origin,studio,grant,profile};
+    await page.route(studio+'/**',route=>{
+      const req=route.request(),path=new URL(req.url()).pathname;
+      if(path==='/widget-status')return route.fulfill({contentType:'text/html',body:'<script type="module" src="/picker-status.js"></script>'});
+      if(['/picker-status.js','/picker-local.js'].includes(path))return route.fulfill({path:'../public'+path});
+      assert.equal(path,'/picker/catalog');
+      assert.equal(req.headers().authorization,'Bearer catalog-'+grant);
+      const body=req.postDataJSON();
+      assert.equal(body.origin,origin);
+      if(!body.theme)return route.fulfill({json:{themes:[{id:1,name:'iOS4',base:'sun-ios4',revision}]}});
+      assert.equal(body.revision,revision);
+      if(!body.indices)return route.fulfill({json:{items:[{name:'X',key:'x',hash,revised:true}]}});
+      assert.deepEqual(body.indices,[0]);
+      return route.fulfill({json:{icons:[src]}});
+    });
+    readers.push({reader,src});
+  }
+  await page.addInitScript(()=>{
+    window.testDataNode={user:{getByKey:async()=>window.currentReader}};
+  });
+  return readers;
+}
 
 const legacy='data:image/webp;base64,AA==#icon-themes=sun-ios4';
 assert.deepEqual(readIconBinding(legacy),{themeId:'sun-ios4',key:undefined});
@@ -336,6 +371,48 @@ try {
     await theme.selectOption({label:'Macos'});
     assert.equal(new Set(await kimiImages()).size,3);
     await page.keyboard.press('Escape');
+    if(variant==='standard'){
+      const readers=await revisionReaders(page,origin);
+      await changeTheme('sun-ios4');
+      await page.locator('#unmatched .item-card-title').evaluate(el=>el.textContent='X');
+      const displayed=src=>page.waitForFunction(value=>
+        getComputedStyle(document.querySelector('#unmatched .item-icon')).backgroundImage.includes(value),src);
+      const connect=reader=>page.evaluate(value=>{
+        window.currentReader=value;
+        window.dispatchEvent(new Event('focus'));
+      },reader);
+      const [originalX,firstAlt]=projects.get('x').icons['sun-ios4'];
+      const official='data:image/webp;base64,'+originalX.image;
+      await displayed(official);
+      await mountForm();
+      await open.click();
+      await search.fill('X.com');
+      const x=picker.getByRole('group',{name:'X',exact:true});
+      const primaryX=x.getByRole('button',{name:'选用 X',exact:true});
+      const altX=x.getByRole('button',{name:'选用 X 备选 1',exact:true});
+      // Both containers have the same theme ID and revision. The signed-in
+      // reader changes, so the old container's artwork must not stick.
+      for(const {reader,src} of readers){
+        await connect(reader);
+        await displayed(src);
+        await primaryX.locator('img[src="'+src+'"]').waitFor();
+        assert.equal(await altX.locator('img').getAttribute('src'),'data:image/webp;base64,'+firstAlt.image);
+      }
+      await altX.click();
+      await picker.waitFor({state:'detached'});
+      assert.deepEqual(readIconBinding(await address.inputValue()),{themeId:'sun-ios4',key:'x',alt:firstAlt.id});
+      await open.click();
+      await search.fill('X.com');
+      await primaryX.locator('img[src="'+readers[1].src+'"]').waitFor();
+      await primaryX.click();
+      await picker.waitFor({state:'detached'});
+      assert.equal(readIconBinding(await address.inputValue()).key,'x');
+      assert.equal(await host.getAttribute('data-saved'),null);
+      await connect(null);
+      await displayed(official);
+      assert.deepEqual([...cache].find(([key])=>key.endsWith('project:x'))[1],projects.get('x'));
+      console.log('PASS cached iOS4 X, switched Studio revisions, native alternatives and original cache');
+    }
     // A second browser can identify a Studio write-back without a cached selection.
     await page.addInitScript(()=>{localStorage.setItem('theme','no-override')});
     await page.reload();

@@ -296,7 +296,7 @@ export class StudioPanel {
     }
     grid.style.setProperty('--tile',Math.min(side,112)+'px');
   }
-  async receiveTheme({theme:raw,follow,keys}) {
+  async receiveTheme({theme:raw,follow,keys,revised}) {
     if(!this.ready || this.checking || this.settings || this.market)return;
     const frame=this.frame, origin=this.studio;
     this.checking=true;
@@ -304,7 +304,7 @@ export class StudioPanel {
     this.draw();
     try {
       await this.basePaint;
-      const theme=await studioSelection(raw,origin,this.profile,follow,keys);
+      const theme=await studioSelection(raw,origin,this.profile,follow,keys,revised);
       if(this.destroyed || this.frame!==frame || this.studio!==origin || !this.ready || this.local)return;
       try {await changeTheme(theme.id,this.cache,theme)}
       catch(error){if(appliedTheme()!==theme)throw error;this.studioError=this.localError=error.message}
