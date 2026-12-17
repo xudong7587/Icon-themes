@@ -1,11 +1,13 @@
-# Icon-themes 云服务 1.4.0 首次安装
+# Icon-themes 云服务 1.4.3 首次安装
+
+**仅供官方站点维护者首次部署。** [安装工作室](../README.md#用-docker-镜像安装)或[升级微应用](plugin.md#安装和使用)无需下载云服务包。已部署的站点请勿重复执行安装脚本。
 
 目标为阿里云 Ubuntu 24.04 x86_64，复用已有 Nginx 与 Certbot。安装包内含 Linux x64 Node.js、图像依赖及初始公开图库，无须在云端拉取容器或下载 npm 依赖。正式上线前，先由站点所有者核对下述环境和安装包校验值。
 
 ## 上线顺序
 
 1. 在阿里云解析的 `dunn.fun` 下新增独立的 `icon-themes` A 记录，值与 `dunn.fun` 的唯一 A 记录相同，TTL 600 秒。使用直接解析。保留根域、通配符及原有站点。该服务只监听 IPv4。若有同名 CNAME 或 AAAA，先核对归属。仅需对外开放现有的 80、443，保留 21878 在回环接口。
-2. 准备部署文件。上传 `icon-themes-cloud-1.4.0-linux-amd64.tar.gz` 和配套 `SHA256SUMS` 到云主机私有目录。由站点所有者另传 `owner.sha256` 文件。它是随机令牌的 SHA-256 摘要。请勿上传 Sunny-00001.txt。再次确认下载目录的校验值与 Mac 一致。
+2. 将 [icon-themes-cloud-1.4.3-linux-amd64.tar.gz](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/icon-themes-cloud-1.4.3-linux-amd64.tar.gz) 和同版 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/SHA256SUMS) 放到云主机私有目录。站点所有者另传只含随机令牌 SHA-256 摘要的 `owner.sha256` 文件，令牌原文留在本机。核对安装包摘要后再解压。脚本还会按包内 `manifest.sha256` 逐个核对文件。
 3. 在 Workbench 或 SSH 用有 sudo 权限的账号检查系统。确认当前站点正常、Nginx 加载 `conf.d/*.conf`、Certbot 已注册和自动续期、站点无同名配置、磁盘至少可用 3 GiB。确认安装目录在本机可信路径下。执行以下命令。若使用交互模式，可省略脚本参数，在提示时粘贴 **摘要**。
 
 ```bash
@@ -17,10 +19,10 @@ free -h
 sudo nginx -t
 sudo ss -lnt
 sudo certbot certificates
-grep '  icon-themes-cloud-1.4.0-linux-amd64.tar.gz$' SHA256SUMS | sha256sum -c -
-mkdir icon-themes-1.4.0
-tar --no-same-owner -xzf icon-themes-cloud-1.4.0-linux-amd64.tar.gz -C icon-themes-1.4.0
-sudo bash icon-themes-1.4.0/install.sh "$PWD/owner.sha256"
+grep '  icon-themes-cloud-1.4.3-linux-amd64.tar.gz$' SHA256SUMS | sha256sum -c -
+mkdir icon-themes-1.4.3
+tar --no-same-owner -xzf icon-themes-cloud-1.4.3-linux-amd64.tar.gz -C icon-themes-1.4.3
+sudo bash icon-themes-1.4.3/install.sh "$PWD/owner.sha256"
 ```
 
 脚本会拒绝覆盖旧安装，创建仅属于该子域名的站点、申请 HTTPS 证书、安装两个非登录服务账号和 systemd 单元，再检查本机 HTTPS。遇到安装中断，先查失败原因及脚本提示的保留目录。已启用的新站点配置会尝试撤回并重载 Nginx。系统账号、证书、服务文件和数据库可能保留，勿直接删除重试。
