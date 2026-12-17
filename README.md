@@ -2,7 +2,7 @@
 
 在自己的 Docker 主机上管理 SunPanel 和绿联 NAS 图标。装好即可预览、下载和使用内置图稿。连接设备后，工作室会列出缺少图标的应用。需要新图时，你可以按每套主题原有的提示词分别生成。
 
-[工作室 1.4.0](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.0) · [微应用 1.8.0](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.0) · [微应用安装说明](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
+[工作室 1.4.1](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.1) · [微应用 1.8.1](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.1) · [微应用安装说明](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
 
 微应用标准包约 334 KiB。安装后添加小部件，首次打开即可用 48 枚图标。其余官方图标在后台下载。制作了自己的主题，可以直接从[工作室投稿](docs/authors.md)，无需 GitHub 账号。
 
@@ -10,17 +10,17 @@
 
 | 平台 | 首次安装 | 可以在哪些位置使用 |
 | --- | --- | --- |
-| Sun-Panel 微应用 1.8.0 | 内置 Macos 48 枚，首次运行在后台补齐 7 套，含 SunnyTV 和 MediaIndex | 右侧主题卡片、编辑链接时的「从 Icon-themes 获取」 |
-| Docker 工作室 1.4.0 | 6 套 SunPanel 风格主题各 162 枚，另有「项目原标」137 枚 | 我的主题、主题市场、图标生成 |
-| 绿联 NAS | 5 套，每套 62 枚 | 我的主题、图标生成 |
+| Sun-Panel 微应用 1.8.1 | 内置 Macos 48 枚，首次运行在后台补齐 7 套，含 SunnyTV 和 MediaIndex | 右侧主题卡片、编辑链接时的「从 Icon-themes 获取」 |
+| Docker 工作室 1.4.1 | 6 套 SunPanel 风格主题各 162 枚，另有「项目原标」137 枚 | 我的主题、主题市场、图标生成 |
+| 绿联 NAS（按需挂载） | 5 套，每套 62 枚 | 我的主题、图标生成 |
 
 **图标跟随当前工作室。** 切换连接后，右侧卡片与「从 Icon-themes 获取」自动改用新容器的补充图库。没有连接时仍可使用官方默认图库。
 
-**第三方作者页**　在「主题市场」点署名查看作者和已上架的作品。先预览，确认下载后才读取整套图包。
+**第三方作者页**　在「主题市场」点署名查看作者和已上架的作品。微应用市场和作者页显示每套已上架作品的累计下载次数。先预览，确认下载后才读取整套图包。预览和从本机缓存重新应用不计次。
 
-**查找 X**　1.8.0 从官方补充图库或已连接的工作室加载 X。可搜 `X`、`X.com`、`Twitter` 或「推特」。七套主题各有一枚正选和两枚备选。首次补图需联网或连接有此图标的工作室。
+**查找 X**　1.8.1 从官方补充图库或已连接的工作室加载 X。可搜 `X`、`X.com`、`Twitter` 或「推特」。七套主题各有一枚正选和两枚备选。首次补图需联网或连接有此图标的工作室。
 
-工作室 1.4.0 的 PNG 图包也包含 X。可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.0/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.0/sun-original-137-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
+工作室 1.4.1 的 PNG 图包也包含 X。可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.1/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.1/sun-original-137-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
 
 **图标库独立更新**　作者在 GitHub 的 [icon-library 分支](https://github.com/xudong7587/Icon-themes/tree/icon-library) 维护官方数据。工作室和微应用从 `icon-themes.dunn.fun` 获取官方图标和经审核的社区主题。只有项目所有者可以更新官方默认库。
 
@@ -30,13 +30,13 @@
 
 **点一次即可换图。** 点主题卡片上的环形箭头，微应用立即用本机默认图库换图，已连接的工作室在后台补齐缺少的项目。保存新图标或主题后，右侧卡片和选图窗口都会更新。
 
-**升级工作室 1.4.0**　工作室升级前请备份数据卷，并为新图预留一套图包的空间。首次启动时仅更新能核对为旧版内置图的项目，保留已改、已删和另存的内容。旧图文件和升级前的对应关系仍保存在本机。已写入 Sun-Panel 的图片不会自动改写。
+**升级工作室 1.4.1**　工作室升级前请备份数据卷，并为新图预留一套图包的空间。首次启动时仅更新能核对为旧版内置图的项目，保留已改、已删和另存的内容。旧图文件和升级前的对应关系仍保存在本机。已写入 Sun-Panel 的图片不会自动改写。
 
 ## 只想给导航页换图标
 
 在现有 Sun-Panel V2 中安装 [Icon-themes](docs/plugin.md) 并添加小部件，就能直接选用内置主题。无需另装工作室、提供 Token 或配置图片 API。点主题卡片上的任一预览图标可全屏浏览，点环形箭头应用主题，只改变当前浏览器内的图标外观。需要设计新图、保存自己的主题或批量写入服务器时，再部署下面的工作室。
 
-1.8.0 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
+1.8.1 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
 
 添加或编辑项目时，选择「图标风格 → 图片」，在「本地上传」右侧点「从 Icon-themes 获取」。标题可以稍后填写。比如搜「反代」选中 Lucky，再回到 Sun-Panel 保存。以后切换主题，这张卡片会跟着显示新主题的 Lucky。新主题缺少 Lucky 时，保留卡片已保存的图片。
 
@@ -57,18 +57,18 @@
 
 ## 用 Docker 镜像安装
 
-在 Linux AMD64 主机上，将 [1.4.0 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.0/sunny-icon-studio-1.4.0-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.0/compose.yaml)、[studio.env.example](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.0/studio.env.example) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.0/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
+在 Linux AMD64 主机上，将 [1.4.1 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.1/sunny-icon-studio-1.4.1-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.1/compose.yaml)、[studio.env.example](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.1/studio.env.example) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.1/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
 # 首次安装，编辑 .env 填写 STUDIO_USERNAME 和 STUDIO_ADMIN_PASSWORD
 cp -n studio.env.example .env
 chmod 600 .env
-docker load -i sunny-icon-studio-1.4.0-linux-amd64.tar
+docker load -i sunny-icon-studio-1.4.1-linux-amd64.tar
 docker compose up -d
 ```
 
-用配置的用户名和密码登录 [http://localhost:18780](http://localhost:18780)。首次未设密码时，用 `docker compose exec studio cat /data/admin-password` 读取随机密码。启用市场并设置用户名后，工作室会向官方服务登记署名。重名可在市场账号设置中更改。需要从其他设备访问时，请先按[访问设置](#访问设置)配置地址。使用镜像升级时，导入新镜像后，在原 Compose 文件中将 `image` 更新为 `sunny-icon-studio:1.4.0-public-amd64`，保留项目名、配置与挂载，再执行 `docker compose up -d`。
+用配置的用户名和密码登录 [http://localhost:18780](http://localhost:18780)。首次未设密码时，用 `docker compose exec studio cat /data/admin-password` 读取随机密码。启用市场并设置用户名后，工作室会向官方服务登记署名。重名可在市场账号设置中更改。需要从其他设备访问时，请先按[访问设置](#访问设置)配置地址。使用镜像升级时，导入新镜像后，在原 Compose 文件中将 `image` 更新为 `sunny-icon-studio:1.4.1-public-amd64`，保留项目名、配置与挂载，再执行 `docker compose up -d`。
 
 ## 从源码安装
 
@@ -170,6 +170,10 @@ docker compose -f compose.yaml -f compose.sunpanel.yaml up -d --build
 从「我的主题」写回后，刷新 Sun-Panel 即可显示本次应用的图标。已配对且选择「自己的工作室」时，回到空闲的导航页会自动检查更新。在插件里重新选择主题，仍然可以只切换当前浏览器的外观。
 
 ### 绿联 NAS
+
+只用 SunPanel 时，保留默认配置即可。未挂载绿联图标目录时，工作室会隐藏绿联主题、生成和设置入口，关闭对应接口，也不会打开绿联图库数据库。已有绿联挂载的用户升级时保留挂载和数据卷。
+
+绿联用户可以取消主 Compose 中四行挂载注释，或按下文使用扩展文件，任选一种。只填写环境变量不会开启挂载。撤下挂载并重建容器后，原有绿联作品和备份仍保留在数据卷上。
 
 工作室通过本机目录读写图标，无需填写绿联账号。在 `.env` 中将 `UGREEN_ICONS_DIR` 设为宿主机现有图标根目录的绝对路径。[Compose 扩展](compose.ugreen.yaml)将它读写挂载至 `/ugreen/static/icons`。容器默认用户为 UID/GID 1000。可以通过用户、组或 ACL 授权，无需更换整个目录的所有者。该用户必须能读取 PNG，列出并进入根目录及已有的 `min`、`normal`、`max` 子目录，在其中创建临时文件并重命名替换原文件。确认独立备份可用后执行以下命令，并在「系统设置 → 绿联 NAS」启用本机目录。
 

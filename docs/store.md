@@ -1,7 +1,7 @@
 # Icon-themes · 商店发布资料
 
-- 开发者为 Sunny，标识为 `sunny`。应用 ID 为 `sunny-icon-themes`，版本为 `1.8.0`。
-- 只提交[标准版安装包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.0/sunny-icon-themes-1.8.0.zip)审核。分类为美化，免费，无应用内购买。商店版本通过审核后才会上架。
+- 开发者为 Sunny，标识为 `sunny`。应用 ID 为 `sunny-icon-themes`，版本为 `1.8.1`。
+- 只提交[标准版安装包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.1/sunny-icon-themes-1.8.1.zip)审核。分类为美化，免费，无应用内购买。商店版本通过审核后才会上架。
 
 ## 应用简介
 
@@ -34,6 +34,8 @@
 ![主题市场](preview/standard-market.png)
 
 ## 版本说明
+
+- 市场和作者页显示每套作品的累计下载次数。
 
 - 在主题市场点作者署名，进入作者专页，查看已上架作品。预览后确认使用才会下载整套。个人开发者带宽有限，第三方主题每 IP 每天限下载 10 次，官方同步不计入。
 - 个人图标跟随当前连接的工作室。换容器后，旧连接的图标不会混入新图库。

@@ -1,7 +1,7 @@
 name: sunny-icon-studio
 services:
   studio:
-    image: sunny-icon-studio:1.4.0
+    image: sunny-icon-studio:1.4.1
     build:
       context: .
     restart: unless-stopped
@@ -21,5 +21,13 @@ services:
       - "${STUDIO_BIND:-127.0.0.1}:18780:18780"
     volumes:
       - studio-data:/data
+      # 可选 · 仅使用 SunPanel 时保持下方注释，绿联页面和接口默认关闭。
+      # 绿联用户先独立备份系统图标，在 .env 里填写 UGREEN_ICONS_DIR 的真实绝对路径。
+      # 取消下列四行注释后重建容器，或单独加载 compose.ugreen.yaml，二选一即可。
+      # 容器用户 1000:1000 需有目录读写权限。挂载后在「系统设置 → 绿联 NAS」启用。
+      # - type: bind
+      #   source: ${UGREEN_ICONS_DIR:?请填写现有绿联图标目录}
+      #   target: /ugreen/static/icons
+      #   bind: {create_host_path: false}
 volumes:
   studio-data:

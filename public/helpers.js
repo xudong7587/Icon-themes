@@ -15,14 +15,14 @@ function render(){
  const generating=['sunpanel','panelicons'].includes(view);
  $('themeLookup').hidden=$('createIcons').hidden=view!=='gallery';
  $('generationModes').hidden=!generating;
- $('targets').hidden=view!=='gallery'&&!generating;
+ $('targets').hidden=!$('targetNas')||(view!=='gallery'&&!generating);
  $('themeSearch').value='';window.scrollTo(0,0);
  for(const [id,active] of [['gallery',view==='gallery'],['marketPage',view==='market'],['generatePage',generating],['preferences',view==='settings']]){
    $(id).setAttribute('aria-pressed',String(active));
    if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
  }
  for(const [id,active] of [['targetNas',scope==='nas'],['targetSun',scope==='sun'],['wholeMode',generationMode==='whole'],['matchMode',generationMode==='match']]){
-   $(id).setAttribute('aria-pressed',String(active));
+   $(id)?.setAttribute('aria-pressed',String(active));
  }
 }
 async function galleryGrid(target,pick){

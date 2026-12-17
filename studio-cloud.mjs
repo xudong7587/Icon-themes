@@ -37,8 +37,10 @@ function credential(dir,source){
     if(!/^[0-9a-f]{64}$/.test(token))throw Error('市场身份密钥格式有误');
     fs.writeFileSync(file,token+'\n',{flag:'wx',mode:0o600});
   }
-  if(!fs.lstatSync(file).isFile())throw Error('市场身份文件无效');
-  fs.chmodSync(file,0o600);
+  const stat=fs.lstatSync(file);
+  if(!stat.isFile())throw Error('市场身份文件无效');
+  // A pre-provisioned identity may be mounted read-only with mode 0600.
+  if((stat.mode&0o7777)!==0o600)fs.chmodSync(file,0o600);
   const token=fs.readFileSync(file,'utf8').trim();
   if(!/^[0-9a-f]{64}$/.test(token))throw Error('市场身份文件受损，请从备份恢复');
   return token;

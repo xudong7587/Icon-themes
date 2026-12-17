@@ -67,7 +67,7 @@ try{
   const authors=[{id:'00002',username:'拾光',avatar},{id:'00003',username:'春风',avatar:''}];
   const themes=index.themes.map(({id,name,keys,version},i)=>({id,name,version,keys,count:keys.length,
     authorId:authors[i===2?1:0].id,author:authors[i===2?1:0].username,status:'approved',
-    description:bio,downloads:0,reason:'',createdAt:new Date().toISOString()}));
+    description:bio,...(i<2?{downloads:i===0?1234:0}:{}),reason:'',createdAt:new Date().toISOString()}));
   server=mock;server.listen(0,'127.0.0.1');await once(server,'listening');
   const origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({headless:true});
@@ -76,6 +76,7 @@ try{
     assert.deepEqual(config.permissions,['iframe','dataNode','network']);
     assert.deepEqual(config.dataNodes,{iconCatalog:{scope:'user',isPublic:false}});
     assert.deepEqual(config.networkDomains,['icon-themes.dunn.fun','raw.githubusercontent.com']);
+    themes[0].downloads=1234;
     const mode=dock?'dock':'standard';
     const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1440,height:940}});
     const errors=[],calls=[];
@@ -109,7 +110,9 @@ try{
       if(op==='preview')return {id,version,icons:rows.slice(0,4).map(({key,preview})=>({key,preview}))};
       assert.equal(op,'download');
       if(failure==='limit')return {status:429,code:'DOWNLOAD_LIMIT'};
-      return {id,version,icons:failure==='corrupt'?[rows[0],...rows.slice(0,-1)]:rows};
+      if(failure==='corrupt')return {id,version,icons:[rows[0],...rows.slice(0,-1)]};
+      t.downloads=1239; // Server total includes concurrent downloads by others.
+      return {id,version,icons:rows};
     });
     await page.addInitScript(()=>{window.testNetwork={request:window.requestMarket}});
     const button=name=>page.getByRole('button',{name,exact:true});
@@ -120,6 +123,7 @@ try{
     await button('选择图标主题').click();
     await page.locator('.library article').first().waitFor();
     assert.equal(calls.length,0);
+    assert.equal(await page.locator('.library .download-count').count(),0);
     await button('更多').click();
     await page.locator('form input[name=studio]').waitFor();
     await button('取消').click();
@@ -130,6 +134,11 @@ try{
     assert.equal(await page.locator('.library article').count(),builtinCount+index.themes.length);
     assert.deepEqual(await card.locator('img').evaluateAll(all=>Promise.all(all.map(async i=>{await i.decode();return i.naturalWidth;}))),[64,64,64,64]);
     assert.ok(calls.includes('preview/sun-demo'));
+    const downloadsOf=slug=>page.locator('article[data-theme="'+slug+'"] .download-count');
+    assert.equal(await downloadsOf(entry.id).innerText(),'1234');
+    assert.equal(await downloadsOf(second.id).getAttribute('aria-label'),'下载 0 次');
+    assert.equal(await downloadsOf(other.id).count(),0,'older entries omit unavailable totals');
+    assert.equal(await downloadsOf('sun-macos').count(),0,'the default shelf has no public download count');
     assert.deepEqual(calls.filter(path=>!path.startsWith('preview/')),['market']);
     if(process.env.WIDGET_ARTIFACTS)await page.locator('.library').screenshot({path:join(process.env.WIDGET_ARTIFACTS,mode+'-market-7.png')});
     const author=card.getByRole('button',{name:'拾光',exact:true});
@@ -145,6 +154,7 @@ try{
     assert.equal(await profile.locator('.creator-info p').count(),0);
     assert.deepEqual(await profile.locator('article').evaluateAll(nodes=>nodes.map(n=>n.dataset.theme)),[entry.id,second.id]);
     await profile.getByText('ID 00002').waitFor();
+    assert.deepEqual(await profile.locator('.download-count').allTextContents(),['1234','0']);
     assert.equal(await profile.locator('.creator-info img').evaluate(async img=>{await img.decode();return img.naturalWidth}),100);
     await profile.locator('article img').nth(7).waitFor();
     for(const width of [1440,390,320,390]){
@@ -213,6 +223,7 @@ try{
     await back.click();
     await profile.waitFor();
     assert.equal(await search.inputValue(),'晴屿');
+    assert.equal(await downloadsOf(entry.id).innerText(),'1234','only a new public catalog can change the total');
     const assist=page.getByRole('region',{name:'匹配替代图标'});
     assert.equal(await assist.count(),0);
     await button('连接设置').click();
@@ -281,6 +292,8 @@ try{
     await card.waitFor();
     assert.equal(await page.locator('iframe').count(),0);
     assert.equal(calls[0],'market');
+    assert.equal(await downloadsOf(entry.id).innerText(),'1239','reopening the market refreshes the total');
+    assert.equal(calls.filter(op=>op==='market').length,1);
     assert.equal(await page.evaluate(async()=> (await window.testUserCache.get('panel-v2')).mode),'local');
     const before=attempts;
     await page.reload();await button('选择图标主题').click();

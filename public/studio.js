@@ -441,9 +441,14 @@ async function settings(){
  url.placeholder='https://panel.example.com';token.placeholder=sun.configured?'已配置 · 留空沿用':'输入应用 Token';token.autocomplete='off';
  command(conn,'刷新应用列表',async()=>{const r=await request('/sun/refreshCatalog');return '已同步 '+r.count+' 个应用，新增 '+r.added+' 个'});
  command(conn,'保存连接',async()=>{await request('/sun/settings',{url:url.value.trim(),token:token.value});savedUrl=url.value=url.value.trim();token.value='';token.placeholder='已配置 · 留空沿用';return '连接设置已保存'},()=>url.value!==savedUrl||!!token.value);
- const storage=section('nas','绿联 NAS'),disk=card(storage,'nas','系统图标目录',info.nas.path);
- const enabled=row(disk,'启用本机目录',input('checkbox'),'已识别 '+info.nas.count+' 个应用');enabled.checked=info.nas.enabled;if(info.nas.error)disk.body.append(el('p',info.nas.error));if(!info.nas.mounted){enabled.disabled=!enabled.checked;disk.body.append(el('p','未挂载绿联图标目录。仍可制作和浏览主题。'))}enabled.setAttribute('role','switch');
- command(disk,'保存 NAS 设置',async()=>{await request('/settings/nas',{enabled:enabled.checked});info.nas.enabled=enabled.checked;return '目录设置已保存'},()=>enabled.checked!==info.nas.enabled);
+ if(info.nas?.mounted){
+  const storage=section('nas','绿联 NAS'),disk=card(storage,'nas','系统图标目录',info.nas.path);
+  const enabled=row(disk,'启用本机目录',input('checkbox'),'已识别 '+info.nas.count+' 个应用');
+  enabled.checked=info.nas.enabled;
+  if(info.nas.error)disk.body.append(el('p',info.nas.error));
+  enabled.setAttribute('role','switch');
+  command(disk,'保存 NAS 设置',async()=>{await request('/settings/nas',{enabled:enabled.checked});info.nas.enabled=enabled.checked;return '目录设置已保存'},()=>enabled.checked!==info.nas.enabled);
+ }
  const account=section('account','账号'),session=card(account,'account','登录有效期','当前浏览器保存后立即生效');
  if(studioCommunity.enabled){
   const accountCard=card(account,'account','市场账号','用户名与作者头像');
@@ -455,7 +460,7 @@ async function settings(){
  const pw=card(account,'account','修改登录密码','保存后，其他浏览器需要重新登录。');
  const current=row(pw,'当前密码',input('password')),next=row(pw,'新密码',input('password'),'至少 10 个字符'),repeat=row(pw,'确认新密码',input('password'));current.autocomplete='current-password';next.autocomplete=repeat.autocomplete='new-password';
  command(pw,'更新密码',async()=>{if(next.value!==repeat.value)throw Error('两次填写的新密码不一致');await request('/settings/password',{current:current.value,next:next.value});current.value=next.value=repeat.value='';return '密码已更新'},()=>!!(current.value&&next.value&&repeat.value));
- const logout=action('退出当前账号',async()=>{await request('/logout');location.reload()});account.append(logout);select(settingsSection);
+ const logout=action('退出当前账号',async()=>{await request('/logout');location.reload()});account.append(logout);select(pages.has(settingsSection)?settingsSection:'image');
 }
 $('createIcons').onclick=()=>{generationMode='whole';generate().catch(fail)};
 $('gallery').onclick=()=>themes().catch(fail);
@@ -468,6 +473,7 @@ for(const [id,mode] of [['wholeMode','whole'],['matchMode','match']]){
  $(id).onclick=()=>{if(mode!==generationMode){generationMode=mode;generate().catch(fail)}};
 }
 for(const [id,target] of [['targetSun','sun'],['targetNas','nas']]){
+ if(!$(id))continue;
  $(id).onclick=()=>{
   if(scope===target)return;
   scope=target;(view==='gallery'?themes():generate()).catch(fail);

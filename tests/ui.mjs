@@ -30,7 +30,9 @@ const insert=db.prepare('INSERT INTO item_card VALUES(?,?,?,?,?,?,NULL,NULL)');
 for(const [id,title,owner,kind] of [[1,'Emby Server',1,'0'],[2,'新工具',1,'0'],[3,'Lucky',2,'0'],[4,'知乎',1,'app']]){
   insert.run(id,owner,kind,title,'',JSON.stringify({url:'https://example.com/'+id,icon:{type:1,src:'old'}}));
 }
-const app=spawn(process.execPath,['--import','./tests/empty-market.mjs','app.mjs'],{env:{PORT:port,LISTEN_HOST:bind,DATA_DIR:dir,PUBLIC_ORIGIN:origin,SUN_CONF:panel,NAS_ROOT:join(dir,'no-mount'),MARKET_REPO:'fixture/market',STUDIO_CLOUD_URL:''},stdio:'inherit'});
+const nasRoot=join(dir,'mounted-nas');
+mkdirSync(nasRoot);
+const app=spawn(process.execPath,['--import','./tests/empty-market.mjs','app.mjs'],{env:{PORT:port,LISTEN_HOST:bind,DATA_DIR:dir,PUBLIC_ORIGIN:origin,SUN_CONF:panel,NAS_ROOT:nasRoot,MARKET_REPO:'fixture/market',STUDIO_CLOUD_URL:''},stdio:'inherit'});
 const errors=[];
 let browser;
 const out=process.env.STUDIO_SCREENSHOTS;
@@ -437,7 +439,12 @@ try{
   assert.equal(await referencePreview.getAttribute('src'),appliedSrc);
   await by('#matchMode').click();await by('.match-option').first().waitFor();
   await capture('match');
-  await by('#preferences').click();await button('SunPanel').click();
+  await by('#preferences').click();
+  await button('绿联 NAS').click();
+  const directory=by('.settings-pane:visible input[role=switch]');
+  assert.equal(await directory.isChecked(),false);
+  assert.equal(await directory.isEnabled(),true);
+  await button('SunPanel').click();
   await by('.settings-pane:visible input[type=url]').fill('https://panel.example.org');
   await by('.settings-pane:visible input[type=password]').fill(secret);
   await button('保存连接').click();

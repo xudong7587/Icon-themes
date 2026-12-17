@@ -65,9 +65,11 @@ async function test() {
   const captures = process.argv.includes('--screenshots') && (process.env.STUDIO_SCREENSHOTS || join(root, '.local', 'match-review'));
   if (captures) mkdirSync(captures, {recursive:true});
   const errors = [], requests = [];
+  const nasRoot=join(dir,'mounted-nas');
+  mkdirSync(nasRoot);
   const child = fork(fileURLToPath(import.meta.url), ['--fixture'], {
     cwd:root,
-    env:{DATA_DIR:dir, NAS_ROOT:join(dir, 'no-nas'), SUN_CONF:join(dir, 'no-panel'),
+    env:{DATA_DIR:dir, NAS_ROOT:nasRoot, SUN_CONF:join(dir, 'no-panel'),
       PUBLIC_ORIGIN:origin, STUDIO_ADMIN_PASSWORD:password, LISTEN_HOST:host, PORT:String(port)}
   });
   child.on('message', message => requests.push(message));
@@ -132,6 +134,7 @@ async function test() {
     assert.match(library.descriptions[emby.id], /影视/);
     await post('/sun/description',{id:emby.id,value:'我的原有说明'});
     assert.equal((await post('/sun/list')).descriptions[emby.id],'我的原有说明');
+    assert.equal((await post('/settings')).nas.enabled,false);
     assert.equal((await post('/nas/matchList')).suggestions,undefined);
     assert.ok(total >= 6);
     await open();

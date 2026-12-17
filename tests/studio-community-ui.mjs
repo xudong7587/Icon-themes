@@ -25,7 +25,7 @@ await once(service,'listening');
 const endpoint='http://'+bind+':'+service.address().port+'/api/v1';
 let browser;
 const btn=(root,name)=>root.getByRole('button',{name,exact:true});
-async function start(id,username,tokenFile=''){
+async function start(id,username,tokenFile='',nasRoot=join(dir,'no-mount')){
  const reserve=createServer().listen(0,bind);await once(reserve,'listening');
  const port=String(reserve.address().port),root='http://'+bind+':'+port;
  await new Promise(resolve=>reserve.close(resolve));
@@ -33,7 +33,7 @@ async function start(id,username,tokenFile=''){
  const proc=spawn(process.execPath,['app.mjs'],{stdio:'inherit',env:{
   PORT:port,LISTEN_HOST:bind,DATA_DIR:folder,PUBLIC_ORIGIN:root,MARKET_REPO:'',
   STUDIO_CLOUD_URL:endpoint,STUDIO_USERNAME:username,STUDIO_ADMIN_PASSWORD:password,
-  STUDIO_MARKET_TOKEN_FILE:tokenFile,NAS_ROOT:join(dir,'no-mount'),SUN_CONF:join(dir,'unmounted')
+  STUDIO_MARKET_TOKEN_FILE:tokenFile,NAS_ROOT:nasRoot,SUN_CONF:join(dir,'unmounted')
  }});
  children.push(proc);
  for(let i=0;i<160;i++){
@@ -76,7 +76,9 @@ async function stop(proc){
 }
 try{
  browser=await chromium.launch();
- const artist=await start('artist','Sunny');
+ const mounted=join(dir,'mounted-nas');
+ mkdirSync(mounted);
+ const artist=await start('artist','Sunny','',mounted);
  const owner=await start('owner','Sunny',secret);
  const a=artist.page,o=owner.page;
  await a.locator('#cloudProfile').waitFor();
@@ -177,7 +179,21 @@ try{
  assert.equal(readFileSync(join(artist.folder,'market-token'),'utf8'),original);
  await restored.page.locator('#cloudMine').click();
  await restored.page.getByText('本周上传 2/3').waitFor();
- const legacy=await start('legacy','');await legacy.page.locator('#cloudMine').click();
+ const legacy=await start('legacy','');
+ const clean=legacy.page;
+ async function onlySunPanel(){
+  assert.equal(await clean.locator('#targetNas').count(),0);
+  assert.equal(await clean.locator('#targets').isVisible(),false);
+ }
+ await onlySunPanel();
+ await clean.locator('#generatePage').click();await clean.locator('.sun-row').first().waitFor();
+ await onlySunPanel();
+ await clean.locator('#preferences').click();await btn(clean,'SunPanel').waitFor();
+ assert.equal(await btn(clean,'绿联 NAS').count(),0);
+ assert.equal(await btn(clean,'保存 NAS 设置').count(),0);
+ await clean.locator('#gallery').click();await clean.locator('.theme-card').first().waitFor();
+ await onlySunPanel();
+ await clean.locator('#cloudMine').click();
  await legacy.page.getByText('登记账号').waitFor();
  assert.deepEqual(issues,[]);
  console.log('Chromium: duplicate and renamed accounts, 100px avatar, arithmetic challenge, retry and replacement, submit, approval, preview, download, replace, reject, block, role, delete, identity restart and legacy login passed');

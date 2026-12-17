@@ -109,6 +109,13 @@ export function themeControls(panel) {
   </div>`;
 }
 
+function downloadCount(entry) {
+  const n=entry?.downloads;
+  if(!Number.isSafeInteger(n) || n<0)return nothing;
+  const label='下载 '+n+' 次';
+  return html`<span class="download-count" role="img" aria-label=${label} title=${label}>${icons.download}${n}</span>`;
+}
+
 export function gallery(panel) {
   const selected = appliedTheme();
   const isSelected=t=>(selected?.base||selected?.id)===t.id && selected.entry?.version===t.entry?.version && selected.entry?.sha256===t.entry?.sha256;
@@ -236,6 +243,7 @@ export function gallery(panel) {
               ${panel.market && !creator && t.creator?html`
                 <button class="creator-link" data-theme=${t.id} title=${t.creator.name+' · @'+t.creator.id}
                   ?disabled=${!!panel.busy || panel.refreshing} @click=${()=>panel.visitAuthor(t)}><span>${t.creator.name}</span></button>`:nothing}
+              ${panel.market?downloadCount(t.entry):nothing}
               ${panel.market || t.remote?nothing:tools(t)}${action(t)}</div>
             <button class="sample" data-theme=${t.id} aria-label=${'预览 '+t.name} @click=${()=>open(t)}>
               ${t.entry ? (t.samples ? pieces(t,t.samples,true) : html`<span>${t.failed?'预览不可用':'载入预览…'}</span>`)

@@ -581,7 +581,9 @@ function mountStudioStyles({state,scope,style,section,tools,call,theme}){
   const confirm=el('button','保存预设','mini-btn primary');confirm.type='submit';
   const actions=el('div',undefined,'style-save-actions');actions.append(cancel,confirm);
   const label=el('label','预设名称');label.append(name);
-  form.append(label,el('p','预设可在 SunPanel 和绿联 NAS 中共用。','muted'),message,actions);content.append(form);
+  form.append(label);
+  if($('targetNas'))form.append(el('p','预设可在 SunPanel 和绿联 NAS 中共用。','muted'));
+  form.append(message,actions);content.append(form);
   let approvedName='';
   name.oninput=()=>{approvedName='';message.textContent='';confirm.textContent='保存预设'};
   form.onsubmit=async e=>{

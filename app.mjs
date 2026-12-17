@@ -50,7 +50,14 @@ function issueSession(res){
  res.setHeader('Set-Cookie','studio='+sid+secure+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+seconds);
 }
 const digest=b=>createHash('sha256').update(b).digest('hex');
-const nas=nasAdapter(process.env.NAS_ROOT||'/ugreen/static/icons',dir);
+// A previous volume may contain NAS settings even when the device was removed.
+// Only a configured directory should open the NAS database or expose its routes.
+const nasRoot=process.env.NAS_ROOT||'/ugreen/static/icons';
+function hasNasDirectory(){
+ try{return fs.statSync(nasRoot).isDirectory()}catch{return false}
+}
+const nas=hasNasDirectory()?nasAdapter(nasRoot,dir):null;
+const nasAvailable=()=>nas!==null&&hasNasDirectory();
 const conf=process.env.SUN_CONF||'/sunpanel';
 const proxy=config.IMAGE_PROXY;
 const dispatcher=proxy?new ProxyAgent({uri:proxy.url,token:'Basic '+Buffer.from(proxy.username+':'+proxy.password).toString('base64')}):undefined;
@@ -75,13 +82,17 @@ async function generate(name,description,style,signal,reference,direction){
  }finally{active--}
 }
 const cloud=studioCloud({dir,config,saveConfig});
+function studioPage(){
+ const html=fs.readFileSync('public/studio.html','utf8').replace('data-cloud="off"',cloud?'data-cloud="on"':'data-cloud="off"');
+ return nasAvailable()?html:html.replace(/<!-- ugreen -->[\s\S]*?<!-- \/ugreen -->/,'');
+}
 function loginPage(){
  const html=fs.readFileSync('public/signin.html','utf8');
  return config.STUDIO_USERNAME?html:html.replace(/<label id="usernameField">.*?<\/label>/,'');
 }
 const bridge=sunBridge(conf,sessionDb,id=>sun.picture(id));
 const sun=sunPanel(dir,generate,null,bridge,{read:()=>config.SUNPANEL_TOKEN||'',save:value=>saveConfig({SUNPANEL_TOKEN:value})},candidateSheets(dir+'/images/sunpanel'),cloud);
-const ug=sunPanel(dir,generate,nas,null,null,candidateSheets(dir+'/images/nas-icons'));
+const ug=nas&&sunPanel(dir,generate,nas,null,null,candidateSheets(dir+'/images/nas-icons'));
 const stores={sun,nas:ug};
 const mime={'.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.html':'text/html; charset=utf-8','.webp':'image/webp'};
 // The browser fetches these even before sign-in, sometimes without cookies.
@@ -134,7 +145,7 @@ http.createServer(async(req,res)=>{
    if(['/picker.js','/picker-status.js','/picker-local.js','/picker-glass.js','/market.css','/market.js'].includes(route))return send(200,fs.readFileSync('public'+route),mime[path.extname(route)]);
    const asset=route.match(/^\/market-asset\/([a-f0-9]{64})$/);
    if(asset){const bytes=marketImage(asset[1]);return bytes?send(200,bytes,mime['.png']):send(404,{})}
-   if(route==='/')return send(200,auth?fs.readFileSync('public/studio.html','utf8').replace('data-cloud="off"',cloud?'data-cloud="on"':'data-cloud="off"'):loginPage(),mime['.html']);
+   if(route==='/')return send(200,auth?studioPage():loginPage(),mime['.html']);
    if(route==='/signin.js'||/^\/appearance\/[\w-]+\.css$/.test(route)||(auth&&(/^\/(studio|studio-community|review|helpers|sunpanel|icon-canvas|appearance-ui|match)\.js$/.test(route)||(route==='/board.css'||route==='/studio.css'||route==='/match.css'||route==='/studio-community.css'||route==='/review.css')||/^\/appearance\/textures\/[\w.-]+$/.test(route)))){
     const file='public'+route;return fs.existsSync(file)?send(200,fs.readFileSync(file),mime[path.extname(file)]||'application/octet-stream'):send(404,{});
    }
@@ -150,6 +161,7 @@ http.createServer(async(req,res)=>{
     return data?send(200,data,mime['.png']):send(404,{});
    }
    const match=route.match(/^\/(sun|nas)-(asset|draft)\/([a-f0-9]{32,64})$/);
+   if(match?.[1]==='nas'&&!nasAvailable())return send(404,{});
    if(match){const store=stores[match[1]],image=match[2]==='asset'?store.picture(match[3]):{bytes:store.draftImage(match[3]),mime:'image/png'};return image?.bytes?send(200,image.bytes,image.mime):send(404,{})}
    return send(404,{});
   }
@@ -198,8 +210,9 @@ http.createServer(async(req,res)=>{
    if(typeof data.next!=='string'||data.next.length<10||data.next.length>256)throw Error('新密码长度须为 10 至 256 个字符');
    saveConfig(passwordPatch(data.next));issueSession(res);return send(200,{});
   }
-  if(route==='/settings')return send(200,{frames:frameOrigins,days:lifetime(),model:config.IMAGE_MODEL,keys:config.OPENAI_KEYS?.length||0,nas:nas.settings()});
+  if(route==='/settings')return send(200,{frames:frameOrigins,days:lifetime(),model:config.IMAGE_MODEL,keys:config.OPENAI_KEYS?.length||0,nas:nasAvailable()?nas.settings():undefined});
   if(route==='/settings/api'){if(typeof data.model!=='string'||!/^gpt-image-[\w.-]+$/.test(data.model))throw Error('图片模型无效');const keys=String(data.keys||'').split(/\s+/).filter(Boolean);if(keys.length>10||keys.some(k=>k.length>1024))throw Error('Key 格式无效');saveConfig({IMAGE_MODEL:data.model,...(keys.length?{OPENAI_KEYS:keys}:{})});return send(200,{})}
+  if((route==='/settings/nas'||route.startsWith('/nas/'))&&!nasAvailable())return send(404,{});
   if(route==='/settings/nas')return send(200,nas.configure(data.enabled));
   const match=route.match(/^\/(nas|sun)\/([a-zA-Z]+)$/);if(!match)return send(404,{});
   const result=await stores[match[1]].action(match[2],data);

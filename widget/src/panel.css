@@ -146,6 +146,9 @@ output {display:block;margin-top:8px}
 .library[data-market] article:nth-child(3n+3) .sample{background:linear-gradient(135deg,#ecbe6b44,#ea757744)}
 .library[data-market] .book-title{margin:9px 3px 0}
 .library[data-market] .title{display:block}
+.library[data-market] .creator-link{flex:0 1 auto;min-width:0}
+.download-count{display:inline-flex;align-items:center;gap:4px;padding-inline:4px;color:var(--pale);font-size:13px;font-variant-numeric:tabular-nums}
+.download-count svg{width:15px;height:15px;flex:none}
 .library[data-market] .title small{display:block;margin-top:4px}
 .library[data-market] .compact{grid-template-columns:repeat(4,minmax(0,1fr))}
 .library[data-market] .shelves{grid-template-columns:repeat(auto-fill,minmax(min(100%,272px),1fr));gap:21px 16px}

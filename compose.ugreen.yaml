@@ -1,4 +1,8 @@
-# Optional. Enable the directory in system settings after mounting it.
+# 仅绿联 NAS 用户使用。普通部署无需加载本文件。
+# 先备份系统图标，在 .env 设置 UGREEN_ICONS_DIR 为宿主机已有的图标目录。
+# 请为 UID/GID 1000 提供读写权限，只挂载图标目录。不要在主 Compose 中重复挂载。
+# docker compose -f compose.yaml -f compose.ugreen.yaml up -d
+# 重建后进入「系统设置 → 绿联 NAS」启用本机目录，选择主题并确认应用后才会改写图标。
 services:
   studio:
     volumes:
