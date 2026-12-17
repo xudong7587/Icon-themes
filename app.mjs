@@ -1,7 +1,8 @@
 import {studioCloud} from './studio-cloud.mjs';
 import {marketImage} from './library.mjs';
+import {assetMime} from './scripts/catalog.mjs';
 import {publishedVariant,publishedVariants} from './scripts/catalog-variants.mjs';
-import {logoBytes} from './scripts/catalog-logos.mjs';
+import {logoBytes,logoFormat} from './scripts/catalog-logos.mjs';
 import {sunBridge} from './bridge.mjs';
 import {createPicker} from './picker.mjs';
 import fs from 'node:fs';
@@ -144,7 +145,7 @@ http.createServer(async(req,res)=>{
    if(route==='/widget-connect')return send(200,auth?fs.readFileSync('public/widget-connect.html'):loginPage(),mime['.html']);
    if(['/picker.js','/picker-status.js','/picker-local.js','/picker-glass.js','/market.css','/market.js'].includes(route))return send(200,fs.readFileSync('public'+route),mime[path.extname(route)]);
    const asset=route.match(/^\/market-asset\/([a-f0-9]{64})$/);
-   if(asset){const bytes=marketImage(asset[1]);return bytes?send(200,bytes,mime['.png']):send(404,{})}
+   if(asset){const bytes=marketImage(asset[1]);return bytes?send(200,bytes,assetMime(asset[1])):send(404,{})}
    if(route==='/')return send(200,auth?studioPage():loginPage(),mime['.html']);
    if(route==='/signin.js'||/^\/appearance\/[\w-]+\.css$/.test(route)||(auth&&(/^\/(studio|studio-community|review|helpers|sunpanel|icon-canvas|appearance-ui|match)\.js$/.test(route)||(route==='/board.css'||route==='/studio.css'||route==='/match.css'||route==='/studio-community.css'||route==='/review.css')||/^\/appearance\/textures\/[\w.-]+$/.test(route)))){
     const file='public'+route;return fs.existsSync(file)?send(200,fs.readFileSync(file),mime[path.extname(file)]||'application/octet-stream'):send(404,{});
@@ -155,10 +156,10 @@ http.createServer(async(req,res)=>{
     const id=variant[1],bytes=sun.libraryVariant?.(id)??publishedVariant(id);
     return bytes?send(200,bytes,mime['.webp']):send(404,{});
    }
-   const logo=route.match(/^\/logo\/([a-z0-9-]+)\/([a-f0-9]{64})\.png$/);
-   if(logo){
+   const logo=route.match(/^\/logo\/([a-z0-9-]+)\/([a-f0-9]{64})\.(png|webp)$/);
+   if(logo && logo[3]===logoFormat(logo[1])){
     const data=logoBytes(logo[1],logo[2]);
-    return data?send(200,data,mime['.png']):send(404,{});
+    return data?send(200,data,mime['.'+logo[3]]):send(404,{});
    }
    const match=route.match(/^\/(sun|nas)-(asset|draft)\/([a-f0-9]{32,64})$/);
    if(match?.[1]==='nas'&&!nasAvailable())return send(404,{});

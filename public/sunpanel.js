@@ -491,7 +491,7 @@ function studioStyleIcon(path){
 // The library is shared. Only the generator writes the current style.
 function mountStudioStyles({state,scope,style,section,tools,call,theme}){
  const header=el('header'),icon=studioStyleIcon;
- const presets=new Map((state.presets||[]).map(p=>[p.name,p.style]));
+ const presets=new Map((state.presets||[]).map(p=>[p.name,p]));
  const sheet=$('sheet');
  const pageState=theme?null:themePages.get(scope);
  if(pageState?.styleDraft?.text.trim()===state.style.trim())delete pageState.styleDraft;
@@ -500,16 +500,21 @@ function mountStudioStyles({state,scope,style,section,tools,call,theme}){
  let saved=(theme?.style??state.style).trim(),undoValue=draft?.undo??null;
  let selected=draft?.selected||'',source=draft?.source||'',saving=false;
  const value=()=>style.value.trim();
- const mark=name=>{
-  const swatch=el('span',undefined,'style-swatch');
-  let hash=57;
-  for(const ch of name)hash=(Math.imul(hash,59)+ch.codePointAt(0))>>>0;
-  swatch.style.setProperty('--swatch',String(hash%360));
-  if(!name)swatch.classList.add('original');
-  swatch.setAttribute('aria-hidden','true');
-  return swatch;
- };
+ const studioLogo=document.querySelector('.wordmark img.emblem')?.getAttribute('src')||'/studio-icon.svg';
+ const themeIcon=name=>state.themes.find(t=>t.name===name)?.styleIcon;
+ const presetIcon=name=>presets.get(name)?.styleIcon||themeIcon(name);
+ const currentIcon=()=>selected?presetIcon(selected):themeIcon(source||theme?.name);
+ function mark(id){
+  const image=el('img',undefined,'style-art');
+  image.alt='';image.decoding='async';
+  if(id)image.onerror=()=>{image.onerror=null;image.src=studioLogo};
+  image.src=id?'/'+scope+'-asset/'+id:studioLogo;
+  return image;
+ }
  const library=button('',openLibrary,'style-switch');
+ const titleText=el('strong'),totalText=el('small');
+ library.append(titleText,totalText,icon('m9 5 7 7-7 7'));
+ let preview,previewId;
  const shortcut=button('',openLibrary,'style-shortcut');
  for(const b of [library,shortcut])b.setAttribute('aria-haspopup','dialog');
  tools?.append(shortcut);
@@ -561,11 +566,16 @@ function mountStudioStyles({state,scope,style,section,tools,call,theme}){
  }
  function refresh(message='',error=false){
   const text=value();
-  if(!selected||presets.get(selected)!==text)
-   selected=[...presets].find(([,s])=>s===text)?.[0]||'';
+  if(!selected||presets.get(selected)?.style!==text)
+   selected=[...presets.values()].find(p=>p.style===text)?.name||'';
   const title=selected||source||(theme&&text===saved&&!theme.legacy?'主题原风格':text?'自定义风格':'选择风格');
   const total=presets.size+' 款';
-  library.replaceChildren(mark(selected||source),el('strong',title),el('small','风格库 · '+total),icon('m9 5 7 7-7 7'));
+  // Theme images use no-store. Keep the same node while typing.
+  const art=currentIcon();
+  if(!preview||previewId!==art){
+   preview?.remove();previewId=art;preview=mark(art);library.prepend(preview);
+  }
+  titleText.title=titleText.textContent=title;totalText.textContent='风格库 · '+total;
   library.setAttribute('aria-label','风格库，'+title+'，'+total);
   shortcut.replaceChildren(icon('m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5'),el('span','风格库'),el('small',String(presets.size)));
   shortcut.setAttribute('aria-label','风格库，'+total);
@@ -621,10 +631,10 @@ function mountStudioStyles({state,scope,style,section,tools,call,theme}){
    requestId++;feedback.textContent='';
    const q=search.value.trim().toLowerCase();
    list.replaceChildren();
-   const entries=fromThemes?state.themes:[...presets].map(([name,style])=>({name,style}));
+   const entries=fromThemes?state.themes:[...presets.values()];
    const rows=entries.filter(r=>r.name.toLowerCase().includes(q)||(!fromThemes&&r.style.toLowerCase().includes(q)));
    if(!fromThemes)rows.sort((a,b)=>Number(b.name===selected)-Number(a.name===selected)||a.name.localeCompare(b.name,'zh-CN'));
-   for(const {id,name,style:text} of rows){
+   for(const {id,name,style:text,styleIcon} of rows){
     const active=!fromThemes&&name===selected;
     const pick=button('',async()=>{
      if(!fromThemes){applyText(text,name,'');return}
@@ -642,13 +652,39 @@ function mountStudioStyles({state,scope,style,section,tools,call,theme}){
      finally{pick.disabled=false}
     },'style-option');
     if(!fromThemes)pick.setAttribute('aria-pressed',String(active));
-    pick.setAttribute('aria-label',name);
+    pick.title=name;pick.setAttribute('aria-label',name);
     const copy=el('span',undefined,'style-option-text');
     copy.append(el('strong',name),el('small',fromThemes?platform:text.length+' 字'));
-    pick.append(mark(name),copy);
+    pick.append(mark(fromThemes?styleIcon:presetIcon(name)),copy);
     if(active)pick.append(icon('m5 12 4 4L19 6'));
-    if(fromThemes)pick.append(icon('m9 5 7 7-7 7'));
-    list.append(pick);
+    if(fromThemes){
+     pick.append(icon('m9 5 7 7-7 7'));list.append(pick);
+     continue;
+    }
+    const row=el('div',undefined,'style-preset');
+    const remove=button('',async()=>{
+     if(!confirm('删除预设「'+name+'」？'))return;
+     remove.disabled=true;feedback.textContent='';
+     try{
+      await call('deletePreset',{name,style:text});
+      // The editor and saved themes keep their own copies of the prompt.
+      if(presets.get(name)?.style!==text)return;
+      presets.delete(name);
+      refresh();
+      if(!wrap.isConnected||!sheet.open||fromThemes)return;
+      if(!row.isConnected){show();return}
+      const next=row.nextElementSibling||row.previousElementSibling;
+      row.remove();
+      if(!next)show();
+      (next?.querySelector('button')||search).focus();
+     }catch(e){
+      remove.disabled=false;
+      if(row.isConnected){feedback.textContent=e.message;remove.focus()}
+     }
+    },'theme-tool style-delete');
+    remove.title='删除预设';remove.setAttribute('aria-label','删除预设 '+name);
+    remove.append($('trashMark').content.cloneNode(true));
+    row.append(pick,remove);list.append(row);
    }
    if(!rows.length)list.append(el('p',q?'没有匹配项，换个关键词试试。':fromThemes?'当前平台还没有保存的主题。':'暂无预设，编辑提示词后可存为预设。','muted'));
    list.scrollTop=0;
@@ -683,15 +719,15 @@ function mountStudioStyles({state,scope,style,section,tools,call,theme}){
    if(confirm.disabled)return;
    const key=name.value.trim();
    if(!key){message.textContent='请输入预设名称';name.focus();return}
-   if(presets.has(key)&&presets.get(key)!==text&&approvedName!==key){
+   if(presets.has(key)&&presets.get(key).style!==text&&approvedName!==key){
     approvedName=key;message.textContent='同名预设已存在。可修改名称或确认覆盖。';
     confirm.textContent='确认覆盖';return;
    }
    name.disabled=confirm.disabled=cancel.disabled=true;
    confirm.textContent='保存中…';
    try{
-    if(presets.get(key)!==text)await call('savePreset',{name:key,style:text});
-    presets.set(key,text);selected=key;source='';
+    if(presets.get(key)?.style!==text)await call('savePreset',{name:key,style:text});
+    presets.set(key,{name:key,style:text,styleIcon:currentIcon()});selected=key;source='';
     if(form.isConnected&&sheet.open)sheet.close();
     refresh('已存入风格库');
    }catch(e){message.textContent=e.message}

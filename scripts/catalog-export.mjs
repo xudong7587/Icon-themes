@@ -7,6 +7,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {parseArgs} from 'node:util';
 import {checkDraft, checkPng, keywords, normalizeKeyword, requiredCoverage} from './catalog.mjs';
 import {writeTheme} from './catalog-share.mjs';
+import {pngPicture} from './catalog-webp.mjs';
 
 const usage = `用法（--data 默认使用 DATA_DIR 或 /data）
   node scripts/catalog-export.mjs --list [--theme 7]
@@ -63,12 +64,17 @@ function options() {
 
 // Export only the image stream. Browser encoders may include text or profile
 // chunks. Do not copy them, the original path, timestamps or filesystem tags.
-function imageBytes(dir, hash, size) {
+async function imageBytes(dir, hash, size) {
   if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) throw Error();
-  const path = join(dir, hash + '.png'), stat = lstatSync(path);
+  // Only a small drawing can be WebP. Never synthesize a missing master.
+  const png = join(dir, hash + '.png');
+  const webp = size===256 && !lstatSync(png,{throwIfNoEntry:false});
+  const path = webp ? join(dir, hash + '.webp') : png;
+  const stat = lstatSync(path);
   if (!stat.isFile() || stat.size > 3 * 1024 * 1024) throw Error();
-  const bytes = readFileSync(path);
-  if (createHash('sha256').update(bytes).digest('hex') !== hash) throw Error();
+  const source = readFileSync(path);
+  if (createHash('sha256').update(source).digest('hex') !== hash) throw Error();
+  const bytes = webp ? (await pngPicture({mime:'image/webp',bytes:source})).bytes : source;
   const chunks = [bytes.subarray(0, 8)];
   for (let i = 8; i < bytes.length;) {
     const end = i + bytes.readUInt32BE(i) + 12, type = bytes.toString('latin1', i + 4, i + 8);
@@ -121,7 +127,7 @@ function createDirectory(out) {
   catch {throw new PrivateExportError('请提供尚不存在的新导出目录，确保上级目录存在且可写。');}
 }
 
-function exportMarket(opt, library, out, selected, registry) {
+async function exportMarket(opt, library, out, selected, registry) {
   const known = selected.filter(item => item.key);
   if (known.length < selected.length) console.warn(`跳过 ${selected.length - known.length} 个未映射的应用，未公开私人信息。`);
   if (!opt.item) {
@@ -129,16 +135,17 @@ function exportMarket(opt, library, out, selected, registry) {
     requireSafe(!missing.length, `只覆盖 ${covered}/${total} 个必备应用，还需补齐 ${missing.join(', ')}。`);
   }
   const required = new Set();
-  const icons = known.map(({key,small}) => {
+  const icons = [];
+  for (const {key,small} of known) {
     let image;
-    try {image = imageBytes(library,small,256);}
+    try {image = await imageBytes(library,small,256);}
     catch {throw new PrivateExportError('缺少 256 × 256 图稿或校验不通过，请在工作室重新保存。');}
     if (registry.get(key)?.required) {
       requireSafe(!required.has(image.hash), '必备应用不可重复使用同一图稿。');
       required.add(image.hash);
     }
-    return {key,bytes:image.bytes};
-  });
+    icons.push({key,bytes:image.bytes});
+  }
   if (opt.item) {
     requireSafe(icons.length === 1, '没有可导出的单图。');
     createDirectory(out);
@@ -154,7 +161,7 @@ function exportMarket(opt, library, out, selected, registry) {
   console.log(`已导出 ${icons.length} 枚 256 × 256 图标。请检查图稿、授权和署名后再公开。`);
 }
 
-function run(opt) {
+async function run(opt) {
   if (opt.help) return console.log(usage);
   const data = resolve(opt.data || process.env.DATA_DIR || '/data');
   const path = join(data,'sunpanel.db');
@@ -194,8 +201,8 @@ function run(opt) {
       if (!key) {unknown++;continue;}
       let big, thumb;
       try {
-        big = imageBytes(library,master,640);
-        thumb = imageBytes(library,small,256);
+        big = await imageBytes(library,master,640);
+        thumb = await imageBytes(library,small,256);
       } catch {unavailable++;continue;}
       writeFileSync(join(dir,key+'.png'), big.bytes, {flag:'wx',mode:0o600});
       writeFileSync(join(dir,key+'@256.png'), thumb.bytes, {flag:'wx',mode:0o600});
@@ -217,7 +224,7 @@ function run(opt) {
   }
 }
 
-try {run(options());}
+try {await run(options());}
 catch (error) {
   // Do not echo SQLite, JSON, PNG or filesystem errors with local content.
   console.error(error instanceof PrivateExportError ? error.message :

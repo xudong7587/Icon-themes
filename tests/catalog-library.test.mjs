@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import sharp from 'sharp';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {sharedLibrary} from '../scripts/catalog-library.mjs';
@@ -22,9 +23,9 @@ function setup(t){
     CREATE TABLE shape_smalls(master TEXT PRIMARY KEY,small TEXT);
     CREATE TABLE icon_masters(small TEXT PRIMARY KEY,master TEXT);`);
   const files=new Map(),calls=[],searchApps=new Map();
-  function storeFile(b){files.set(sha(b),b);return sha(b)}
+  function storeFile(bytes,mime){const id=sha(bytes);files.set(id,{bytes,mime});return id}
   const items=()=>db.prepare('SELECT * FROM items').all();
-  const opts={db,items,storeFile,picture:id=>({bytes:files.get(id)}),searchApps};
+  const opts={db,items,storeFile,picture:id=>files.get(id),searchApps};
   const {resolveItem}=library({...opts,bundles:loadCatalog().filter(t=>t.id===slug),marketRepo:''});
   const state={index:base,clock:1,bad:false};
   const input={...opts,resolveItem,enabled:true,repo:'alternate/catalog',now:()=>state.clock,read:async url=>{
@@ -89,4 +90,91 @@ test('内置项目别名更新复用现有正选，自建市场不能改变官�
   state.clock+=300001;state.index=base;
   assert.equal(await client.sync(),0);
   assert.deepEqual(client.variants(slug,'x'),art.slice(1).map(a=>a.id));
+});
+
+const webpID=pic=>sha(Buffer.from(pic.image,'base64'));
+const project=pics=>({schema:1,key,title:'New Waves',aliases:['新电台'],tags:['广播'],icons:{[slug]:pics}});
+const newer=x.icons['sun-macos'];
+test('Docker 补图只读取项目 WebP，校验尺寸，重启后继续更新且跳过私人图稿和删除项',async t=>{
+  const {input,calls,row,set,change,resolveItem}=setup(t);
+  const client=sharedLibrary({...input,useWebp:true});
+  const initial=row();
+  change(project([{...art[0],image:art[0].preview}]));
+  await assert.rejects(client.sync(),/WebP/);
+  const blank=await sharp({create:{width:256,height:256,channels:4,background:'#0000'}}).webp().toBuffer();
+  change(project([{...art[0],image:blank.toString('base64')}]));
+  await assert.rejects(client.sync(),/校验失败/);
+  assert.deepEqual(row(),initial);
+  change(project(art));
+  assert.equal(await client.sync(),1);
+  const item=resolveItem('New Waves'),hash=webpID(art[0]);
+  assert.equal(item.image,hash);
+  assert.equal(row()[item.id],hash);
+  assert.deepEqual(input.picture(hash),{mime:'image/webp',bytes:Buffer.from(art[0].image,'base64')});
+  assert.equal(input.db.prepare('SELECT small FROM shape_smalls WHERE master=?').get(hash).small,hash);
+  const restored=sharedLibrary({...input,useWebp:true});
+  assert.equal(restored.revised(slug,key,hash),false);
+  assert.equal(restored.revised(slug,key,art[0].id),false);
+  assert.equal(restored.revised('sun-macos',key,hash),true);
+  assert.equal(restored.revised(slug,key,art[1].id),true);
+  assert.equal(sha(restored.variant(art[1].id)),art[1].id);
+  const repacked=await sharp(Buffer.from(art[0].image,'base64')).webp({quality:75}).toBuffer();
+  change(project([{...art[0],image:repacked.toString('base64')}]));
+  await restored.sync();
+  assert.equal(row()[item.id],sha(repacked));
+  assert.equal(restored.revised(slug,key,sha(repacked)),false);
+  change(project(newer));
+  await restored.sync();
+  assert.equal(row()[item.id],webpID(newer[0]));
+  const personal=input.storeFile(Buffer.from('私人图稿'),'image/png');
+  set({...row(),[item.id]:personal});
+  change(project(art));
+  await restored.sync();
+  assert.equal(row()[item.id],personal);
+  assert.equal(restored.revised(slug,key,personal),true);
+  set(initial);
+  change(project(newer));
+  await restored.sync();
+  assert.deepEqual(row(),initial);
+  assert.ok(calls.every(url=>url.endsWith('.json')));
+});
+
+test('升级为 WebP 后原先动态同步的 PNG 仍是默认图，变更时按新 WebP 摘要更新',async t=>{
+  const {input,client,calls,row,change,resolveItem}=setup(t);
+  change(project(art));
+  await client.sync();
+  const {id}=resolveItem('New Waves');
+  assert.equal(row()[id],art[0].id);
+  calls.length=0;
+  const next=sharedLibrary({...input,useWebp:true});
+  assert.equal(next.revised(slug,key,row()[id]),false);
+  change({...project(art),aliases:['改过别名']});
+  await next.sync();
+  assert.equal(row()[id],art[0].id);
+  change(project(newer));
+  await next.sync();
+  assert.equal(row()[id],webpID(newer[0]));
+  assert.ok(calls.every(url=>url.endsWith('.json')));
+});
+
+test('同一内置项目的新 WebP、旧 PNG 和母版均为默认图，别名变更不改图，正选更新只认本项目',async t=>{
+  const {input,calls,row,change,resolveItem}=setup(t);
+  const bundles=loadCatalog();
+  const source=bundles.find(t=>t.id===slug).icons.find(i=>i.key==='x');
+  source.sourceMaster=source.master;
+  source.sourceSmall=source.small;
+  source.master=source.small=webpID(art[0]);
+  const next=sharedLibrary({...input,useWebp:true,bundles});
+  const {id}=resolveItem('X');
+  for(const hash of [source.sourceMaster,source.sourceSmall,source.small])
+    assert.equal(next.revised(slug,'x',hash),false);
+  assert.equal(next.revised(slug,'emby',source.small),true);
+  change({...x,aliases:[...x.aliases,'test-sky']});
+  await next.sync();
+  assert.equal(row()[id],source.sourceMaster);
+  change({...x,icons:{...x.icons,[slug]:newer}});
+  await next.sync();
+  assert.equal(row()[id],webpID(newer[0]));
+  assert.equal(next.revised(slug,'x',row()[id]),false);
+  assert.ok(calls.every(url=>url.endsWith('.json')));
 });

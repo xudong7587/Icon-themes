@@ -46,8 +46,21 @@ function checkHash(hash) {
   check(typeof hash === 'string' && hashPattern.test(hash), '图标必须使用完整的小写 SHA-256');
 }
 
+// Docker ships only immutable 256px WebPs. Keep the upstream PNG IDs in
+// the manifest to recognize earlier installs and official project updates.
+const mapFile = join(root, 'webp.json');
+export const webpCatalog = Boolean(lstatSync(mapFile, {throwIfNoEntry:false}));
+const webpMap = new Map(webpCatalog ? Object.entries(readManifest(mapFile)) : []);
+const webpIds = new Set(webpMap.values());
+for (const [from,to] of webpMap) { checkHash(from); checkHash(to); }
+export const assetMime = hash => webpIds.has(hash) ? 'image/webp' : 'image/png';
+
 export function assetPath(hash, edge) {
   checkHash(hash);
+  if (webpCatalog) {
+    check((edge === undefined || edge === 256) && webpIds.has(hash), '未登记的 WebP 图标');
+    return join(root, 'icons256', hash + '.webp');
+  }
   const publicFile = join(root, 'icons256', hash + '.png');
   if (edge === 256 || (edge === undefined && lstatSync(publicFile, {throwIfNoEntry:false}))) return publicFile;
   return join(root, 'assets', hash + '.png');
@@ -75,7 +88,9 @@ function regularFile(path, limit) {
 export function assetBytes(hash, edge) {
   const bytes = regularFile(assetPath(hash, edge), 3 * 1024 * 1024);
   check(createHash('sha256').update(bytes).digest('hex') === hash &&
-    bytes.length >= 24 && bytes.readUInt32BE(16) === edge && bytes.readUInt32BE(20) === edge,
+    bytes.length >= 24 && (webpCatalog
+      ? bytes.toString('ascii',0,4)==='RIFF' && bytes.toString('ascii',8,12)==='WEBP'
+      : bytes.readUInt32BE(16) === edge && bytes.readUInt32BE(20) === edge),
     '市场图片校验失败，请恢复完整安装包');
   return bytes;
 }
@@ -305,6 +320,19 @@ export function loadCatalog() {
   const themes = readThemes();
   const local = directoryFiles(join(root, 'assets'), true);
   const published = directoryFiles(join(root, 'icons256'));
+  if (webpCatalog) {
+    check(!lstatSync(join(root,'assets'), {throwIfNoEntry:false}), '发行包不得包含本地图稿目录');
+    const expected = new Set(themes.flatMap(t => t.icons.map(i => i.small)));
+    check(expected.size === webpMap.size && published.size === webpIds.size, 'WebP 目录与主题清单不一致');
+    for (const {icons} of themes) for (const icon of icons) {
+      const id = webpMap.get(icon.small);
+      check(id && published.has(id + '.webp'), '缺少 WebP 小图 ' + icon.key);
+      icon.sourceSmall = icon.small;
+      icon.sourceMaster = icon.master;
+      icon.master = icon.small = id;
+    }
+    return themes;
+  }
   for (const {icons} of themes) {
     for (const icon of icons) {
       const small = icon.small + '.png';
@@ -359,6 +387,13 @@ export function readAsset(path, edge, hash, checkFrame = false) {
 
 export function checkCatalog({sync = false, publicOnly = false} = {}) {
   check(!sync || !publicOnly, '同步和检查公开包不能同时进行');
+  if (webpCatalog) {
+    check(!sync, '发行包内不可覆写官方图稿');
+    const themes = loadCatalog();
+    for (const id of webpIds) assetBytes(id,256);
+    return {themes:themes.length, icons:themes.reduce((n,t)=>n+t.icons.length,0),
+      assets:webpIds.size, published:webpIds.size, copied:0};
+  }
   const suggestions = matchSuggestions();
   if (!sync && !publicOnly) checkLogos(suggestions);
   const themes = readThemes();
@@ -407,6 +442,6 @@ if (import.meta.main || fileURLToPath(import.meta.url) === process.argv[1]) {
     for (const app of keywords().values()) if (app.required) console.log(app.key + '\t' + app.title);
   } else {
     const {themes, icons, assets, published} = checkCatalog({publicOnly:process.argv.includes('--public')});
-    console.log(`主题检查通过，共 ${themes} 套、${icons} 条图标、${assets} 个独立 PNG 文件，其中公开 256 小图 ${published} 张。`);
+    console.log(`主题检查通过，共 ${themes} 套、${icons} 条图标、${assets} 个独立 ${webpCatalog?"WebP":"PNG"} 文件，其中公开 256 小图 ${published} 张。`);
   }
 }

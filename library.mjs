@@ -1,5 +1,5 @@
 // The versioned catalog is read-only. Each installation owns an editable copy.
-import {sunThemeOrder,loadCatalog,assetBytes,normalizeKeyword,keywords,matchSuggestions} from './scripts/catalog.mjs';
+import {sunThemeOrder,loadCatalog,assetBytes,assetMime,normalizeKeyword,keywords,matchSuggestions} from './scripts/catalog.mjs';
 import {canonical,checkIndex,indexURL,readParts,readPreview} from './scripts/catalog-market.mjs';
 import {authorFor,readAuthor} from './scripts/catalog-authors.mjs';
 import {hash,readGitHub,validateArtwork} from './scripts/catalog-share.mjs';
@@ -162,7 +162,7 @@ export function library({db,nas,storeFile,picture,items,cloud,bundles=catalog(),
   }
   function storeArtwork(i){
     if(i.master!==i.small)storeFile(assetBytes(i.master,640),'image/png');
-    storeFile(i.bytes??assetBytes(i.small,256),'image/png');
+    storeFile(i.bytes??assetBytes(i.small,256),i.bytes?'image/png':assetMime(i.small));
     db.prepare('INSERT OR IGNORE INTO shape_icons VALUES(?,?)').run(i.master,i.master);
     db.prepare('INSERT OR IGNORE INTO shape_smalls VALUES(?,?)').run(i.master,i.small);
     db.prepare('INSERT OR IGNORE INTO icon_masters VALUES(?,?)').run(i.small,i.master);

@@ -2,6 +2,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHash,randomBytes} from 'node:crypto';
 import {createMatch,prepareIcon,editorReference,validReferenceMode} from './match.mjs';
 import {library} from './library.mjs';
+import {pngPicture} from './scripts/catalog-webp.mjs';
+import {checkedWebp} from './scripts/catalog-variants.mjs';
 import {adoptedKeys} from './scripts/catalog-private.mjs';
 import {sharedLibrary} from './scripts/catalog-library.mjs';
 import {defaultUpdates} from './scripts/catalog-updates.mjs';
@@ -137,8 +139,17 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
  // content hashes agree. Locally edited files may still have their old name.
  const packaged=loadCatalog().filter(t=>t.platform===(nas?'nas':'sun'));
  const checkedPairs=new Map(packaged.flatMap(t=>t.icons.map(i=>[i.master,i.small])));
+ // A copied theme can still reference a verified WebP after an official update.
+ // Never accept a newly uploaded file as a previously registered thumbnail.
+ function validWebp(id,pic){
+  if(pic?.mime!=='image/webp'||!webpReceipt.get(id))return false;
+  if(createHash('sha256').update(pic.bytes).digest('hex')!==id)throw Error('WebP 图标已损坏');
+  checkedWebp(pic.bytes.toString('base64'),256);
+  return true;
+ }
  function checkedIcon(source){
   const input=picture(source);
+  if(validWebp(source,input))return {master:source,small:source};
   if(input?.mime!=='image/png')throw Error('请先将图标转为 PNG');
   const prior=db.prepare('SELECT small FROM shape_smalls WHERE master=?').get(source)?.small;
   let thumbnail;
@@ -261,6 +272,24 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    return {id:t.id,name:t.name,entries};
   })};
  }
+ function styleLibrary(){
+  const presets=styles.prepare('SELECT name,style FROM prompt_presets ORDER BY name').all();
+  // Use the project's stable key, never the drawing in the first row or a
+  // similarly named project. Only the thumbnail hash leaves this lookup.
+  const studio=nas?null:byIconKey('icon-themes');
+  const byStyle=new Map();
+  const rows=db.prepare(`SELECT id,name,json_extract(icons,?) AS master,
+   CASE WHEN json_valid(editor) THEN json_extract(editor,'$.style') END AS style
+   FROM themes ORDER BY id DESC`).all(studio?'$."'+studio.id+'"':null);
+  const themes=orderThemes(rows).map(({id,name,master,style})=>{
+   const styleIcon=master&&smallFor(master);
+   if(!styleIcon)return {id,name};
+   if(style&&!byStyle.has(style))byStyle.set(style,styleIcon);
+   return {id,name,styleIcon};
+  });
+  for(const preset of presets)if(byStyle.has(preset.style))preset.styleIcon=byStyle.get(preset.style);
+  return {presets,themes};
+ }
  function descriptions(){
   const values=Object.fromEntries(db.prepare('SELECT item,value FROM descriptions').all().map(r=>[r.item,r.value]));
   if(!nas)for(const item of items()){
@@ -282,6 +311,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    if(!id)continue;
    let pic;
    try{pic=picture(id)}catch(e){if(e.code==='ENOENT')continue;throw e}
+   if(validWebp(id,pic))return id;
    const bytes=pic?.bytes;
    if(pic?.mime==='image/png'&&bytes.length>=57&&bytes.readUInt32BE(16)===256&&bytes.readUInt32BE(20)===256&&
       createHash('sha256').update(bytes).digest('hex')===id)return id;
@@ -345,6 +375,14 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    const name=String(d.name||'').trim(),style=String(d.style||'').trim();if(!name||name.length>80||!style||style.length>2000)throw Error('请输入存档名称和提示词');
    styles.prepare('INSERT OR REPLACE INTO prompt_presets VALUES(?,?)').run(name,style);return {};
   }
+  if(op==='deletePreset'){
+   if(typeof d?.name!=='string'||!d.name.trim()||typeof d.style!=='string'||!d.style.trim())throw Error('请选择要删除的预设');
+   // A second tab can replace a preset under the same name. Keep the current
+   // generator text, drafts and saved theme editors independent of this entry.
+   const result=styles.prepare('DELETE FROM prompt_presets WHERE name=? AND style=?').run(d.name,d.style);
+   if(!result.changes)throw Error('预设已更新或删除，请刷新后重试');
+   return {};
+  }
   if(op==='saveDescriptions'){
    const entries=Object.entries(d.values||{}),exists=db.prepare('SELECT 1 FROM items WHERE id=?');
    if(entries.some(([id,v])=>!exists.get(id)||typeof v!=='string'||v.length>300))throw Error('补充说明无效');
@@ -359,7 +397,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    set('references',JSON.stringify(refs));return refs;
   }
   if(op==='pickerThemes')return pickerThemes();
-  if(op==='list')return {references:sheets?references():undefined,base:base(),generationId,presets:styles.prepare('SELECT name,style FROM prompt_presets ORDER BY name').all(),descriptions:descriptions(),drafts:db.prepare('SELECT d.*,s.style FROM drafts d LEFT JOIN draft_styles s ON d.file=s.file').all(),items:items().map(i=>({...i,master:masterFor(i.image)})),themes:orderThemes(db.prepare('SELECT id,name FROM themes ORDER BY id DESC').all()),url:get('url'),configured:!!get('token'),style:currentStyle()};
+  if(op==='list')return {references:sheets?references():undefined,base:base(),generationId,...styleLibrary(),descriptions:descriptions(),drafts:db.prepare('SELECT d.*,s.style FROM drafts d LEFT JOIN draft_styles s ON d.file=s.file').all(),items:items().map(i=>({...i,master:masterFor(i.image)})),url:get('url'),configured:!!get('token'),style:currentStyle()};
   if(op==='refreshCatalog'&&!local)return refresh();
   if(op==='settings'){
    const u=new URL(d.url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash||u.pathname!=='/')throw Error('请输入实例根地址');
@@ -383,7 +421,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
     const item=db.prepare('SELECT title FROM items WHERE id=?').get(d.id);
     if(!item)throw Error('主题中没有此项');
     const description=String(d.description||'').slice(0,300);
-    const {reference,direction}=editReference(d,icons);
+    const {reference,direction}=await editReference(d,icons);
     const result=await generate(item.title,description,compose(d.style),undefined,reference,direction);
     const file=randomBytes(16).toString('hex'),bytes=Buffer.from(result.sheet.split(',')[1],'base64');
     if(bytes.readUInt32BE(0)!==0x89504e47)throw Error('服务未返回 PNG');
@@ -415,7 +453,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    if(!Array.isArray(sources))throw Error('图标列表无效');
    const unique=[...new Set(sources)],file=db.prepare('SELECT mime FROM files WHERE id=?');
    return {missing:unique.filter(id=>!normalized(id)||!fullSmall(id)),
-    convert:unique.filter(id=>file.get(id)?.mime!=='image/png')};
+    convert:unique.filter(id=>file.get(id)?.mime!=='image/png'&&!webpReceipt.get(id))};
   }
   if(op==='stageIcon'){
    const m=/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(d.png||'');if(!m)throw Error('无效图片');
@@ -469,7 +507,9 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    changes.forEach(i=>busy.add(i.id));
    const progress={key:d.key,prepared:0,total:changes.length};application=progress;
    try{
-    const changed=nas?await local.applyMany(changes.map(i=>({ref:i.ref,id:i.image,smallBytes:picture(i.image).bytes,bytes:picture(exact?icons[i.id]:normalized(icons[i.id])||icons[i.id]).bytes})),count=>{progress.prepared=count}):applyCards(changes);
+    const changed=nas?await local.applyMany(await Promise.all(changes.map(i=>
+      nasArtwork(i.ref,i.image,exact?icons[i.id]:normalized(icons[i.id])||icons[i.id]))),
+      count=>{progress.prepared=count}):await applyCards(changes);
     if(!Array.isArray(changed)||changed.some(ref=>typeof ref!=='string'))throw Error('NAS 同步服务需要更新');
     const update=db.prepare('UPDATE items SET image=? WHERE id=?'),audit=db.prepare('INSERT INTO icon_apply_log VALUES(?,?,?,?,?)');
     db.exec('BEGIN');try{for(const i of changes){update.run(i.image,i.id);audit.run(Date.now(),i.ref,i.title,i.image,changed.includes(i.ref)?'主题切换 · 复用文件':'已是当前图标')}db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
@@ -533,14 +573,16 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    }else if(d.masterId&&picture(d.masterId))id=checkedIcon(d.masterId).small;
    else if(d.png)id=checkedIcon(id).small;
    if(!picture(id))throw Error('请先选择图标');
-   if(nas)await local.applyMany([{ref:item.ref,id,smallBytes:picture(id).bytes,bytes:picture(masterFor(id)).bytes}]);
-   else applyCards([{ref:item.ref,image:id}],true);
+   if(nas)await local.applyMany([await nasArtwork(item.ref,id,masterFor(id))]);
+   else await applyCards([{ref:item.ref,image:id}],true);
    db.prepare('UPDATE items SET image=? WHERE id=?').run(id,item.id);return {image:id};
   }finally{busy.delete(item.id)}
  }
  db.exec('CREATE TABLE IF NOT EXISTS theme_small_cache(master TEXT PRIMARY KEY,small TEXT NOT NULL)');
  db.exec('CREATE TABLE IF NOT EXISTS normalized_icons(source TEXT PRIMARY KEY,image TEXT NOT NULL)');
  db.exec('CREATE TABLE IF NOT EXISTS shape_icons(source TEXT PRIMARY KEY,image TEXT NOT NULL); CREATE TABLE IF NOT EXISTS shape_smalls(master TEXT PRIMARY KEY,small TEXT NOT NULL)');
+ const webpReceipt=db.prepare(`SELECT 1 FROM files f JOIN shape_smalls s ON s.master=f.id AND s.small=f.id
+   WHERE f.id=? AND f.mime='image/webp' AND f.ext='webp'`);
  const fullSmall=id=>db.prepare('SELECT small FROM shape_smalls WHERE master=?').get(normalized(id)||id)?.small;
  const normalized=id=>db.prepare('SELECT image FROM shape_icons WHERE source=?').get(id)?.image;
  const masterFor=id=>db.prepare('SELECT master FROM theme_small_cache WHERE small=? ORDER BY rowid DESC LIMIT 1').get(id)?.master||db.prepare('SELECT master FROM icon_masters WHERE small=?').get(id)?.master||id;
@@ -610,14 +652,31 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
   return bridge({token:get('token'),operation:'read',select:cards=>[...bindings(cards).keys()]});
  }
  const lastWrite=()=>Number(get('sunWrite'))||0;
- function applyCards(changes,single=false){
+ // Neither device needs the author's original. Convert only for the
+ // destination, outside Sun-Panel's synchronous write transaction.
+ async function destination(id){
+  const file=picture(id);
+  if(file?.mime==='image/webp'&&!validWebp(id,file))throw Error('未登记的 WebP 图标');
+  return (await pngPicture(file)).bytes;
+ }
+ async function nasArtwork(ref,id,master){
+  const smallBytes=await destination(id);
+  return {ref,id,smallBytes,bytes:master===id?smallBytes:await destination(master)};
+ }
+ async function applyCards(changes,single=false){
+  const outgoing=new Map();
+  for(const {image} of changes){
+   if(!webpReceipt.get(image)||outgoing.has(image))continue;
+   const png=await destination(image);
+   outgoing.set(image,{image:createHash('sha256').update(png).digest('hex'),png});
+  }
   const write=Math.max(Date.now(),lastWrite()+1);
   const changed=bridge({token:get('token'),operation:'apply',write,single,select:cards=>{
    const mapped=bindings(cards);
    return changes.flatMap(change=>{
     const targets=mapped.get(change.ref);
     if(!targets?.length)throw Error('没有匹配的 SunPanel 卡片，请先同步应用列表');
-    return targets.map(target=>({target,image:change.image,ref:change.ref}));
+    return targets.map(target=>({target,ref:change.ref,...(outgoing.get(change.image)??{image:change.image})}));
    });
   }});
   if(changed.length)set('sunWrite',String(write));

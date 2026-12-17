@@ -101,7 +101,7 @@ function createMatchPage(scope) {
   inputs.append(optional);
 
   let selectedLogo, manualLogo = false, suppressed, logoLoading = false, previewId = 0;
-  const logoUrl = app => '/logo/'+app.key+'/'+app.logo.sha256+'.png';
+  const logoUrl = app => '/logo/'+app.key+'/'+app.logo.sha256+'.'+(app.logo.format||'png');
   function resetFile() {
     ++previewId;
     reference = selectedLogo = suppressed = null;

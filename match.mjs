@@ -4,7 +4,8 @@ import { cleanIconPixels } from './public/icon-canvas.js';
 import { resized } from './nas.mjs';
 import { standardFrame } from './scripts/catalog-quality.mjs';
 import { keywords, matchSuggestions } from './scripts/catalog.mjs';
-import { logoBytes, logoInfo } from './scripts/catalog-logos.mjs';
+import { logoBytes, logoInfo, logoFormat } from './scripts/catalog-logos.mjs';
+import { pngPicture } from './scripts/catalog-webp.mjs';
 
 const key = () => randomBytes(16).toString('hex');
 const normalize = value => value.normalize('NFKC').trim().toLowerCase();
@@ -62,12 +63,12 @@ function referenceDirection(mode, colors, style) {
 
 // The editor chooses a saved image rather than uploading a logo. Palette
 // mode uses the same local sampler as matching and never sends image bytes.
-export function editorReference(mode, image, style) {
+export async function editorReference(mode, image, style) {
   if (!validReferenceMode(mode)) throw Error('请选择有效的参考图用法');
   if (mode==='off') return {reference:null};
   let colors;
   if (mode==='palette') {
-    try { colors=palette(image.bytes) }
+    try { colors=palette((await pngPicture(image)).bytes) }
     catch { throw Error('无法从参考图取色，请重新选择') }
   }
   return {reference:mode==='palette'?null:image,direction:referenceDirection(mode,colors,style)};
@@ -375,14 +376,14 @@ export function createMatch({db, readThemes = () => db.prepare('SELECT * FROM th
         const bytes = logoBytes(appKey,sha256);
         if (!bytes) throw Error('参考 Logo 已更新或不可用，请刷新后重新选择');
         // Freeze the previewed bytes with this ticket, including across upgrades.
-        ref = {bytes,mime:'image/png'};
+        ref = await pngPicture({bytes,mime:'image/'+logoFormat(appKey)});
         plan[0].logo = {key:appKey,sha256};
         const {text,purpose} = referenceText(appKey,description);
         description = text;
         let colors;
         for (const task of plan) {
           const mode = data.logoModes?.[task.theme] ?? logoMode(task.style);
-          if (mode==='palette') colors ??= palette(bytes);
+          if (mode==='palette') colors ??= palette(ref.bytes);
           setReference(task,mode,purpose,colors);
         }
       }

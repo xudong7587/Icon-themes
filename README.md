@@ -83,6 +83,10 @@ docker compose up -d
 
 ## 从源码安装
 
+**当前主分支的 Docker 构建**　SunPanel 和绿联的内置主题仅分发 256 × 256 WebP，备选图也使用 WebP。构建过程使用仓库里的 256 像素 PNG 缩图，最终镜像不含这些 PNG 和作者的原始大图。官网图标和 Chrome 安装图标另行提供。旧版微应用、Sun-Panel 或绿联需要 PNG 时，工作室在交付时转码。
+
+自己生成的主题、候选图和原稿留在这台工作室的 `/data` 数据卷。切换镜像时保留原挂载，已有 PNG 和自建主题不会被批量转码。只有主动向市场投稿，才会发送相应的投稿图包。
+
 需要 Docker 和 Compose v2。下载完整源码并解压，进入含有 `Dockerfile` 的目录。首次安装且没有 `.env` 时执行以下命令。已有配置请保留。
 
 ```sh
@@ -129,6 +133,8 @@ docker compose exec studio cat /data/admin-password
 4. 打开「图标生成」。平台和制作方式可独立切换。初始方式为「生成整套主题」。需要给已有主题加图标时，选择「匹配新图标」。
 
 ### 添加自己的主题
+
+- 在「风格库 → 我的预设」点垃圾桶即可删除自建提示词。当前编辑内容、候选图和已保存的主题都会保留。风格缩略图优先显示相应主题的工作室图标，缺图时使用工作室原标。
 
 - 没有图片 API Key 时，在「我的主题」编辑一套已有主题，点「保存为新主题」，取一个新名称。也可以在「主题市场」中找到社区作品，点击「添加到我的主题」。
 - 制作新图时，在「图标生成 → 生成整套主题」选择候选，再从「更多操作 → 保存当前主题」保存。使用新名称即可另存，覆盖同名主题需要确认。本机自用无需连接 Sun-Panel，也没有 48 枚的投稿门槛。
@@ -219,6 +225,15 @@ npm run check -- --ui
 ```
 
 `npm run check` 可单独运行界面编译、语法、主题清单、单元测试及插件打包检查。加上 `--ui` 会运行工作室和两个插件的 Chromium 测试。成功时打印源码内容的 SHA-256。测试所用的离线包位于 `widget/packages/`。运行 `npm --prefix widget run pack` 默认在 `widget/packages/online/` 生成可自动更新图标库的标准版和悬浮版，详见[插件打包说明](docs/plugin.md#维护者打包与上架)。
+
+构建后可在无网络的临时容器内检查 WebP 图库、Sun-Panel 与绿联写回，以及个人主题重启后是否保留。下面的测试无需挂载实际数据卷。
+
+```sh
+docker build -t sunny-icon-studio:local-check .
+docker run --rm -i --read-only --tmpfs /tmp:mode=1777 --network none \
+  -e MARKET_REPO= -e STUDIO_CLOUD_URL= --workdir /app/scripts \
+  sunny-icon-studio:local-check node --input-type=module < tests/docker-webp.mjs
+```
 
 使用 `LISTEN_HOST=127.0.0.1 npm start` 本地启动，默认数据目录为 `./data`，首次启动的密码在 `data/admin-password`。本地运行从进程环境读取变量，Compose 项目的 `.env` 仅由 Compose 自动加载。
 

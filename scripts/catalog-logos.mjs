@@ -18,17 +18,20 @@ for (const [key,entry] of Object.entries(JSON.parse(readFileSync(join(folder,'in
   index.set(key,entry);
 }
 
+export const logoFormat = key => index.get(key)?.format==='webp'?'webp':'png';
+const logoPath = key => join(folder,key+'.'+logoFormat(key));
+
 export function logoInfo(key) {
   const item = index.get(key);
-  if (!item || !existsSync(join(folder,key+'.png'))) return;
+  if (!item || !existsSync(logoPath(key))) return;
   const {sha256,source,official,page} = item;
-  return {sha256,source,official,page};
+  return {sha256,source,official,page,format:logoFormat(key)};
 }
 
 export function logoBytes(key,hash) {
   const item = index.get(key);
-  if (!item || hash !== item.sha256 || !existsSync(join(folder,key+'.png'))) return;
-  const path = join(folder,key+'.png');
+  if (!item || hash !== item.sha256 || !existsSync(logoPath(key))) return;
+  const path = logoPath(key);
   const info = lstatSync(path);
   if (!info.isFile() || info.size > 4*1024*1024) throw Error('Logo 图片文件异常');
   const bytes = readFileSync(path);

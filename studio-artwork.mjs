@@ -4,6 +4,7 @@ import {standardFrame} from './scripts/catalog-quality.mjs';
 import {prepareIcon} from './match.mjs';
 import {keywords,requiredCoverage} from './scripts/catalog.mjs';
 import {checkedWebp} from './scripts/catalog-variants.mjs';
+import {pngPicture} from './scripts/catalog-webp.mjs';
 
 const registry=keywords();
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -56,10 +57,12 @@ export async function submissionImages(sun,theme,version){
   const icons=[],required=new Set();
   let size=0;
   for(const {key,name,hash} of draft.rows){
-    let file,image,preview;
+    let image,preview;
     try{
-      file=sun.picture(hash);
-      if(!file||file.mime!=='image/png'||digest(file.bytes)!==hash||file.bytes.toString('hex',0,8)!=='89504e470d0a1a0a')throw Error();
+      const source=sun.picture(hash);
+      if(!source||digest(source.bytes)!==hash)throw Error();
+      const file=await pngPicture(source);
+      if(file.mime!=='image/png'||file.bytes.toString('hex',0,8)!=='89504e470d0a1a0a')throw Error();
       let picture=sharp(file.bytes,{limitInputPixels:640*640,failOn:'error'});
       const {width,height,pages}=await picture.metadata();
       if(width!==height||![256,640].includes(width)||(pages??1)!==1)throw Error();

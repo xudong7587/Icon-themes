@@ -1,6 +1,7 @@
 import {randomBytes,createHash,createHmac} from 'node:crypto';
 import {PNG} from 'pngjs';
-import {assetBytes} from './scripts/catalog.mjs';
+import {assetBytes,assetMime} from './scripts/catalog.mjs';
+import {pngPicture} from './scripts/catalog-webp.mjs';
 const key = () => randomBytes(32).toString('hex');
 const hash = value => createHash('sha256').update(value).digest('hex');
 
@@ -57,6 +58,13 @@ function smallPng(pic,edge=256) {
 
 const identifier=value=>typeof value==='string' && /^[a-f0-9]{32}$/.test(value);
 const digest=value=>typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
+// Older widgets expect PNG data URLs. Verify the stored WebP before decoding
+// and keep its original content ID in the manifest and the preview cache.
+async function pickerImage(id,pic) {
+  if(pic?.mime!=='image/webp')return pic;
+  if(!Buffer.isBuffer(pic.bytes) || hash(pic.bytes)!==id)throw Error('图标内容与摘要不符');
+  return pngPicture(pic);
+}
 const localPng=pic=>'data:image/png;base64,'+smallPng(pic).toString('base64');
 export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=[]) {
   db.exec(`CREATE TABLE IF NOT EXISTS picker_sessions (id TEXT PRIMARY KEY,expires INTEGER,revision TEXT);
@@ -83,9 +91,10 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
   // Images are content-addressed, so replacing an icon invalidates its preview.
   const previews=new Map();
   let previewBytes=0;
-  function preview(id,builtin=false) {
+  async function preview(id,builtin=false) {
     if(previews.has(id)) return previews.get(id);
-    const pic=builtin?{mime:"image/png",bytes:assetBytes(id,256)}:sun.picture(id);
+    const pic=await pickerImage(id,builtin?{mime:assetMime(id),bytes:assetBytes(id,256)}:sun.picture(id));
+    if(previews.has(id))return previews.get(id);
     if(!pic) return null;
     if(pic.mime!=='image/png')return 'data:'+pic.mime+';base64,'+pic.bytes.toString('base64');
     const src='data:image/png;base64,'+smallPng(pic,96).toString('base64');
@@ -129,7 +138,10 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
     if(indices===undefined)return {items:rows.map(({title,key,hash,revised})=>({name:title,key,hash,...(revised?{revised:true}:{})}))};
     if(!Array.isArray(indices) || indices.length<1 || indices.length>8 || new Set(indices).size!==indices.length ||
       indices.some(i=>!Number.isSafeInteger(i) || i<0 || i>=rows.length))throw Error('图标序号无效');
-    return {icons:indices.map(i=>localPng(sun.picture(rows[i].hash)))};
+    return {icons:await Promise.all(indices.map(async i=>{
+      const id=rows[i].hash;
+      return localPng(await pickerImage(id,sun.picture(id)));
+    }))};
   }
   let busy = false;
   async function picker(route, data, auth, bearer) {
@@ -256,12 +268,12 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
     for (const i of batch){
       const id=i.small || i.hash || imageId(saved.icons[i.id]);
       if(compact){
-        icons.push({name:i.title,src:preview(id,!!i.small)});
+        icons.push({name:i.title,src:await preview(id,!!i.small)});
         // Large themes must not block unrelated Studio requests.
         if(icons.length%4===0)await new Promise(resolve=>setImmediate(resolve));
         continue;
       }
-      const pic=sun.picture(id);
+      const pic=await pickerImage(id,sun.picture(id));
       const src=local?localPng(pic):
         pic?'data:'+pic.mime+';base64,'+pic.bytes.toString('base64'):null;
       icons.push({name:i.title,src,...(sync && i.revised?{revised:true}:{})});

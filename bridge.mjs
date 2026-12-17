@@ -18,9 +18,10 @@ export function sunBridge(conf,history,picture){
   history.exec(`CREATE TABLE IF NOT EXISTS icon_link_history(owner INTEGER,ref TEXT,external TEXT,lan TEXT,PRIMARY KEY(owner,ref));
     CREATE TABLE IF NOT EXISTS original_card_icons(owner INTEGER,card INTEGER,link TEXT,icon TEXT,PRIMARY KEY(owner,card,link))`);
   const remember=history.prepare('INSERT OR IGNORE INTO icon_link_history VALUES(?,?,?,?)');
-  function publish(id){
+  function publish(id,png){
     if(!/^[a-f0-9]{64}$/.test(id))throw Error('无效图片引用');
-    const pic=picture(id);
+    if(png && (!Buffer.isBuffer(png)||png.toString('hex',0,8)!=='89504e470d0a1a0a'))throw Error('无效图片格式');
+    const pic=png?{mime:'image/png',bytes:png}:picture(id);
     if(!pic||pic.mime!=='image/png'||hash(pic.bytes)!==id)throw Error('图片校验失败');
     const dir=path.join(uploads,'sunny-icons');
     if(!fs.existsSync(dir))fs.mkdirSync(dir,{recursive:true});
@@ -78,12 +79,12 @@ export function sunBridge(conf,history,picture){
       if(!applying)return result;
       if(!Number.isSafeInteger(write)||write<1e12||write>=1e15)throw Error('工作室写入批次无效');
       const changed=[];
-      for(const {target,image,ref} of result){
+      for(const {target,image,ref,png} of result){
         if(!cards.includes(target))throw Error('SunPanel 卡片已变化，请刷新重试');
         const {card,id,external,lan,iconKey}=target;
         // Reapplying the same artwork is a new instruction too. Reuse the
         // content-addressed file and change only its local URL fragment.
-        const src=publish(image)+'#icon-themes-'+(single?'icon':'write')+'='+write+(iconKey?'&key='+iconKey:'');
+        const src=publish(image,png)+'#icon-themes-'+(single?'icon':'write')+'='+write+(iconKey?'&key='+iconKey:'');
         if(card.icon?.src===src&&card.icon?.type===2)continue;
         history.prepare('INSERT OR IGNORE INTO original_card_icons VALUES(?,?,?,?)')
           .run(owner,id,hash(external+'|'+lan),JSON.stringify(card.icon??null));

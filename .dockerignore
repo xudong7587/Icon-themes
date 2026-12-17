@@ -17,7 +17,9 @@ catalog/**
 !catalog/icons256/
 !catalog/icons256/*.png
 !catalog/logos/
-!catalog/logos/**
+!catalog/logos/index.json
+!catalog/logos/*.txt
+!catalog/logos/*.png
 catalog/assets/
 !scripts/
 !scripts/catalog*.mjs

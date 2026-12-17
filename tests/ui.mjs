@@ -53,7 +53,8 @@ try{
   };
   const post=(route,data={},source=origin)=>page.request.post(origin+route,{headers:{Origin:source},data});
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('dialog',d=>d.accept());
+  let dismissDialog=null;
+  page.on('dialog',d=>d.message()===dismissDialog?d.dismiss():d.accept());
   page.on('request',r=>{if(r.url().startsWith('http')&&new URL(r.url()).origin!==origin)errors.push('Unexpected outbound request')});
   assert.equal((await post('/sun/market')).status(),401);
   assert.equal((await post('/login',{},'https://example.com')).status(),403);
@@ -414,6 +415,62 @@ try{
   await by('#generatePage').click();await by('.sun-row').first().waitFor();
   assert.equal(await by('#wholeMode').getAttribute('aria-pressed'),'true');
   await capture('whole');
+  // Library presets are independent from the current editor text and the themes.
+  {
+    const editor=by('#studioStylePrompt'),prior=await editor.inputValue();
+    const match=title=>by('.style-options').getByRole('button',{name:title,exact:true});
+    const storeStyle=async name=>{
+      await button('存为预设').click();
+      await page.getByLabel('预设名称',{exact:true}).fill(name);
+      await button('保存预设').click();
+      await by('#sheet').waitFor({state:'hidden'});
+    };
+    await by('.style-switch').click();await button('从主题取用').click();
+    assert.equal(await by('.style-delete').count(),0);
+    const thumb=match('iOS4').locator('img');
+    await thumb.evaluate(image=>image.decode());
+    const expected='/sun-asset/'+bundled.find(t=>t.name==='iOS4').icons.find(i=>i.key==='icon-themes').small;
+    assert.equal(await thumb.getAttribute('src'),expected);
+    await match('iOS4').click();await by('#sheet').waitFor({state:'hidden'});
+    const style=await editor.inputValue();
+    await storeStyle('磨砂预设');
+    await editor.fill('测试自定义风格');
+    await storeStyle('风格库测试');
+    await by('.style-switch').click();
+    assert.equal(await match('磨砂预设').locator('img').getAttribute('src'),expected);
+    assert.equal(await match('风格库测试').locator('img').evaluate(img=>new URL(img.src).pathname),'/studio-icon.svg');
+    const remove=match('删除预设 风格库测试');
+    for(const width of [1440,390,320]){
+      await page.setViewportSize({width,height:850});
+      assert.ok(await by('#content,.style-options,.style-preset').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth)));
+      await capture('style-library-'+width);
+    }
+    dismissDialog='删除预设「风格库测试」？';
+    await remove.click();
+    dismissDialog=null;
+    assert.equal(await remove.isVisible(),true);
+    // A preset changed in a different session must survive a stale delete.
+    const replacement={name:'风格库测试',style:'来自另一个标签页'};
+    assert.ok((await post('/sun/savePreset',replacement)).ok());
+    await remove.click();
+    await by('.style-feedback').getByText(/预设已更新或删除/).waitFor();
+    assert.equal(await remove.isEnabled(),true);
+    assert.equal((await (await post('/sun/list')).json()).presets.find(p=>p.name===replacement.name).style,replacement.style);
+    assert.ok((await post('/sun/savePreset',{name:replacement.name,style:'测试自定义风格'})).ok());
+    await remove.click();await remove.waitFor({state:'detached'});
+    assert.equal(await editor.inputValue(),'测试自定义风格');
+    assert.equal(await by('.style-switch strong').innerText(),'自定义风格');
+    await match('磨砂预设').press('Enter');await by('#sheet').waitFor({state:'hidden'});
+    assert.equal(await editor.inputValue(),style);
+    await by('.style-switch').click();
+    await match('删除预设 磨砂预设').press('Enter');
+    await by('.style-options .muted').waitFor();
+    assert.deepEqual((await (await post('/sun/list')).json()).presets,[]);
+    await by('#closeSheet').click();
+    assert.equal(await editor.inputValue(),style);
+    await editor.fill(prior);
+    await page.setViewportSize({width:1440,height:920});
+  }
   const reference=by('.theme-manager'),target=by('.sun-row').filter({has:page.getByText('Emby',{exact:true})});
   const referencePreview=target.locator('.sun-identity img');
   const appliedSrc=await referencePreview.getAttribute('src');
