@@ -33,6 +33,10 @@ try{
   const open=()=>sunPanel(dir,()=>assert.fail(),null,bridge,{read:()=>'fixture'});
   sun=open();
   const themes=loadCatalog();
+  const original=sun.pickerThemes(true).find(t=>t.base==='sun-original').id;
+  const originals=await sun.action('theme',{theme:original});
+  const changes=sun.pickerItems(true,original,originals).filter(i=>i.revised).map(i=>i.key).sort();
+  assert.deepEqual(changes,['dashy','dockercopilot','songloft']);
   const ios=themes.find(t=>t.id==='sun-ios4');
   const x=ios.icons.find(i=>i.key==='x');
   const id=sun.pickerThemes(true).find(t=>t.base===ios.id).id;

@@ -4,7 +4,7 @@
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import sharp from 'sharp';
-import {standardFrame} from './catalog-quality.mjs';
+import {originalFrames,standardFrame} from './catalog-quality.mjs';
 import {libraryRoot as root} from './catalog-official.mjs';
 import {canonical} from './catalog-market.mjs';
 import {validKey} from './catalog-binding.mjs';
@@ -194,7 +194,13 @@ export function sharedLibrary({db,searchApps,storeFile,resolveItem,picture,enabl
     const theme=bundled.get(slug);
     if(!theme || !key)return false;
     const update=known.get(key);
-    return !matchesShipped(theme.get(key),hash) &&
+    // A connected widget may still have the earlier official rendition
+    // with the same source PNG ID. Serve only these corrected thumbnails.
+    const icon=theme.get(key);
+    const prior=slug==='sun-original' && originalFrames.get(key);
+    if(prior && icon?.sourceSmall===prior[0] && hash===icon.small &&
+       !prior.includes(hash) && hash!==update?.webp.get(slug))return true;
+    return !matchesShipped(icon,hash) &&
       hash!==update?.p.icons[slug]?.[0]?.id && hash!==update?.webp.get(slug);
   },variants:(slug,key)=>known.get(key)?.p.icons[slug]?.slice(1).map(p=>p.id),variant:id=>images.get(id)};
 }

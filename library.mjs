@@ -6,6 +6,7 @@ import {hash,readGitHub,validateArtwork} from './scripts/catalog-share.mjs';
 import {PNG} from 'pngjs';
 import {bundledAdditions} from './scripts/catalog-updates.mjs';
 import {previousBuiltins,earlierBuiltins} from './scripts/catalog-previous.mjs';
+import {originalFrames} from './scripts/catalog-quality.mjs';
 
 let cache;
 function catalog(){
@@ -308,12 +309,59 @@ export function library({db,nas,storeFile,picture,items,cloud,bundles=catalog(),
       db.exec('COMMIT');
     }catch(err){db.exec('ROLLBACK');throw err}
   }
+  function updateOriginalFrames(t,installed){
+    if(nas||t.id!=='sun-original'||t.version!==2||installed.version!==2||!installed.theme||!picture)return;
+    const fixes=t.icons.filter(i=>{
+      const old=originalFrames.get(i.key);
+      return old && i.sourceSmall===old[0] && i.master===i.small && !old.includes(i.small) &&
+        assetMime(i.small)==='image/webp';
+    });
+    if(!fixes.length)return;
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      // Keep a separate receipt so that manually restoring old art is final.
+      db.exec('CREATE TABLE IF NOT EXISTS catalog_original_frame_backups(theme INTEGER PRIMARY KEY,icons TEXT NOT NULL)');
+      const row=db.prepare(`SELECT t.id,t.icons,t.editor FROM themes t JOIN catalog_installs c ON c.theme=t.id
+        WHERE c.slug=? AND c.version=2 AND t.id=? AND (t.editor IS NULL OR json_valid(t.editor))
+        AND NOT EXISTS(SELECT 1 FROM catalog_installs other WHERE other.theme=t.id AND other.slug<>c.slug)
+        AND NOT EXISTS(SELECT 1 FROM catalog_original_frame_backups b WHERE b.theme=t.id)`)
+        .get(t.id,installed.theme);
+      if(!row){db.exec('ROLLBACK');return}
+      const icons=JSON.parse(row.icons),details=JSON.parse(row.editor||'{}')?.details;
+      const edited=db.prepare(`SELECT 1 FROM shape_icons WHERE source=? AND image<>source UNION ALL
+        SELECT 1 FROM shape_smalls WHERE master=? AND small<>master`);
+      const conflict=db.prepare('SELECT 1 FROM catalog_keys WHERE item=? AND key<>?');
+      let changed=false;
+      for(const i of fixes){
+        const item=byKey.get(i.key);
+        if(!item||conflict.get(item.id,i.key)||details?.[item.id]?.file)continue;
+        // Early installations bound a locally-created Dashy item to its
+        // official key. Require its original label as well as both digests.
+        if(item.ref?.startsWith('custom:') && normalizeKeyword(item.title)!==normalizeKeyword(i.title))continue;
+        if(item.ref?.startsWith('catalog:') && item.ref!=='catalog:'+i.key)continue;
+        const old=icons[item.id];
+        if(!originalFrames.get(i.key).includes(old)||edited.get(old,old))continue;
+        let file;
+        try{file=picture(old)}catch(error){if(error.code==='ENOENT')continue;throw error}
+        if(!file?.bytes||hash(file.bytes)!==old)continue;
+        storeArtwork(i);
+        icons[item.id]=i.master;
+        changed=true;
+      }
+      if(changed){
+        db.prepare('INSERT INTO catalog_original_frame_backups VALUES(?,?)').run(row.id,row.icons);
+        db.prepare('UPDATE themes SET icons=? WHERE id=?').run(JSON.stringify(icons),row.id);
+      }
+      db.exec('COMMIT');
+    }catch(err){db.exec('ROLLBACK');throw err}
+  }
   // Keep a tombstone on deletion. Reinstallation is always explicit.
   for(const t of available)if(t.builtin){
     const installed=bySlug.get(t.id);
     if(!installed)install(t,true);
     else {
       updateOutlines(t,installed);
+      updateOriginalFrames(t,installed);
       extendOriginal(t,bySlug.get(t.id));
     }
   }

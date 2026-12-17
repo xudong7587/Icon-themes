@@ -4,7 +4,7 @@
 
 在自己的 Docker 主机上管理 SunPanel 和绿联 NAS 图标。装好即可预览、下载和使用内置图稿。连接设备后，工作室会列出缺少图标的应用。需要新图时，你可以按每套主题原有的提示词分别生成。
 
-[工作室 1.4.3](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.3) · [微应用 1.8.3 标准版](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/sunny-icon-themes-1.8.3.zip) · [微应用安装说明](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
+[工作室 1.4.4](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.4) · [微应用 1.8.3 标准版](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/sunny-icon-themes-1.8.3.zip) · [微应用安装说明](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
 
 微应用标准包约 1.91 MB（1,906,369 字节）。安装后添加小部件，七套主题各有 48 枚图标可离线使用。其余官方图标在后台下载。制作了自己的主题，可以直接从[工作室投稿](docs/authors.md)，无需 GitHub 账号。
 
@@ -13,8 +13,10 @@
 | 平台 | 首次安装 | 可以在哪些位置使用 |
 | --- | --- | --- |
 | Sun-Panel 微应用 1.8.3 | 内置 7 套各 48 枚，首次运行在后台补齐官方图库，含 SunnyTV、MediaIndex 和主题工作室 | 右侧主题卡片、编辑链接时的「从 Icon-themes 获取」 |
-| Docker 工作室 1.4.3 | 6 套 SunPanel 风格主题各 162 枚，另有「项目原标」137 枚 | 我的主题、主题市场、图标生成 |
+| Docker 工作室 1.4.4 | 6 套 SunPanel 风格主题各 162 枚，另有「项目原标」137 枚 | 我的主题、主题市场、图标生成 |
 | 绿联 NAS（按需挂载） | 5 套，每套 62 枚 | 我的主题、图标生成 |
+
+**工作室 1.4.4** 调整了 Dashy、Docker Copilot 和 SongLoft 三枚项目原标的透明留白。「风格库」用各套主题的工作室图标展示风格，可在「我的预设」中删除自建提示词。已有主题和候选图会保留。
 
 **图标跟随当前工作室。** 工作室 1.4.3 和微应用 1.8.3 起，在内置主题中保存的新图会自动用于右侧卡片、「从 Icon-themes 获取」和当前主题。切换容器后跟随新容器，未连接时可使用官方默认图库。
 
@@ -22,7 +24,7 @@
 
 **查找 X**　1.8.3 从官方补充图库或已连接的工作室加载 X。可搜 `X`、`X.com`、`Twitter` 或「推特」。七套主题各有一枚正选和两枚备选。首次补图需联网或连接有此图标的工作室。
 
-工作室 1.4.3 的 PNG 图包也包含 X。可下载[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/sunpanel-default-themes-256.zip)，也可单独下载[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/sun-original-137-256.zip)。文件名对应[应用标识](catalog/keywords.json)，图标均为 256 × 256。安装工作室或插件时无需另下图包。
+**历史 PNG 下载**　1.4.3 提供[七套 SunPanel 主题图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/sunpanel-default-themes-256.zip)和[项目原标图包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/sun-original-137-256.zip)。文件名对应[应用标识](catalog/keywords.json)。这些历史文件未包含本次留白修正，安装工作室和微应用都无需另下图包。
 
 **图标库独立更新**　作者在 GitHub 的 [icon-library 分支](https://github.com/xudong7587/Icon-themes/tree/icon-library) 维护官方数据。工作室和微应用从 `icon-themes.dunn.fun` 获取官方图标和经审核的社区主题。只有项目所有者可以更新官方默认库。
 
@@ -38,8 +40,8 @@
 
 ## 从旧版升级
 
-1. **使用工作室时**，先备份数据卷，按[镜像安装说明](#用-docker-镜像安装)升级到 1.4.3。保留原来的配置和挂载，已修改、删除或另存的图标不会被内置图覆盖。
-2. **在 Sun-Panel 中**，用[同类型的 1.8.3 安装包](docs/plugin.md#安装和使用)升级，保留原小部件。刷新一次已打开的导航页，之前在工作室改过的图标也会生效。无需重新配对，也无需在工作室再应用一次。
+1. **工作室**　先备份数据卷和配置，按[镜像升级步骤](#升级已有镜像)更新到 1.4.4。保留原来的配置和挂载，已修改、删除或另存的图标不会被内置图覆盖。
+2. **微应用**　已安装 1.8.3 的用户刷新一次导航页即可。更早版本可用[同类型的 1.8.3 安装包](docs/plugin.md#安装和使用)直接升级，保留小部件和配对。
 
 ## 只想给导航页换图标
 
@@ -66,26 +68,62 @@
 
 ## 用 Docker 镜像安装
 
-在 Linux AMD64 主机上，将 [1.4.3 镜像包](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/sunny-icon-studio-1.4.3-linux-amd64.tar)、[配套 compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/compose.yaml)、[studio.env.example](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/studio.env.example) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/SHA256SUMS) 放到同一目录。首次安装时在这个目录执行以下命令。升级已有工作室前请先看[数据与恢复](#数据与恢复)。
+从 1.4.4 起，工作室镜像中的 SunPanel 和绿联内置图标均采用 256 × 256 WebP。备选图也使用 WebP。旧版微应用、Sun-Panel 或绿联需要 PNG 时，工作室在写入或传输时转码。自建主题、候选图和原稿保存在本机 `/data` 数据卷，已有个人图片保留原格式。工作室网页和 Chrome 安装图标另有适用的尺寸。
+
+### 选择主机架构
+
+在运行 Docker 的 Linux 主机上执行 `uname -m`，仅下载对应一行的文件。两种架构共用 [studio.env.example](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/studio.env.example) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/SHA256SUMS)。
+
+| 主机 | 镜像包 | 首次安装配置 | 升级时填写的 `image` |
+| --- | --- | --- | --- |
+| `x86_64` | [Linux AMD64](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/sunny-icon-studio-1.4.4-linux-amd64.tar) | [compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/compose.yaml) | `sunny-icon-studio:1.4.4-public-amd64` |
+| `aarch64` 或 `arm64` | [Linux ARM64](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/sunny-icon-studio-1.4.4-linux-arm64.tar) | [compose.arm64.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/compose.arm64.yaml) | `sunny-icon-studio:1.4.4-public-arm64` |
+
+把所选文件放到一个新目录。已有部署请先读[数据与恢复](#数据与恢复)。运行以下命令，确认所选文件均校验通过后再导入对应架构的镜像。
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-# 首次安装，编辑 .env 填写 STUDIO_USERNAME 和 STUDIO_ADMIN_PASSWORD
-cp -n studio.env.example .env
-chmod 600 .env
-docker load -i sunny-icon-studio-1.4.3-linux-amd64.tar
-docker compose up -d
 ```
 
-用配置的用户名和密码登录 [http://localhost:18780](http://localhost:18780)。首次未设密码时，用 `docker compose exec studio cat /data/admin-password` 读取随机密码。启用市场并设置用户名后，工作室会向官方服务登记署名。重名可在市场账号设置中更改。需要从其他设备访问时，请先按[访问设置](#访问设置)配置地址。
+**AMD64**
 
-**升级已有镜像**　核对校验值后，执行上面的 `docker load` 命令。在原 Compose 文件里将 `studio` 服务的 `image` 改为 `sunny-icon-studio:1.4.3-public-amd64`，保留项目名、环境变量及挂载。在原项目目录执行 `docker compose up -d --no-build --pull never studio`。如果部署时用了 `-f` 指定多个文件，升级时也要在 `up` 前带上相同的文件组合。
+```sh
+docker load -i sunny-icon-studio-1.4.4-linux-amd64.tar
+```
+
+**ARM64**
+
+```sh
+docker load -i sunny-icon-studio-1.4.4-linux-arm64.tar
+```
+
+### 首次安装
+
+ARM64 用户校验后将 `compose.arm64.yaml` 改名为 `compose.yaml`。复制环境配置，在 `.env` 里填写 `STUDIO_USERNAME` 和 `STUDIO_ADMIN_PASSWORD`。需要从其他设备访问时，请一并配置[访问地址](#访问设置)。
+
+```sh
+cp -n studio.env.example .env
+chmod 600 .env
+# 编辑并保存 .env 后启动
+docker compose up -d --no-build --pull never studio
+```
+
+用配置的用户名和密码登录 [http://localhost:18780](http://localhost:18780)。首次未设密码时，用 `docker compose exec studio cat /data/admin-password` 读取随机密码。启用市场并设置用户名后，工作室会向官方服务登记署名。重名可在市场账号设置中更改。
+
+### 升级已有镜像
+
+备份并导入对应架构的镜像后，回到原项目目录，只将原 Compose 中 `studio` 服务的 `image` 更新为上表中的标签。沿用原项目名、`.env`、数据卷和所有挂载。原部署使用多个 `-f` 文件时，每条命令都要在 `docker compose` 后带上相同的文件组合。
+
+```sh
+docker compose up -d --no-build --pull never studio
+docker compose ps
+```
+
+待服务健康后，用原账号检查「我的主题」、风格库和配对状态。本次留白修复只更新仍与旧版默认图一致的原标，已写入设备的图片保持原样。
 
 ## 从源码安装
 
-**当前主分支的 Docker 构建**　SunPanel 和绿联的内置主题仅分发 256 × 256 WebP，备选图也使用 WebP。构建过程使用仓库里的 256 像素 PNG 缩图，最终镜像不含这些 PNG 和作者的原始大图。官网图标和 Chrome 安装图标另行提供。旧版微应用、Sun-Panel 或绿联需要 PNG 时，工作室在交付时转码。
-
-自己生成的主题、候选图和原稿留在这台工作室的 `/data` 数据卷。切换镜像时保留原挂载，已有 PNG 和自建主题不会被批量转码。只有主动向市场投稿，才会发送相应的投稿图包。
+仓库的 `compose.yaml` 带有本地构建配置。构建阶段从 256 像素 PNG 缩图生成 WebP，最终镜像不含这些 PNG 和作者的原始大图。
 
 需要 Docker 和 Compose v2。下载完整源码并解压，进入含有 `Dockerfile` 的目录。首次安装且没有 `.env` 时执行以下命令。已有配置请保留。
 
@@ -100,7 +138,7 @@ docker compose exec studio cat /data/admin-password
 
 公开源码与发行镜像都带有「项目原标」主题，只收录 256 × 256 图标。生成新图使用的 Logo 参考库单独提供[来源记录](docs/logos.md)，不随公开包附带原始图片缓存。`npm run logos` 从清单里的固定来源获取图片，校验后写入 `catalog/logos/`。仅有离线环境时，可在能联网的机器上准备好后复制进入构建目录。跳过这一步仍可运行工作室，缺少图片的项目使用手动上传或文字生成。
 
-打开 [http://localhost:18780](http://localhost:18780)，输入最后一条命令显示的随机初始密码。登录后可以在「系统设置 → 账号」修改。首次导入的默认小图共约 96 MiB，尺寸为 256 × 256。用 `docker compose ps` 查看状态。首次进入会出现生成教程，随时可以点右上角问号重新打开。
+打开 [http://localhost:18780](http://localhost:18780)，输入最后一条命令显示的随机初始密码。登录后可以在「系统设置 → 账号」修改。用 `docker compose ps` 查看状态。首次进入会出现生成教程，随时可以点右上角问号重新打开。
 
 ## 在 Chrome 中安装工作室
 
@@ -170,7 +208,7 @@ docker compose exec studio cat /data/admin-password
 
 工作室以 UID 1000 运行。**先备份目标数据，在测试环境确认权限和版本兼容性，再连接正式实例。** 没有连接时仍可制作、预览和下载。
 
-使用发行版镜像时，请把所需的 [Sun-Panel 扩展](compose.sunpanel.yaml)或[绿联扩展](compose.ugreen.yaml)放在配套 `compose.yaml` 旁，执行下面的命令时省略 `--build`。
+使用发行版镜像时，请把所需的 [Sun-Panel 扩展](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/compose.sunpanel.yaml)或[绿联扩展](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/compose.ugreen.yaml)放在配套 `compose.yaml` 旁，执行下面的命令时省略 `--build`。
 
 ### Sun-Panel V2
 
@@ -203,7 +241,7 @@ docker compose -f compose.yaml -f compose.ugreen.yaml up -d --build
 ### 数据与恢复
 
 - `studio-data` 卷挂载在 `/data`，保存主题、配置、会话和备份。部署前留出足够空间。实际的 API Key 和 Token 保存在数据卷的受限配置文件中，请保护好卷和备份，不要提交到 Git。不要执行会删除数据卷的 `down -v`。
-- 升级前停写并备份工作室数据卷和目标设备配置。使用新版本的完整源码和相同项目名、挂载、环境变量重新构建。为新图预留一套图包的空间。首次启动时仅更新能核对为旧版内置图的项目。旧图文件和升级前的对应关系仍保存在本机，已写入 Sun-Panel 的图片不会自动改写。
+- 升级前停写并备份工作室数据卷、Compose 文件、`.env` 和目标设备配置。发行镜像按[升级步骤](#升级已有镜像)导入，源码部署使用新版本源码和相同项目名、挂载、环境变量重新构建。为新图预留一套图包的空间。首次启动时仅更新能核对为旧版内置图的项目。旧图文件和升级前的对应关系仍保存在本机，已写入 Sun-Panel 的图片不会自动改写。
 - SunPanel 首次替换时会在工作室 `sessions.db` 的 `original_card_icons` 表记录原图标信息。绿联首次写入前将原始 PNG 保存到 `/data/nas-originals`。目前没有一键恢复设备图标的界面。恢复请在停写后使用相应实例的完整备份。取消配对只撤销插件访问权限。
 
 ## 共建主题市场

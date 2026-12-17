@@ -10,6 +10,8 @@ COPY catalog/themes/*.json catalog/themes/
 COPY catalog/logos/ catalog/logos/
 COPY catalog/icons256/*.png catalog/icons256/
 COPY scripts/catalog*.mjs scripts/
+COPY match.mjs nas.mjs ./
+COPY public/icon-canvas.js public/
 RUN node scripts/catalog.mjs --public && node scripts/catalog-docker.mjs /webp
 
 FROM dependencies AS studio

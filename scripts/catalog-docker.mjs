@@ -5,6 +5,8 @@ import {mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import sharp from 'sharp';
 import {assetBytes, checkCatalog, loadCatalog, readManifest, webpCatalog} from './catalog.mjs';
+import {studioThumbnail} from './catalog-frame.mjs';
+import {standardFrame} from './catalog-quality.mjs';
 import {logoBytes} from './catalog-logos.mjs';
 import {checkedWebp} from './catalog-variants.mjs';
 
@@ -22,10 +24,13 @@ const entries=[...ids];
 for(let i=0;i<entries.length;i+=4){
   const batch=await Promise.all(entries.slice(i,i+4).map(async id=>{
     const input=assetBytes(id,256);
-    const bytes=verify?input:await sharp(input,{limitInputPixels:256*256,failOn:'error'})
+    const bytes=verify?input:await sharp(studioThumbnail(id,input),{limitInputPixels:256*256,failOn:'error'})
       .webp({quality:88,alphaQuality:100,effort:4}).toBuffer();
     checkedWebp(bytes.toString('base64'),256);
-    if(verify)await sharp(bytes,{limitInputPixels:256*256,failOn:'error'}).raw().toBuffer();
+    if(verify){
+      const {data,info}=await sharp(bytes,{limitInputPixels:256*256,failOn:'error'}).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+      if(!standardFrame({...info,data}))throw Error('默认图标留白、居中或边缘检查未通过 '+id);
+    }
     return {id,bytes,hash:createHash('sha256').update(bytes).digest('hex')};
   }));
   for(const {id,bytes,hash} of batch){

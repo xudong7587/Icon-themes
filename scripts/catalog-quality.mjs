@@ -21,3 +21,14 @@ export function standardFrame({width:w,height:h,data}) {
   if(opaque>visible*.7 && Math.max(last-first+1,bottom-top+1)<span*.97)return false;
   return Math.max(r-l+1,b-t+1)===span && Math.abs(l+r+1-w)<=2 && Math.abs(t+b+1-h)<=2;
 }
+
+// Project originals v2 kept its source PNG IDs when the Docker renderer
+// fixed three frames. Match both past distributions, scoped to the project.
+export const originalFrames=new Map([
+  ['dashy',['674e1f52bfc4558207c9a6981c5abb245b52d1a6b057a75e38e0816a0e76f5ef',
+    'd27c596056dbcbc7c06a26df227b8f2583bd8e7a19af35e9010a670d89cdfa38']],
+  ['dockercopilot',['5f6f804270e5e7f31aadd1191923d1d53be1bbf42ec9e2e31646ecbc82c2aabe',
+    'c173b0b36bdff097beb7f8478ddb0864bedcd865998948ac68d4d6fc9b17839e']],
+  ['songloft',['b3eca91d725fdfb24ded14c729644b4f76070feebd31807aea942c33d48354ec',
+    'f0f0a489803a852aaeb50f8d2ac3d0a2e9f172742166d73571f01f8b47f7f54b']]
+]);
