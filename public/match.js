@@ -246,14 +246,7 @@ function createMatchPage(scope) {
     }
   };
 
-  const strategies = {shape:'保留轮廓',motif:'提取局部',accent:'物件点缀',palette:'仅取配色',off:'不用 Logo'};
-  function strategySelect(name,value) {
-    const mode = el('select');
-    mode.setAttribute('aria-label',name+' 参考方式');
-    for (const [key,label] of Object.entries(strategies)) mode.add(new Option(label,key));
-    mode.value = value;
-    return mode;
-  }
+  const strategies = referenceStrategies;
   const modes = new Map();
   const targets = el('div', undefined, 'match-targets'), heading = el('header');
   const all = button('全选', () => {

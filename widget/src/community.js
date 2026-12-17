@@ -12,7 +12,7 @@ const limit=4*1024*1024;
 export const bandwidth='个人开发者带宽有限，每个 IP 每天限下载 10 次';
 const hash=text=>sha256(new TextEncoder().encode(text));
 const src=data=>'data:image/webp;base64,'+data;
-const quota='今日下载次数已用完，明天再试';
+import {guardedGet,paused,quota} from './transfer-guard.js';
 function check(ok){
   if(!ok)throw Error('主题校验失败');
 }
@@ -20,12 +20,11 @@ function text(value,max){
   return typeof value==='string' && value.trim() && value.length<=max &&
     !/[<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(value);
 }
-async function read(network,path){
+async function read(network,path,cache){
   let timer;
   try{
     const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('请求超时')),20000)});
-    const response=await Promise.race([network.request({request:{targetUrl:api+path,method:'GET'}}),timeout]);
-    if(response?.status===429 || response?.code==='DOWNLOAD_LIMIT')throw Error(quota);
+    const response=await Promise.race([guardedGet(network,api+path,cache),timeout]);
     if(typeof response?.status==='number')check(response.status===200);
     const body=response?.data??response?.body??response;
     const json=typeof body==='string'?body:JSON.stringify(body);
@@ -34,7 +33,8 @@ async function read(network,path){
     if(data?.code==='DOWNLOAD_LIMIT')throw Error(quota);
     return data;
   }catch(e){
-    if(e?.message===quota || e?.status===429 || e?.code==='DOWNLOAD_LIMIT')throw Error(quota);
+    if(paused(e))throw e;
+    if(e?.message===quota || e?.code==='DOWNLOAD_LIMIT')throw Error(quota);
     throw Error('暂时无法读取主题');
   }finally{clearTimeout(timer)}
 }
@@ -53,9 +53,9 @@ function describe(entry,reserved,creator){
   reserved.add(id);
   return {id,version,name,description,author,entry,category:'社区',creator,items:keys.map(service)};
 }
-export async function catalog(network,builtins){
+export async function catalog(network,builtins,cache){
   if(!enabled)return [];
-  const {themes,authors}=await read(network,'market');
+  const {themes,authors}=await read(network,'market',cache);
   check(Array.isArray(themes) && themes.length<=1000 && Array.isArray(authors) && authors.length<=1000);
   const creators=new Map();
   for(const {id,username,avatar} of authors){
@@ -94,9 +94,9 @@ async function rows(entry,data,preview){
   return preview?[...items.values()]:expected.map(k=>items.get(k));
 }
 
-export async function preview(t,network){
+export async function preview(t,network,cache){
   if(!t.samples){
-    t.pending??=read(network,'preview/'+t.id).then(data=>rows(t.entry,data,true))
+    t.pending??=read(network,'preview/'+t.id,cache).then(data=>rows(t.entry,data,true))
       .then(items=>{t.samples=items;t.failed=false})
       .finally(()=>{t.pending=undefined});
     await t.pending;
@@ -114,7 +114,7 @@ export function observePreviews(panel) {
       if(!item.isIntersecting)continue;
       const t=panel.community?.find(t=>t.id===item.target.dataset.preview);
       if(!t || t.pending || t.samples || t.failed)continue;
-      void preview(t,panel.network).catch(()=>{t.failed=true}).finally(()=>{
+      void preview(t,panel.network,panel.cache).catch(()=>{t.failed=true}).finally(()=>{
         if(!panel.destroyed && panel.market && panel.community?.includes(t))panel.draw();
       });
     }
@@ -134,7 +134,7 @@ export async function download(theme,network,cache) {
     if(prior?.version===theme.version)return await materialize(theme,prior);
   }catch{ /* Ignore stale or corrupt local data. */ }
   if(!confirm(bandwidth+'。下载并应用「'+theme.name+'」？'))return;
-  const data=await read(network,'download/'+theme.id);
+  const data=await read(network,'download/'+theme.id,cache);
   const ready=await materialize(theme,data);
   try{await cache?.set(key,data)}catch{ /* Applying is still possible. */ }
   return ready;

@@ -542,7 +542,7 @@ export class StudioPanel {
     this.localError='';
     this.draw();
     try{
-      this.community=await catalog(this.network,themes);
+      this.community=await catalog(this.network,themes,this.cache);
     }catch{
       if(this.market)this.localError='社区目录暂不可用，仍可使用内置主题';
     }finally{

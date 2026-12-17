@@ -10,6 +10,16 @@ async function api(path,data={}){
  if(!r.ok)throw Error((await r.json()).error||'操作失败');return r.text()
 }
 function dialog(title){$('sheetTitle').textContent=title;$('content').replaceChildren();$('content').scrollTop=0;if(!$('sheet').open)$('sheet').showModal();return $('content')}
+const referenceStrategies={shape:'保留轮廓',motif:'提取局部',accent:'物件点缀',palette:'仅取配色',off:'不用 Logo'};
+function strategySelect(name,value,logo=true){
+ const mode=el('select');
+ mode.setAttribute('aria-label',name+(logo?' 参考方式':' 参考图用法'));
+ for(const [key,label] of Object.entries(referenceStrategies)){
+  if(key!=='off'||logo)mode.add(new Option(label,key));
+ }
+ mode.value=value;
+ return mode;
+}
 function render(){
  const main=document.querySelector('main');main.dataset.view=view;
  const generating=['sunpanel','panelicons'].includes(view);

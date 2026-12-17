@@ -2,7 +2,8 @@
 // only the outbound image provider. No credentials or remote service needed.
 import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
+import {editDescription,exerciseEdit} from './theme-edit-ui.mjs';
 import {once} from 'node:events';
 import {readFileSync, mkdirSync, mkdtempSync, rmSync} from 'node:fs';
 import {createServer} from 'node:net';
@@ -34,6 +35,11 @@ async function fixture() {
     assert.match(url, /^https:\/\/api\.openai\.com\/v1\/images\/(edits|generations)$/);
     const edit = url.endsWith('/edits');
     const prompt = edit ? body.get('prompt') : JSON.parse(body).prompt;
+    if (prompt.includes(editDescription)) {
+      const image = edit ? createHash('sha256').update(Buffer.from(await body.get('image').arrayBuffer())).digest('hex') : null;
+      process.send({editor:true,image,prompt});
+      return Response.json({data:[{b64_json:bytes.toString('base64')}]});
+    }
     if (edit) {
       const expected=prompt.includes('应用名称：Immich')?readFileSync(join(root,'catalog/logos/immich.png')):bytes;
       assert.deepEqual(Buffer.from(await body.get('image').arrayBuffer()),expected);
@@ -69,10 +75,11 @@ async function test() {
   mkdirSync(nasRoot);
   const child = fork(fileURLToPath(import.meta.url), ['--fixture'], {
     cwd:root,
-    env:{DATA_DIR:dir, NAS_ROOT:nasRoot, SUN_CONF:join(dir, 'no-panel'),
+    env:{DATA_DIR:dir, STUDIO_CLOUD_URL:'', NAS_ROOT:nasRoot, SUN_CONF:join(dir, 'no-panel'),
       PUBLIC_ORIGIN:origin, STUDIO_ADMIN_PASSWORD:password, LISTEN_HOST:host, PORT:String(port)}
   });
-  child.on('message', message => requests.push(message));
+  const edits = [];
+  child.on('message', message => (message.editor ? edits : requests).push(message));
   let browser;
   try {
     browser = await chromium.launch({headless:true, args:['--disable-background-networking']});
@@ -117,6 +124,9 @@ async function test() {
     await button('登录工作室').click();
     await button('先看主题').click();
     await post('/settings/api', {model:'gpt-image-test',keys:'local-fixture-only'});
+    await exerciseEdit({page,post,origin,requests:edits,captures});
+    assert.deepEqual(errors,[]);
+    if(process.argv.includes('--editor'))return;
     const {themes:fresh,suggestions} = await post('/sun/matchList'), total = fresh.length;
     assert.equal(suggestions.length,162);
     const original = fresh.find(t=>t.name==='项目原标');

@@ -1,6 +1,7 @@
+import {guardedGet,githubRoot,paused} from './transfer-guard.js';
 // The official library contains public artwork only. Each SHA addresses one
 // complete project across themes. It never supplies a URL or executable code.
-import {libraryRoot as root,officialRepo,libraryBranch} from '../../scripts/catalog-official.mjs';
+import {libraryRoot as root} from '../../scripts/catalog-official.mjs';
 import {canonical} from '../../scripts/catalog-market.mjs';
 import {validKey,validTheme} from '../../scripts/catalog-binding.mjs';
 import {sha256} from './library-hash.js';
@@ -96,10 +97,10 @@ export async function checkProject(row,key,digest,themeIds,decode=checkWebP){
   return text.length;
 }
 
-async function read(network,targetUrl,max=limit) {
+async function read(network,cache,targetUrl,max=limit) {
   let timer;
   try{
-    const res=await Promise.race([network.request({request:{targetUrl,method:'GET'}}),
+    const res=await Promise.race([guardedGet(network,targetUrl,cache),
       new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('图标库请求超时')),max>limit?60000:15000)})]);
     check(res && (res.status==null || res.status===200));
     const value=res.schema?res:res.data??res.body??res;
@@ -110,7 +111,7 @@ async function read(network,targetUrl,max=limit) {
 
 // Only public, fixed HTTPS endpoints are allowed. The raw mirror is read
 // anonymously and only for the original repository's index and hashed files.
-export const githubRoot='https://raw.githubusercontent.com/'+officialRepo+'/'+libraryBranch+'/';
+export {githubRoot};
 const namespace='official-v2:'+root;
 const parallel=async(rows,work)=>{
   const queue=rows.slice();
@@ -143,7 +144,7 @@ export function librarySync({baseline,cache,network,themes,publish,decode=checkW
       if(value)return await validate(value);
     }catch{ /* Retry damaged or outdated entries from the official host. */ }
     if(!online())throw Error();
-    const result=await validate(await read(network,url));
+    const result=await validate(await read(network,cache,url));
     await save(namespace+key,result);
     return result;
   }
@@ -186,10 +187,11 @@ export function librarySync({baseline,cache,network,themes,publish,decode=checkW
       const saved=await stored(key,digest);
       if(saved || !online())return saved;
       const file='projects/'+digest+'.json';
-      try{return await accept(key,digest,await read(network,origin+file))}
-      catch{
+      try{return await accept(key,digest,await read(network,cache,origin+file))}
+      catch(error){
+        if(paused(error))throw error;
         if(!online() || origin===githubRoot || baseline.projects[key]!==digest)throw Error();
-        return accept(key,digest,await read(network,githubRoot+file));
+        return accept(key,digest,await read(network,cache,githubRoot+file));
       }
     });
   }
@@ -267,14 +269,15 @@ export function librarySync({baseline,cache,network,themes,publish,decode=checkW
     if(!online())return;
     let index;
     try{
-      index=await read(network,root+'index.json');
+      index=await read(network,cache,root+'index.json');
       // A proxy or an unconfigured site may return an HTML / JSON landing
       // page with HTTP 200. It cannot act as the official project index.
       if(index?.schema!==1 || !index.projects)throw Error();
       origin=root;
-    }catch{
+    }catch(error){
+      if(paused(error))throw error;
       if(!online())throw Error();
-      index=await read(network,githubRoot+'index.json');
+      index=await read(network,cache,githubRoot+'index.json');
       origin=githubRoot;
     }
     await apply(index,false);
@@ -293,14 +296,14 @@ export function librarySync({baseline,cache,network,themes,publish,decode=checkW
       });
     }
     if(!partial)try{
-      const data=await read(network,url+'library.json',32*limit);
+      const data=await read(network,cache,url+'library.json',32*limit);
       exact(data,['schema','version','projects']);
       check(data.schema===1 && data.version===index.version);
       await acceptRows(data.projects,keys);
       return;
-    }catch{ /* A smaller response may fit the host or proxy's limits. */ }
+    }catch(error){if(paused(error))throw error; /* A smaller response may fit the host or proxy's limits. */ }
     if(!online() || current!==index)return;
-    const manifest=await read(network,url+'manifest.json');
+    const manifest=await read(network,cache,url+'manifest.json');
     exact(manifest,['schema','version','parts']);
     check(manifest.schema===1 && manifest.version===index.version &&
       Array.isArray(manifest.parts) && manifest.parts.length<=keys.length);
@@ -317,7 +320,7 @@ export function librarySync({baseline,cache,network,themes,publish,decode=checkW
     for(const part of manifest.parts){
       if(!online() || current!==index)return;
       if(part.keys.every(k=>digests.get(k)===index.projects[k]))continue;
-      const data=await read(network,base+part.sha256+'.json');
+      const data=await read(network,cache,base+part.sha256+'.json');
       exact(data,['schema','projects']);
       check(data.schema===1 && await sha256(utf8.encode(canonical(data)))===part.sha256);
       check(data.projects.every((p,i)=>p.key===part.keys[i]));
@@ -336,7 +339,7 @@ export function librarySync({baseline,cache,network,themes,publish,decode=checkW
       // Resume an interrupted install using only missing chunks. A small
       // delta needs no manifest and goes straight to the individual hashes.
       if(origin===root && (!projects.size || missing().length>20)){
-        try{await snapshot(current,projects.size>0)}catch{ /* Fall through to individual files. */ }
+        try{await snapshot(current,projects.size>0)}catch(error){if(paused(error))return; /* Fall through to individual files. */ }
       }
       let errors=0;
       await parallel(missing(),async key=>{

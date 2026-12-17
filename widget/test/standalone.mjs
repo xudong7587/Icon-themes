@@ -10,7 +10,8 @@ import {createHost} from './host.mjs';
 
 const repo=process.env.MARKET_REPO || '';
 const packages=process.argv[2] || (repo?'packages/online':'packages');
-const expected=coreCatalog().filter(t=>t.icons.length);
+const expected=coreCatalog();
+assert.deepEqual(expected.map(t=>t.icons.length),Array(7).fill(48));
 const {mock,archives}=createHost(packages);
 const fileFor=item=>'icons/'+item.small+'.webp';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -174,8 +175,8 @@ try {
     const query=library.getByRole('searchbox');
     await query.fill('emby server');
     assert.equal(await cards.count(),expected.length);
-    assert.equal(await cards.count(),1);
-    await button(expected[0].category).click();
+    await button('玻璃').click();
+    assert.equal(await cards.count(),expected.filter(t=>t.category==='玻璃').length);
     await query.fill('no-matching-application-42');
     assert.equal(await cards.count(),0);
     await button('清除筛选').click();
@@ -293,7 +294,7 @@ try {
     await button('选用 Navidrome').click();
     await assist.waitFor({state:'detached'});
     await chosen();
-    for (const target of expected.filter(t=>t!==theme)){
+    for (const target of [...expected.slice(1),theme]){
       await button('应用 '+target.name).click();
       await chosen(target);
       assert.equal(await assist.count(),0);
@@ -311,9 +312,13 @@ try {
     await page.reload();
     await applied(theme);
     await button('选择图标主题').click();
-    // On a clean offline install there is exactly one usable theme.
-    const other=theme;
-    assert.equal(await cards.count(),1);
+    // All seven themes remain available without the cloud, before and after reload.
+    assert.equal(await cards.count(),7);
+    const other=expected[1];
+    await button('应用 '+other.name).click();
+    await applied(other);
+    assert.equal(await assist.count(),0);
+    await button('应用 '+theme.name).click();
     await assist.waitFor({state:'detached'});
     assert.equal(await assist.count(),0);
     await button('连接设置').click();

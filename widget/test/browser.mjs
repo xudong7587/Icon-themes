@@ -185,7 +185,7 @@ try {
     await button('主题市场').click();
     const query=local.getByRole('searchbox');
     await query.fill('emby server');
-    assert.equal(await local.locator('article').count(),1);
+    assert.equal(await local.locator('article').count(),7);
     await button('预览 Macos').click();
     assert.equal(await local.locator('a[download]').count(),1);
     await query.fill('');

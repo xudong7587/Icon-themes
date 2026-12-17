@@ -49,6 +49,8 @@ const treatments = {
   palette:'只从指定颜色中取色，色彩占画面约 5%，用于一处材质或边缘。每格只画一件实物，不画任何品牌轮廓、图案或印记。',
   off:'本套不用 Logo。仅用一件实物或一个简洁的几何主体表达核心功能。忽略其他段落中的品牌图形、徽记和配色要求。'
 };
+export const validReferenceMode = mode => typeof mode==='string' && Object.hasOwn(treatments,mode);
+
 function referenceDirection(mode, colors, style) {
   const treatment = mode==='shape' && style.includes('小徽记')
     ? '保留品牌标志最有辨识度的轮廓、缺口和负空间。每格一件实物。仅在实物本身有自然标记位置时，可用一次原标志替换原本的通用符号，宽约主体的六分之一。根据材质选择金属压印、原色珐琅镶嵌或浅浮雕。没有合适位置就留白。严禁改画成相似的其他标志。'
@@ -56,6 +58,19 @@ function referenceDirection(mode, colors, style) {
   return '标志的使用方式以本段为准。沿用主题的材质、视角、光线与外形。'+
     treatment+(mode==='palette'?' 可选点缀色为 '+colors+'。':'')+
     '每格只保留一个视觉主体。功能描述只帮助理解用途，不要把各项功能逐个画出来。除主图形本身的必要结构外，不叠加角标、悬浮按钮、箭头、链接符号、分享节点、播放键或缩小的应用图标。三款的变化来自主体本身，禁止靠增添小图案区分。';
+}
+
+// The editor chooses a saved image rather than uploading a logo. Palette
+// mode uses the same local sampler as matching and never sends image bytes.
+export function editorReference(mode, image, style) {
+  if (!validReferenceMode(mode)) throw Error('请选择有效的参考图用法');
+  if (mode==='off') return {reference:null};
+  let colors;
+  if (mode==='palette') {
+    try { colors=palette(image.bytes) }
+    catch { throw Error('无法从参考图取色，请重新选择') }
+  }
+  return {reference:mode==='palette'?null:image,direction:referenceDirection(mode,colors,style)};
 }
 
 // Keep custom text verbatim. Earlier clients can still submit the retired
@@ -69,7 +84,7 @@ function referenceText(key, description) {
 }
 
 function setReference(task, mode, purpose, colors) {
-  if (typeof mode !== 'string' || !Object.hasOwn(treatments,mode)) throw Error('请选择有效的 Logo 参考方式');
+  if (!validReferenceMode(mode)) throw Error('请选择有效的 Logo 参考方式');
   task.mode = mode;
   task.functionText = purpose;
   task.direction = referenceDirection(mode,colors,task.style);

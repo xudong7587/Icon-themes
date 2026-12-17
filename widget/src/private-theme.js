@@ -1,5 +1,7 @@
 import {imageBytes} from '../../scripts/catalog-market.mjs';
 import {lookupService} from './recommend.js';
+import {identifier} from '../../scripts/catalog-private.mjs';
+export {adoptedKeys} from '../../scripts/catalog-private.mjs';
 
 const prefix='data:image/png;base64,';
 const encoder=new TextEncoder();
@@ -18,28 +20,6 @@ function label(value,max) {
     !/\/\/|(?:data|blob|file):|(?:github_pat_|gh[pousr]_|sk-[\w-]{10,})|(?:api[ _-]?key|password|token|secret)\s*[:=]/i.test(value),
     '工作室主题或图标名称无效');
   return value.trim();
-}
-
-// FNV-1a 128 is only a stable local identifier, never an authorization check.
-// Use the same algorithm on HTTP LANs where crypto.subtle isn't available.
-function identifier(value) {
-  let hash=0x6c62272e07bb014262b821756295c58dn;
-  for(const byte of encoder.encode(value))
-    hash=BigInt.asUintN(128,(hash^BigInt(byte))*0x1000000000000000000013bn);
-  return hash.toString(16).padStart(32,'0');
-}
-
-// Old Studio-only picks have no public key. Promote a saved key only
-// when one unambiguous project now owns the original name or alias.
-export function adoptedKeys(registry){
-  const replacements=new Map();
-  for(const [key,row] of registry){
-    for(const name of [key,row.title,...(row.aliases||[])]){
-      const legacy='custom-'+identifier(fold(name));
-      replacements.set(legacy,replacements.has(legacy) && replacements.get(legacy)!==key?null:key);
-    }
-  }
-  return replacements;
 }
 
 export function studioIdentifier(origin,profile,id) {

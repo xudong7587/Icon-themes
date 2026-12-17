@@ -1,7 +1,7 @@
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
 import {coreCatalog} from '../core.mjs';
-import {assetBytes,loadCatalog} from '../../scripts/catalog.mjs';
+import {assetBytes,loadCatalog,keywords} from '../../scripts/catalog.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -19,6 +19,16 @@ const extras=Object.values(x.icons).flatMap(rows=>rows.slice(1).map(art=>art.id)
 for(const alt of extras)drawings.add(alt);
 const core=coreCatalog();
 const offline=new Set(core.flatMap(t=>t.icons.map(i=>i.small)));
+test('七套离线主题各含同一批 48 个必备项目，合计 336 张正选',()=>{
+  const required=new Set([...keywords()].filter(([,row])=>row.required).map(([key])=>key));
+  assert.equal(required.size,48);
+  assert.equal(core.length,7);
+  for(const theme of core){
+    assert.equal(theme.icons.length,48);
+    assert.deepEqual(new Set(theme.icons.map(row=>row.key)),required,theme.name);
+  }
+  assert.equal(offline.size,336);
+});
 const primaries=new Set(builtins.flatMap(t=>t.icons.map(i=>i.small)));
 // A WebP encoder can blur or quantize an otherwise clean PNG outline.
 // Check the delivered pixels, including faint nonzero alpha on the outside.
@@ -81,7 +91,7 @@ for (const dock of [false, true]) {
     const size=archive.toBuffer().length;
     assert.ok(size<2_000_000);
     const images=archive.getEntries().filter(f=>f.entryName.startsWith('icons/'));
-    assert.equal(images.length,48);
+    assert.equal(images.length,336);
     assert.deepEqual(new Set(images.map(f=>f.entryName)),new Set([...offline].map(id=>'icons/'+id+'.webp')));
     for(const file of images){
       const bytes=file.getData();

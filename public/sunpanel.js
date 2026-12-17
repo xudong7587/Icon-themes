@@ -223,12 +223,91 @@ async function openIconPage(local){
  }catch(e){note.textContent=e.message}
 };
 
+// Keep one reference catalogue per source for this editor only. Never match
+// projects by title, array position or a fallback image from a different item.
+function themeReferencePicker({state,scope,theme,current,original,call}){
+ const sources=new Map([[theme,current]]);
+ if(original)sources.set(null,original);
+ function sourceFor(key){
+  if(!sources.has(key))sources.set(key,call('referenceIcons',{theme:key}).catch(err=>{
+   sources.delete(key);throw err;
+  }));
+  return sources.get(key);
+ }
+ return function picker(id,title,detail,model,generate){
+  const box=el('div',undefined,'theme-reference'),preview=el('span'),source=el('select');
+  source.setAttribute('aria-label',title+' 参考来源');
+  source.add(new Option('不使用参考图','off'));
+  source.add(new Option(original?.name||(scope==='sun'?'项目原标':'绿联原图'),''));
+  const enabled=state.references?.rows?.[id]??state.references?.all;
+  const saved=Object.hasOwn(referenceStrategies,detail.referenceMode);
+  const initial=saved?detail.referenceMode:enabled?'shape':'off';
+  const selected=saved?detail.referenceTheme:theme;
+  for(const entry of state.themes){
+   if(entry.id===original?.theme&&entry.id!==selected)continue;
+   source.add(new Option(entry.id===theme?'当前主题':entry.name,entry.id));
+  }
+  if(selected!=null&&!state.themes.some(entry=>entry.id===selected))source.add(new Option('已删除的主题',selected));
+  source.value=initial==='off'?'off':String(selected??'');
+  const mode=strategySelect(title,initial==='off'?'shape':initial,false);
+  preview.setAttribute('aria-live','polite');
+  box.append(preview,source,mode);
+  let revision=0,image='';
+  function settings(){
+   const off=source.value==='off';
+   return {referenceTheme:off||!source.value?null:Number(source.value),referenceMode:off?'off':mode.value};
+  }
+  function save(){Object.assign(model,settings())}
+  async function refresh(){
+   const token=++revision,off=source.value==='off';
+   image='';
+   preview.replaceChildren();
+   mode.disabled=mode.hidden=preview.hidden=off;
+   generate.disabled=!off;
+   source.title=source.selectedOptions[0].text;
+   if(off)return;
+   preview.textContent='…';
+   function missing(message){
+    if(token!==revision)return;
+    preview.textContent=message;
+    image='';
+    generate.disabled=true;
+   }
+   try{
+    const result=await sourceFor(settings().referenceTheme);
+    if(token!==revision)return;
+    if(!Object.hasOwn(result.icons,id))return missing('未收录');
+    const hash=result.icons[id];
+    if(!/^[a-f0-9]{64}$/.test(hash))return missing('不可用');
+    const img=el('img');
+    if(token===1)img.loading='lazy'; // Hydrate saved, off-screen rows only when needed.
+    img.alt=title+' · '+result.name+' 参考图';
+    img.onload=()=>{if(token===revision){image=hash;generate.disabled=false}};
+    img.onerror=()=>missing('不可用');
+    img.src='/'+scope+'-asset/'+hash;
+    preview.replaceChildren(img);
+   }catch{missing('不可用')}
+  }
+  if(saved)save();
+  source.onchange=()=>{save();refresh()};
+  mode.onchange=save;
+  refresh();
+  return {box,input(){
+   if(source.value!=='off'&&!image)throw Error('请选择可用的参考图');
+   save();
+   return {...settings(),referenceImage:image};
+  }};
+ };
+}
+
 async function editGalleryTheme(scope,theme){
  const call=async(op,data={})=>JSON.parse(await api('/'+scope+'/'+op,{theme,...data}));
  const page=el('div',undefined,'sun-page'),notice=el('output'),grid=$('grid');
  grid.replaceChildren(page);page.append(notice);notice.setAttribute('role','status');
  try{
-  const [t,state]=await Promise.all([call('openTheme'),call('list')]);if(!page.isConnected)return;
+  const [t,state,original]=await Promise.all([call('openTheme'),call('list'),call('referenceIcons',{theme:null}).catch(()=>null)]);
+  if(!page.isConnected)return;
+  const picker=themeReferencePicker({state,scope,theme,current:t,original,call});
   $('heading').textContent='编辑主题';$('count').textContent=t.name;
   const panel=el('section',undefined,'panel sun-settings'),name=el('input'),style=el('textarea'),table=el('div',undefined,'panel sun-table'),rows=new Map();
   name.value=t.name;name.maxLength=80;style.value=t.style;style.rows=3;style.maxLength=2000;
@@ -291,7 +370,20 @@ async function editGalleryTheme(scope,theme){
      if(t.variants?.[id]?.length)img.onerror=()=>{if(picks.contains(img))alternatives()};
     }
    }
-   ops.append(act('生成三张',async()=>{const result=await call('themeGenerate',{version:t.version,id:Number(id),style:style.value,description:model.description});model.file=result.file;paint()}),act('从图库选择',()=>galleryGrid(dialog('选择图标'),async src=>{await select(src);$('sheet').close()})),button('移出主题',()=>{rows.delete(id);row.remove()}));
+   const error=el('small');
+   error.setAttribute('role','status');
+   const generate=act('生成三张',async()=>{
+    const input=reference.input();
+    error.textContent='';
+    row.inert=true;
+    try{
+     const result=await call('themeGenerate',{version:t.version,id:Number(id),style:style.value,description:model.description,...input});
+     model.file=result.file;paint();
+    }catch(err){error.textContent=err.message}finally{row.inert=false}
+   });
+   const reference=picker(id,title,detail,model,generate);
+   ops.append(reference.box,generate,act('从图库选择',()=>galleryGrid(dialog('选择图标'),async src=>{await select(src);$('sheet').close()})),button('移出主题',()=>{rows.delete(id);row.remove()}));
+   ops.append(error);
    row.append(identity,picks,ops);table.append(row);paint();
   }
  }catch(e){notice.textContent=e.message}

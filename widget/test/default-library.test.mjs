@@ -198,3 +198,27 @@ test('官方域名未就绪时只对原仓库固定地址匿名 GET，校验原�
   assert.ok(c.ready);
   assert.deepEqual(paths,[host+'index.json',githubRoot+'index.json',githubRoot+'projects/'+one.projects.x+'.json']);
 });
+
+test('官方整包 429 只退避，刷新不会继续走分块、单项或备用仓库',async t=>{
+  let now=1788000000000;
+  t.mock.method(Date,'now',()=>now);
+  const cache=memory(),requests=[];
+  function open(){
+    return clientFor({async request({request:{targetUrl}}){
+      requests.push(targetUrl);
+      if(targetUrl===host+'index.json')return two;
+      return {status:429,data:'{"code":"RATE_LIMIT"}'};
+    }},cache);
+  }
+  const a=open();
+  await a.refresh();await a.complete();
+  assert.equal(a.ready,false);
+  assert.deepEqual(requests,[host+'index.json',host+'full/2/library.json']);
+  const b=open();
+  await assert.rejects(b.refresh(),{code:'RATE_LIMIT'});
+  await b.restore();await b.complete();await b.project('x');
+  assert.equal(requests.length,2);
+  now+=60001;
+  await b.refresh();
+  assert.equal(requests.at(-1),host+'index.json');
+});

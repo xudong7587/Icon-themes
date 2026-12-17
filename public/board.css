@@ -235,7 +235,7 @@ dialog.detail output,main output{font-size:13px;overflow-wrap:anywhere}
 .prompt-columns .base-preview{color:var(--quiet);font-size:13px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;max-height:115px;overflow:auto}
 .prompt-columns .mini-btn,.prompt-tools .mini-btn{min-height:31px;font-size:12px;padding-inline:12px}
 .prompt-columns textarea{display:block;min-height:88px}
-.prompt-columns section:first-child header button,.sun-ops .mini-btn:first-child{background:var(--tint);color:var(--accent);border-color:transparent}
+.prompt-columns section:first-child header button,.sun-ops .mini-btn:first-of-type{background:var(--tint);color:var(--accent);border-color:transparent}
 .work-section{font-size:13px}
 .work-section summary,.extra-actions summary{list-style:none;font-weight:560;cursor:pointer}
 .work-section summary::-webkit-details-marker,.extra-actions summary::-webkit-details-marker{display:none}
@@ -299,7 +299,14 @@ details[open].work-section summary::after,details[open].extra-actions summary::a
 .sun-ops .mini-btn:last-of-type:hover{color:var(--danger)}
 .sun-ops small:not(:empty){font-size:12px;flex-basis:100%;overflow-wrap:anywhere;text-align:right;color:var(--quiet)}
 .sun-ops small:empty{display:none}
+.theme-reference{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,100px);gap:7px;align-items:center;flex:1 0 100%;min-width:0}
+.theme-reference>span{display:grid;place-items:center;color:var(--quiet);font-size:12px}
+.theme-reference img{width:35px;height:35px;object-fit:contain}
+.studio main .sun-ops .theme-reference select{padding:5px 8px;min-height:34px;font-size:13px;text-overflow:ellipsis}
+.theme-reference>span[hidden]+select{grid-column:1/-1}
 @media(max-width:1070px){
+ .theme-reference{grid-template-columns:38px repeat(2,minmax(0,1fr));gap:5px}
+ .studio main .sun-ops .theme-reference select{padding-inline:4px}
  .command-bar .batch-tools{flex-basis:100%}
  .command-bar .batch-tools .search-field{width:min(45%,260px)}
  .sun-identity{gap:9px}
@@ -309,6 +316,8 @@ details[open].work-section summary::after,details[open].extra-actions summary::a
  .sun-ops .mini-btn{font-size:12px;padding-inline:8px}
 }
 @media(max-width:780px){
+ .theme-reference{grid-template-columns:42px minmax(0,1fr) 106px}
+ .studio main .sun-ops .theme-reference select{min-height:42px;font-size:16px}
  .prompt-columns{grid-template-columns:1fr;gap:15px}
  .prompt-columns>section+section{border-left:none;border-top:1px solid var(--stroke);padding:12px 0 0}
  .prompt-columns .base-preview{max-height:75px}

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
+import {setTimeout as wait} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {onlinePackages,cloudFixture} from './cloud-fixture.mjs';
 import {loadCatalog} from '../../scripts/catalog.mjs';
@@ -47,8 +48,10 @@ try {
     const requests=[],cache=new Map();
     await page.exposeFunction('readEntry',key=>cache.get(key));
     await page.exposeFunction('saveEntry',(key,value)=>{cache.set(key,value)});
-    await page.exposeFunction('cloud',({request:{targetUrl}})=>{
+    const snapshot=Promise.withResolvers();
+    await page.exposeFunction('cloud',async({request:{targetUrl}})=>{
       requests.push(targetUrl);
+      if(targetUrl.endsWith('/library.json'))await snapshot.promise;
       return fixtures.get(targetUrl)||{status:404};
     });
     await page.addInitScript(()=>{
@@ -96,6 +99,7 @@ try {
       assert.ok(rect.x>=0 && rect.x+rect.width<=width);
       await open.click();
       await exact.waitFor();
+      assert.equal(await picker.getByLabel('选择图标主题').locator('option').count(),7);
       assert.match(await picker.getByLabel('选择图标主题').locator('option:checked').innerText(),/iOS4/);
       assert.ok(await picker.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
       const full=await picker.boundingBox(),control=await search.boundingBox();
@@ -130,6 +134,12 @@ try {
       assert.equal(await host.getAttribute('data-edited'),null);
       assert.equal(await open.evaluate(el=>el===document.activeElement),true);
     }
+    // Seven offline choices and a functioning editor must not wait for
+    // the official snapshot. Finish the first install before testing reopens.
+    snapshot.resolve();
+    const savedProjects=()=>[...cache.keys()].filter(k=>k.includes('project:')).length;
+    for(let i=0;i<400 && savedProjects()<projects.size;i++)await wait(50);
+    assert.equal(savedProjects(),projects.size);
     // Image mode can mount in phases, with no title while the user chooses.
     await host.getByLabel('标题').fill('');
     await host.evaluate(el=>{

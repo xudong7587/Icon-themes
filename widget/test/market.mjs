@@ -21,7 +21,7 @@ let browser,server;
 try{
   const dir=join(tmp,'art');
   const registry=keywords(), catalog=loadCatalog();
-  const builtinCount=1; // The SDK fixture intentionally keeps the official host offline.
+  const builtinCount=7; // The SDK fixture intentionally keeps the official host offline.
   const source=catalog.find(t=>t.id==='sun-ios4');
   const images=[...new Set(source.icons.map(i=>i.small))];
   const icons=[...registry.values()].filter(i=>i.required).map(({key},i)=>({key,bytes:readFileSync(assetPath(images[i]))}));

@@ -1,7 +1,8 @@
 import {DatabaseSync} from 'node:sqlite';
 import {createHash,randomBytes} from 'node:crypto';
-import {createMatch,prepareIcon} from './match.mjs';
+import {createMatch,prepareIcon,editorReference,validReferenceMode} from './match.mjs';
 import {library} from './library.mjs';
+import {adoptedKeys} from './scripts/catalog-private.mjs';
 import {sharedLibrary} from './scripts/catalog-library.mjs';
 import {defaultUpdates} from './scripts/catalog-updates.mjs';
 import {loadCatalog,matchSuggestions,normalizeKeyword,sunThemeOrder} from './scripts/catalog.mjs';
@@ -181,13 +182,49 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    theme=originalCoverage()?.theme;
    if(!theme)return {name:'项目原标',icons:{}};
   }
-  if(!Number.isSafeInteger(theme))throw Error('请选择参考主题');
+  if(!Number.isSafeInteger(theme)||theme<1)throw Error('请选择参考主题');
   const row=db.prepare('SELECT name,icons FROM themes WHERE id=?').get(theme);
   if(!row)throw Error('参考主题已删除，请重新选择');
-  return {theme,name:row.name,icons:JSON.parse(row.icons)};
+  const icons=JSON.parse(row.icons);
+  if(!icons||typeof icons!=='object'||Array.isArray(icons))throw Error('参考主题项目记录无效');
+  return {theme,name:row.name,icons};
  }
  function referenceFor(id,icons,refs){
-  return sheets&&(refs.rows[id]??refs.all)?icons[id]||'':'';
+  return sheets&&(refs.rows[id]??refs.all)&&Object.hasOwn(icons,id)?icons[id]||'':'';
+ }
+ function referencePicture(hash){
+  if(!hash)return null;
+  if(typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash))throw Error('参考图无效，请重新选择');
+  let file;
+  try{file=picture(hash)}catch(e){if(e.code!=='ENOENT')throw e}
+  if(!file||!['image/png','image/jpeg','image/webp'].includes(file.mime)||
+     createHash('sha256').update(file.bytes).digest('hex')!==hash)
+   throw Error('参考图已变更或不可用，请重新选择');
+  return file;
+ }
+ function referenceSettings(row){
+  if(!Object.hasOwn(row,'referenceMode')&&!Object.hasOwn(row,'referenceTheme')&&!Object.hasOwn(row,'referenceImage'))return;
+  const {referenceTheme,referenceMode}=row;
+  if(!validReferenceMode(referenceMode))throw Error('请选择有效的参考图用法');
+  if(referenceTheme!==null&&(!Number.isSafeInteger(referenceTheme)||referenceTheme<1||referenceMode==='off'))
+   throw Error('请选择有效的参考主题');
+  return {referenceTheme,referenceMode};
+ }
+ function editReference(request,current){
+  const choice=referenceSettings(request);
+  // Older editors sent no row settings and used the global switch.
+  if(!choice)return {reference:referencePicture(referenceFor(request.id,current,references()))};
+  const {referenceTheme,referenceMode}=choice;
+  let hash='';
+  if(referenceMode!=='off'){
+   // The item ID is shared by all themes. A sparse theme may have no drawing
+   // for this project. Never substitute a neighbour or a card's active icon.
+   const {icons}=referenceIcons(referenceTheme);
+   if(!Object.hasOwn(icons,request.id)||!icons[request.id])throw Error('参考主题未收录此项目，请换一个来源或不使用参考图');
+   hash=icons[request.id];
+  }
+  if(hash!==request.referenceImage)throw Error('参考图已变更，请重新载入参考主题');
+  return editorReference(referenceMode,referencePicture(hash),request.style);
  }
  let application=null;
  const searchApps=new Map();
@@ -342,10 +379,12 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    if(op==='deleteTheme'){remove(t.id);db.prepare('DELETE FROM themes WHERE id=?').run(t.id);return {}}
    if(typeof d.style!=='string'||!d.style.trim()||d.style.length>2000)throw Error('请填写统一提示词（最多 2000 字）');
    if(op==='themeGenerate'){
-    if(!Object.hasOwn(icons,d.id))throw Error('主题中没有此项');
-    const title=db.prepare('SELECT title FROM items WHERE id=?').get(d.id)?.title||String(d.id),description=String(d.description||'').slice(0,300);
-    const ref=referenceFor(d.id,icons,references());
-    const result=await generate(description||title,description,compose(d.style),undefined,ref?picture(ref):null);
+    if(!Number.isSafeInteger(d.id)||d.id<1||Array.isArray(icons)||!Object.hasOwn(icons,d.id))throw Error('主题中没有此项');
+    const item=db.prepare('SELECT title FROM items WHERE id=?').get(d.id);
+    if(!item)throw Error('主题中没有此项');
+    const description=String(d.description||'').slice(0,300);
+    const {reference,direction}=editReference(d,icons);
+    const result=await generate(item.title,description,compose(d.style),undefined,reference,direction);
     const file=randomBytes(16).toString('hex'),bytes=Buffer.from(result.sheet.split(',')[1],'base64');
     if(bytes.readUInt32BE(0)!==0x89504e47)throw Error('服务未返回 PNG');
     if(sheets)sheets.save(file,bytes);else writeFileSync(root+'/archive/'+file+'.png',bytes,{mode:0o600});return {file};
@@ -356,7 +395,11 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    const selected={},details={};
    for(const [id,row] of Object.entries(d.rows)){
     if(!Object.hasOwn(icons,id)||!db.prepare('SELECT 1 FROM files WHERE id=?').get(row.image))throw Error('主题图标无效');
-    selected[id]=d.setLayout===1?row.image:normalized(row.image)||row.image;details[id]={description:String(row.description||'').slice(0,300),file:/^[a-f0-9]{32}$/.test(row.file||'')?row.file:null};
+    selected[id]=d.setLayout===1?row.image:normalized(row.image)||row.image;
+    // Validate the source at generation time. A deleted source must not
+    // prevent saving unrelated edits or copying the rest of the theme.
+    const source=referenceSettings(row)??referenceSettings(meta.details?.[id]||{});
+    details[id]={description:String(row.description||'').slice(0,300),file:/^[a-f0-9]{32}$/.test(row.file||'')?row.file:null,...source};
    }
    const value=checkSelection(selected),editor=JSON.stringify({style:d.style,setLayout:1,details});
    let id=t.id;
@@ -454,7 +497,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
      let job=inFlight.get(key);
      if(!job){
       job=(async()=>{
-       const result=await generate(description||item.title,description,style,signal,ref?picture(ref):null);
+       const result=await generate(description||item.title,description,style,signal,referencePicture(ref));
        if(signal.aborted)throw Error('生成已停止');
        const bytes=Buffer.from(result.sheet.split(',')[1],'base64');if(bytes.readUInt32BE(0)!==0x89504e47)throw Error('服务未返回 PNG');
        const name=randomBytes(16).toString('hex');if(sheets)sheets.save(name,bytes);else{writeFileSync(draftPath(name),bytes,{mode:0o600});archive(name)}
@@ -519,7 +562,17 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
  function bindings(cards){
   const byRef=new Map(items().map(i=>[i.ref,i]));
   const mapped=new Map();
+  let adopted;
   for(const target of cards){
+   // Studio-only picks predate their public key. Match the original selection,
+   // even on renamed cards. Never guess from the title for an unknown key.
+   if(/^custom-[0-9a-f]{32}$/.test(target.iconKey)&&!byIconKey(target.iconKey)){
+    adopted??=adoptedKeys(new Map([...searchApps.values()].map(app=>[app.key,app])));
+    const key=adopted.get(target.iconKey);
+    // This is the bridge's transient snapshot. Only a successful write to
+    // this card persists the canonical key alongside its new image.
+    if(key&&byIconKey(key))target.iconKey=key;
+   }
    const prior=target.previous.map(ref=>byRef.get(ref)).filter(Boolean);
    // A deliberate per-card selection takes precedence over a saved title.
    // Never interpret a key as a remote card reference, path or URL.

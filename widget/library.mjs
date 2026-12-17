@@ -164,7 +164,9 @@ async function seed(dir,archive){
   const zip=new AdmZip(read(archive,64*limit));
   const app=zip.getEntry('app.json');
   check(app && app.header.size<=65536 && JSON.parse(app.getData()).microAppId==='sunny-icon-themes','请选择标准版 ZIP');
-  const slim=/^1\.(?:[89]|[1-9]\d+)\./.test(JSON.parse(app.getData()).version);
+  const {version}=JSON.parse(app.getData());
+  const slim=/^1\.(?:[89]|[1-9]\d+)\./.test(version);
+  const macOnly=/^1\.8\.[01]$/.test(version);
   const entries=zip.getEntries().filter(e=>e.entryName.startsWith('icons/'));
   const files=new Map(entries.map(e=>[e.entryName,e]));
   check(files.size===entries.length,'ZIP 图标文件名重复');
@@ -190,7 +192,7 @@ async function seed(dir,archive){
       for(const id of [small,...(alternatives[theme.id]?.[key]??[])]){
         if(!images.has(id)){
           const file='icons/'+id+'.webp',entry=files.get(file);
-          check(entry?entry.header.size<=295000:slim && (theme.id!=='sun-macos' || id!==small || !baseline.get(key).required),
+          check(entry?entry.header.size<=295000:slim && ((macOnly && theme.id!=='sun-macos') || id!==small || !baseline.get(key).required),
             'ZIP 缺少图像或图像过大 '+file);
           files.delete(file);
           images.set(id,{});

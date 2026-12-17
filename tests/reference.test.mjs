@@ -86,3 +86,93 @@ test('整套生成按载入的主题取图，默认项目原标，缺图或关�
   assert.equal(requests.at(-1),chosen.icons[music.id]);
  }finally{ug.close()}
 });
+
+test('编辑 MediaIndex 按项目取指定主题的参考图，用法和保存只作用于该项',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'sunny-editor-reference-'));
+ const calls=[];
+ const sun=sunPanel(dir,async (title,description,style,signal,image,direction)=>{
+  calls.push({title,description,image:image?digest(image.bytes):null,direction});
+  return {sheet};
+ },null,null,null,candidateSheets(join(dir,'images/sunpanel')));
+ const db=new DatabaseSync(join(dir,'sunpanel.db'));
+ t.after(()=>{db.close();sun.close();rmSync(dir,{recursive:true,force:true})});
+ const {action}=sun;
+ const {items,themes}=await action('list',{});
+ const media=items.find(item=>item.ref==='catalog:mediaindex').id;
+ const baidu=items.find(item=>item.ref==='catalog:baidu').id;
+ const source=themes.find(row=>row.name==='Macos').id;
+ const target=themes.find(row=>row.name==='iOS4').id;
+ const open=theme=>action('openTheme',{theme});
+ const mac=await open(source),ios=await open(target);
+ const original=await action('referenceIcons',{});
+ const selected=mac.icons[media],wrong=ios.icons[baidu];
+ assert.ok(selected && wrong && selected!==wrong && selected!==mac.icons[baidu]);
+ // Simulate an existing theme whose saved MediaIndex drawing needs correcting.
+ const copied=await action('copyTheme',{theme:target,version:ios.version,name:'待重绘',style:ios.style,
+  setLayout:1,rows:{[media]:{image:wrong},[baidu]:{image:wrong}}});
+ const theme=copied.id,editor=await open(theme);
+ assert.equal(editor.icons[media],editor.icons[baidu]);
+ const description='为影视、音乐建立搜索索引';
+ const params={theme,id:media,style:editor.style,version:editor.version,description,
+  referenceTheme:source,referenceImage:selected,referenceMode:'shape'};
+ const draw=async overrides=>{
+  const before=calls.length;
+  await action('themeGenerate',{...params,...overrides});
+  assert.equal(calls.length,before+1);
+  const sent=calls.at(-1);
+  assert.equal(sent.title,overrides.id===baidu?'百度网盘':'MediaIndex');
+  assert.equal(sent.description,description);
+  return sent;
+ };
+ // Explicit choices are independent of the whole-theme generator's switch.
+ await action('reference',{all:true,enabled:false});
+ for(const [referenceMode,hint] of [['shape',/轮廓/],['motif',/局部/],['accent',/实物/]]){
+  const sent=await draw({referenceMode});
+  assert.equal(sent.image,selected);
+  assert.match(sent.direction,hint);
+ }
+ const palette=await draw({referenceMode:'palette'});
+ assert.equal(palette.image,null);
+ assert.match(palette.direction,/#[0-9a-f]{6}/i);
+ const other=await draw({id:baidu,referenceImage:mac.icons[baidu]});
+ assert.equal(other.image,mac.icons[baidu]);
+ const current=await draw({referenceTheme:theme,referenceImage:editor.icons[media]});
+ assert.equal(current.image,editor.icons[media]);
+ assert.equal((await action('list',{})).references.all,false);
+ await action('reference',{all:true,enabled:true});
+ const disabled=await draw({referenceTheme:null,referenceMode:'off',referenceImage:''});
+ assert.equal(disabled.image,null);
+ // Keep an unrelated entry present, even after removing this one from the source.
+ const update=db.prepare('UPDATE themes SET icons=? WHERE id=?');
+ const logos={...original.icons};
+ delete logos[media];
+ assert.ok(logos[baidu]);
+ update.run(JSON.stringify(logos),original.theme);
+ const attempts=calls.length;
+ for(const fields of [
+  {referenceImage:mac.icons[baidu]}, {referenceImage:undefined}, {referenceMode:'invented'},
+  {referenceTheme:null,referenceImage:''}, {referenceTheme:null,referenceImage:logos[baidu]},
+  {referenceTheme:null,referenceMode:'palette',referenceImage:''}, {referenceTheme:999999}
+ ]){
+  await assert.rejects(action('themeGenerate',{...params,...fields}));
+ }
+ assert.equal(calls.length,attempts,'无效参考不可触发图像服务');
+ assert.equal((await draw({referenceTheme:null,referenceMode:'off',referenceImage:''})).image,null);
+ update.run(JSON.stringify({...logos,[media]:ios.icons[media]}),original.theme);
+ assert.equal((await draw({referenceTheme:null,referenceImage:ios.icons[media]})).image,ios.icons[media]);
+ const rows={
+  [media]:{image:editor.icons[media],referenceTheme:source,referenceMode:'motif',description},
+  [baidu]:{image:editor.icons[baidu],referenceTheme:null,referenceMode:'off'}
+ };
+ const save={theme,version:editor.version,style:editor.style,setLayout:1,rows};
+ const copy=await action('copyTheme',{...save,name:'另存'});
+ assert.deepEqual((await open(theme)).details,editor.details);
+ await action('editTheme',{...save,name:editor.name});
+ for(const id of [copy.id,theme]){
+  const {details}=await open(id);
+  assert.equal(details[media].referenceTheme,source);
+  assert.equal(details[media].referenceMode,'motif');
+  assert.equal(details[baidu].referenceMode,'off');
+ }
+ assert.equal((await action('list',{})).references.all,true);
+});

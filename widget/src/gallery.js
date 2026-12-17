@@ -3,6 +3,7 @@ import {html,nothing} from 'lit';
 import {cache} from 'lit/directives/cache.js';
 import {repeat} from 'lit/directives/repeat.js';
 import * as icons from './icons.js';
+import {quota,slowDown} from './transfer-guard.js';
 import {guard} from 'lit/directives/guard.js';
 import {themes,appliedTheme,changeTheme,unmatchedCards,projectAliases} from './local-theme.js';
 import {matchView,toggleMatches} from './chooser.js';
@@ -146,10 +147,10 @@ export function gallery(panel) {
       panel.draw();
       try{
         t=apply ? isSelected(t)?selected:await download(t,panel.network,panel.cache)
-          :await preview(t,panel.network);
+          :await preview(t,panel.network,panel.cache);
       }catch(error){
         if(!panel.destroyed && panel.busy===job){
-          panel.localError=error.message==='今日下载次数已用完，明天再试'?error.message:'主题暂不可用，原图标已保留';
+          panel.localError=[quota,slowDown].includes(error.message)?error.message:'主题暂不可用，原图标已保留';
           panel.busy=undefined;
           panel.draw();
         }
