@@ -29,7 +29,15 @@ function read(path){
   return readFileSync(path);
 }
 async function remote(file){
-  const r=await fetch(github+file,{redirect:'error',signal:AbortSignal.timeout(20000)});
+  let r;
+  try{
+    r=await fetch(github+file,{redirect:'error',signal:AbortSignal.timeout(12000)});
+  }catch(error){
+    // The raw host can reset connections from this region. Keep the same owner and branch.
+    if(error.name!=='TimeoutError' && !['ECONNRESET','ECONNREFUSED','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT','UND_ERR_SOCKET'].includes(error.cause?.code))throw error;
+    const url='https://api.github.com/repos/'+officialRepo+'/contents/'+file+'?ref='+libraryBranch;
+    r=await fetch(url,{headers:{accept:'application/vnd.github.raw+json','user-agent':'Icon-themes-mirror'},redirect:'error',signal:AbortSignal.timeout(18000)});
+  }
   check(r.ok);
   const chunks=[];
   let size=0;
@@ -145,7 +153,8 @@ export async function mirror({dir,source=remote}){
   const index=JSON.parse(await source('index.json'));
   exact(index,'schema version projects');
   check(index.schema===1 && Number.isSafeInteger(index.version) && index.version>=1 && index.version<1e9);
-  const version=index.version+1,projectList=Object.entries(index.projects);
+  // Three revisions of original project artwork augment the upstream release.
+  const version=index.version+3,projectList=Object.entries(index.projects);
   const current=join(dir,'index.json');
   const previous=existsSync(current)?JSON.parse(read(current)):null;
   const old=previous??baseline;

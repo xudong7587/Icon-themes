@@ -25,7 +25,7 @@ sudo bash icon-themes-1.4.0/install.sh "$PWD/owner.sha256"
 
 脚本会拒绝覆盖旧安装，创建仅属于该子域名的站点、申请 HTTPS 证书、安装两个非登录服务账号和 systemd 单元，再检查本机 HTTPS。遇到安装中断，先查失败原因及脚本提示的保留目录。已启用的新站点配置会尝试撤回并重载 Nginx。系统账号、证书、服务文件和数据库可能保留，勿直接删除重试。
 
-4. 在外网分别验证 `/health`、`/icon-library/index.json`、`/icon-library/previews/2/sun-ios4.json`、`/api/v1/market`，确认 HTTPS 证书和域名正确后才打开 `https://icon-themes.dunn.fun/check`。请先核对原有网站仍能访问。再按索引里的地址请求一次全量包，验证解压后的长度与 SHA-256。用 Mac 保存的作者令牌登录，确认身份为 Sunny。页面不把令牌写入 URL 或浏览器持久存储，闲置 15 分钟退出。审批也可在已认证的作者工作室内进行。上线验收通过后再分发联网客户端。
+4. 在外网分别验证 `/health`、`/icon-library/index.json`、`/icon-library/previews/<索引版本>/sun-ios4.json`、`/api/v1/market`，确认 HTTPS 证书和域名正确后才打开 `https://icon-themes.dunn.fun/check`。请先核对原有网站仍能访问。再按索引里的地址请求一次全量包，验证解压后的长度与 SHA-256。用 Mac 保存的作者令牌登录，确认身份为 Sunny。页面不把令牌写入 URL 或浏览器持久存储，闲置 15 分钟退出。审批也可在已认证的作者工作室内进行。上线验收通过后再分发联网客户端。
 
 ## 权限和数据
 
@@ -50,6 +50,6 @@ sudo systemctl start icon-library.service
 
 运行时在 `/opt/icon-themes/app`，SQLite 数据库在 `/var/lib/icon-themes/market.db`，作者凭据摘要在 `/etc/icon-themes/owner.sha256`。升级前使用 SQLite 在线备份，或先停止 `icon-themes` 再备份完整数据目录（包括 WAL）和独立配置。定期验证备份可恢复。数据库及私有配置不可随公开安装包分发。轮换作者令牌时先在离线环境生成新随机令牌，替换云端摘要，重启服务，再在作者容器停机后更新 `/data/market-token`。云端摘要文件保持 `root:icon-themes`、权限 `0640`，用 `sudo -u icon-themes test -r /etc/icon-themes/owner.sha256` 确认服务可读。工作室令牌归容器内服务用户所有，权限 `0600`。如使用文件挂载，更新挂载源后重建容器。
 
-官方分支仅由项目所有者维护。定时任务每 15 分钟检查一次，随机错开最多 1 分钟。校验新图后最后替换索引，仅最近两版保留完整压缩包，旧版本可走分块。恢复时还原整个图库目录并用 `node widget/test/official.mjs /图库目录` 验收，只恢复索引无法找回缺失的分块。云端初始镜像版本为 2，对应上游版本 1 加入两张原标。若服务器访问 GitHub 受限，已有镜像继续服务，查看 `icon-library.service` 日志。服务账号不能写官方图库，同步账号无权读取市场数据库。官方图库和社区投稿分开存放。
+官方分支仅由项目所有者维护。定时任务每 15 分钟检查一次，随机错开最多 1 分钟。校验新图后最后替换索引，仅最近两版保留完整压缩包，旧版本可走分块。恢复时还原整个图库目录并用 `node widget/test/official.mjs /图库目录` 验收，只恢复索引无法找回缺失的分块。云端镜像版本等于上游版本加 3。上游 v1 的 137 枚项目原标经补充 SunnyTV、MediaIndex、主题工作室三枚后，云端 v4 共 140 枚。打包时按 `widget/cloud-icons.json` 校验并收录 `cloud/art/` 中对应的 PNG，已有更高版本的图库会保留。若服务器访问 GitHub 受限，已有镜像继续服务，查看 `icon-library.service` 日志。服务账号不能写官方图库，同步账号无权读取市场数据库。官方图库和社区投稿分开存放。
 
 进程限制为 API 384 MiB、同步任务 224 MiB。图片解码单路执行。主题包数据总上限 1 GiB，另需为数据库索引、日志、旧版官方文件和备份留出空间。公开目录达到 1,000 套或接近 4 MiB 时会阻止超出容量的新上架，需先做分页扩容。生产主机仍需结合现有服务检查实际负载。

@@ -96,7 +96,7 @@ const ug=nas&&sunPanel(dir,generate,nas,null,null,candidateSheets(dir+'/images/n
 const stores={sun,nas:ug};
 const mime={'.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.html':'text/html; charset=utf-8','.webp':'image/webp'};
 // The browser fetches these even before sign-in, sometimes without cookies.
-const studioIcons=new Set(['/favicon.ico','/studio-icon.svg','/apple-touch-icon.png','/studio-icon-192.png','/studio-icon-512.png']);
+const studioIcons=new Set(['/favicon.ico','/studio-icon.svg','/apple-touch-icon.png','/studio-icon-192.png','/studio-icon-512.png','/studio-icon-maskable-512.png']);
 async function payload(req){
  let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>12000000)throw Error('请求过大');chunks.push(chunk)}return JSON.parse(Buffer.concat(chunks).toString()||'{}');
 }

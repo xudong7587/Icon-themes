@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 import {createServer} from 'node:net';
 import {once} from 'node:events';
 import {spawn} from 'node:child_process';
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 import {loadCatalog} from '../scripts/catalog.mjs';
 
@@ -62,21 +62,33 @@ try{
     links=>links.map(el=>[el.rel,el.getAttribute('href')]));
   const guest=await page.goto(origin);
   assert.equal(guest.headers()['cache-control'],'no-store');
+  const revision=createHash('sha256').update(readFileSync('public/studio-icon.svg')).digest('hex').slice(0,12);
+  const iconUrl=path=>path+'?v='+revision;
   const links=await brandLinks();
-  assert.deepEqual(links,[['icon','/favicon.ico'],['icon','/studio-icon.svg'],
-    ['apple-touch-icon','/apple-touch-icon.png'],['manifest','/manifest.webmanifest']]);
+  assert.equal(await by('img.emblem').getAttribute('src'),iconUrl('/studio-icon.svg'));
+  assert.deepEqual(links,[['icon',iconUrl('/favicon.ico')],['icon',iconUrl('/studio-icon.svg')],
+    ['apple-touch-icon',iconUrl('/apple-touch-icon.png')],['manifest','/manifest.webmanifest']]);
   const manifestResponse=await page.request.get(origin+'/manifest.webmanifest');
   assert.equal(manifestResponse.headers()['content-type'],'application/manifest+json');
   const webApp=await manifestResponse.json();
   assert.equal(webApp.name,await page.title());
   assert.equal(webApp.start_url,'/');
   assert.equal(webApp.display,'standalone');
-  assert.deepEqual(webApp.icons.map(icon=>icon.sizes),['192x192','512x512']);
+  assert.equal(webApp.id,'/');
+  assert.equal(webApp.scope,'/');
+  assert.deepEqual(webApp.icons.map(i=>[i.src,i.sizes,i.purpose||'any']),[
+    [iconUrl('/studio-icon-192.png'),'192x192','any'],
+    [iconUrl('/studio-icon-512.png'),'512x512','any'],
+    [iconUrl('/studio-icon-maskable-512.png'),'512x512','maskable']
+  ]);
   for(const [url,size] of [['/apple-touch-icon.png',180],['/favicon.ico'],['/studio-icon.svg'],
     ...webApp.icons.map(icon=>[icon.src,parseInt(icon.sizes,10)])]){
     assert.equal(new URL(url,origin).origin,origin);
     const response=await page.request.get(origin+url);
     assert.equal(response.status(),200);
+    const pathname=new URL(url,origin).pathname;
+    assert.deepEqual(await response.body(),readFileSync('public'+pathname));
+    if(!url.includes('?'))assert.deepEqual(await (await page.request.get(origin+iconUrl(url))).body(),await response.body());
     assert.match(response.headers()['cache-control'],/max-age=[1-9]/);
     assert.match(response.headers()['content-type'],/^image\//);
     const dimensions=await page.evaluate(async src=>{
@@ -91,6 +103,7 @@ try{
   await button('登录工作室').click();
   await by('.tutorial-steps').waitFor();
   assert.deepEqual(await brandLinks(),links);
+  assert.equal(await by('.wordmark img.emblem').getAttribute('src'),iconUrl('/studio-icon.svg'));
   await by('.theme-card').first().waitFor();
   await capture('guide');
   const guide=by('.contribution-guide');

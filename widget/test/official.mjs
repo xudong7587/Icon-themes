@@ -121,7 +121,8 @@ const warm=one();
 await warm.complete();
 assert.ok(warm.ready);
 await warm.preview('sun-macos');
-for(const key of ['x','mediaindex','sunnytv']){
+const logos=JSON.parse(readFileSync(new URL('../cloud-icons.json',import.meta.url)));
+for(const key of ['x',...Object.keys(logos)]){
   assert.equal(Object.keys((await warm.project(key)).icons).length,7);
 }
 warm.close();

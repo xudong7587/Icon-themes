@@ -5,6 +5,7 @@ import {chmodSync,existsSync,lstatSync,mkdirSync,readFileSync,readdirSync,writeF
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {mirror} from './mirror.mjs';
+import {validKey} from '../scripts/catalog-binding.mjs';
 
 const [runtime,official,out]=process.argv.slice(2).map(d=>resolve(d));
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
@@ -33,9 +34,17 @@ function walk(path,visit){
   }else if(stat.isFile())visit(path);
   else throw Error('禁止链接 '+path);
 }
+const logos=JSON.parse(readFileSync('widget/cloud-icons.json'));
+const artwork=Object.entries(logos).map(([key,pic])=>{
+  if(!validKey(key) || Object.hasOwn(Object.prototype,key))throw Error('无效原标项目 '+key);
+  const file='cloud/art/'+key+'.png';
+  if(!lstatSync(file).isFile() || createHash('sha256').update(readFileSync(file)).digest('hex')!==pic.id)
+    throw Error('原标与清单不匹配 '+key);
+  return file;
+});
 for(const p of [
   'LICENSE','package.json','package-lock.json','cloud/api.mjs','cloud/challenge.mjs','cloud/validation.mjs','cloud/store.mjs','cloud/server.mjs',
-  'cloud/check.html','cloud/check.js','cloud/mirror.mjs','cloud/art/mediaindex.png','cloud/art/sunnytv.png',
+  'cloud/check.html','cloud/check.js','cloud/mirror.mjs',...artwork,
   'public/review.js','public/review.css','public/studio-icon.svg','catalog/keywords.json','catalog/logos/index.json',
   'widget/cloud-icons.json','widget/library-index.json','widget/src/previous-alternatives.json','scripts/catalog.mjs',
   ...['official','logos','quality','market','binding','variants'].map(name=>'scripts/catalog-'+name+'.mjs')

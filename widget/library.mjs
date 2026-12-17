@@ -225,8 +225,9 @@ async function seed(dir,archive){
   }
   if(slim){
     const logos=JSON.parse(read(join(here,'cloud-icons.json')));
-    for(const key of ['sunnytv','mediaindex']){
-      const pic=logos[key],file='icons/'+pic.id+'.webp';
+    for(const [key,pic] of Object.entries(logos)){
+      check(validKey(key) && projects.has(key),'未知的云端原标项目 '+key);
+      const file='icons/'+pic.id+'.webp';
       check(!files.has(file) || files.get(file).getData().toString('base64')===pic.image,'ZIP 项目原标与源码不符 '+key);
       projects.get(key).icons['sun-original']=[pic];
       files.delete(file);

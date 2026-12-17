@@ -1,26 +1,41 @@
-// Compile browser assets from the actual masthead. Reuse the widget's pinned
-// build dependency, so the production server needs no renderer or browser.
-import {createRequire} from 'node:module';
-import {readFileSync,writeFileSync} from 'node:fs';
+// public/studio-icon.svg is the single master for the website and installed app.
+import {createHash} from 'node:crypto';
+import {chmodSync,readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 
-const sharp=createRequire(new URL('../widget/package.json',import.meta.url))('sharp');
 const asset=name=>new URL('../public/'+name,import.meta.url);
 const read=name=>readFileSync(asset(name),'utf8');
-const defaults=read('studio.css').match(/html\[data-color=blue\]\[data-theme=light\] \.studio\{([^}]+)\}/)[1];
-const colors=new Map(defaults.split(';').map(pair=>pair.split(':')));
-const mark=read('studio.html').match(/<svg class="emblem" (.*?)<\/svg>/s)[0];
-const svg=mark.replace('class="emblem"','xmlns="http://www.w3.org/2000/svg"').replace(' aria-hidden="true"','')
-  .replace(/var\((--[\w-]+)\)/g,(_,key)=>{
-    const color=colors.get(key);
-    assert.match(color,/^#[0-9a-f]{6}$/i);
-    return color;
-  })+'\n';
-writeFileSync(asset('studio-icon.svg'),svg);
-const render=size=>sharp(Buffer.from(svg),{density:Math.ceil(72*size/48)}).resize(size,size).png().toBuffer();
-for(const size of [180,192,512]){
-  const name=size===180?'apple-touch-icon.png':'studio-icon-'+size+'.png';
-  writeFileSync(asset(name),await render(size));
+// Docker serves these files as the unprivileged node user, even if the
+// maintainer regenerated them from a shell with a restrictive umask.
+function writeAsset(name,bytes){
+  const path=asset(name);
+  writeFileSync(path,bytes);
+  chmodSync(path,0o644);
+}
+const svg=read('studio-icon.svg');
+const revision=createHash('sha256').update(svg).digest('hex').slice(0,12);
+const raster=source=>sharp(Buffer.from(source),{density:216}).resize(512,512).png().toBuffer();
+const master=await raster(svg);
+const render=size=>sharp(master).resize(size,size).png().toBuffer();
+
+// Let the OS apply its own mask. Extend just the four background gradients
+// into the corners and omit the rounded outer highlight, keeping the mark intact.
+const square=svg.replace(/<rect width="512" height="512" rx="150" /g,'<rect width="512" height="512" ')
+  .replace(/<rect [^>]*stroke="url\(#gloss\)"[^>]*\/>/,'');
+const maskable=await raster(square);
+assert.ok((await sharp(maskable).stats()).isOpaque,'Maskable icon needs a full-bleed background');
+writeAsset('studio-icon-maskable-512.png',maskable);
+writeAsset('studio-icon-512.png',master);
+writeAsset('studio-icon-192.png',await render(192));
+writeAsset('apple-touch-icon.png',await render(180));
+
+// Chrome compares the icon URLs in the manifest before downloading new artwork.
+for(const name of ['studio.html','signin.html','widget.html','widget-connect.html','manifest.webmanifest']){
+  const text=read(name);
+  const next=text.replace(/\/(studio-icon\.svg|studio-icon-(?:maskable-)?(?:192|512)\.png|favicon\.ico|apple-touch-icon\.png)(?:\?v=[0-9a-f]+)?(?=")/g,
+    (_,file)=>'/'+file+'?v='+revision);
+  if(next!==text)writeAsset(name,next);
 }
 
 // A multi-resolution ICO stores a directory followed by the individual PNGs.
@@ -39,4 +54,4 @@ frames.forEach((frame,i)=>{
   header.writeUInt32LE(offset,pos+12);
   offset+=frame.length;
 });
-writeFileSync(asset('favicon.ico'),Buffer.concat([header,...frames]));
+writeAsset('favicon.ico',Buffer.concat([header,...frames]));
