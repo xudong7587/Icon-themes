@@ -189,6 +189,8 @@ docker compose -f compose.yaml -f compose.sunpanel.yaml up -d --build
 
 ## 维护者打包与上架
 
+送审时按[商店发布清单](store.md#每次送审)核对图库数量和版本。确认最新版本送审成功后，撤销旧版本审核并清理旧草稿。
+
 在仓库根目录安装主项目依赖，再执行
 
 ```sh
