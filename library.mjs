@@ -115,7 +115,7 @@ function community(repo,registry,reserved,read){
   }
   return {index,currentIndex,find,preview,download,checkCurrent,profile};
 }
-export function library({db,nas,storeFile,picture,items,bundles=catalog(),marketRepo=process.env.MARKET_REPO||'',read=readGitHub}){
+export function library({db,nas,storeFile,picture,items,cloud,bundles=catalog(),marketRepo=process.env.MARKET_REPO||'',read=readGitHub}){
   const available=bundles.filter(t=>t.platform===(nas?'nas':'sun'));
   db.exec(`CREATE TABLE IF NOT EXISTS catalog_installs(
     slug TEXT PRIMARY KEY,version INTEGER NOT NULL,theme INTEGER);
@@ -353,9 +353,29 @@ export function library({db,nas,storeFile,picture,items,bundles=catalog(),market
     if(op==='install')return install({...entry,style:'',icons},false,entry);
     return {entries:icons.map(i=>({...describeIcon(i),src:'data:image/png;base64,'+i.bytes.toString('base64')}))};
   }
+  // Cloud artworks are a separate namespace from Git installations. Download
+  // only after an explicit install. A preview never spends a daily download.
+  const installing=new Map();
+  async function cloudTheme(op,data){
+    const entry=await cloud.find(data.slug);
+    if(op==='market'){
+      if(data.profile===true)return {profile:entry.creator};
+      const samples=await cloud.artwork(entry,true);
+      return data.preview===true?{samples}:{entries:samples};
+    }
+    const {installed,update}=describe(entry);
+    if(installed&&!update)return {id:installed};
+    if(!installing.has(entry.id)){
+      const task=cloud.artwork(entry,false).then(icons=>install({...entry,style:'',icons}))
+        .finally(()=>installing.delete(entry.id));
+      installing.set(entry.id,task);
+    }
+    return installing.get(entry.id);
+  }
   function market(op,data={}){
     if(nas)throw Error('主题市场只支持 SunPanel');
     if(op==='install'||data.slug!==undefined){
+      if(cloud&&typeof data.slug==='string'&&data.slug.startsWith('cloud:'))return cloudTheme(op,data);
       const t=available.find(t=>t.id===data.slug);
       if(!t&&online)return remote(op,data);
       if(!t)throw Error('主题不存在');
@@ -363,11 +383,19 @@ export function library({db,nas,storeFile,picture,items,bundles=catalog(),market
       return data.preview===true?{samples:localEntries(t).slice(0,4)}:{entries:localEntries(t)};
     }
     const result={marketRepo,themes:available.map(t=>({...describe(t),entries:localEntries(t)}))};
-    if(!online)return result;
-    return online.index().then(list=>{
-      for(const t of list)result.themes.push({...describe(t),community:true,creator:authorFor(t),entries:remoteEntries(t),samples:[]});
+    if(!online&&!cloud)return result;
+    return Promise.allSettled([cloud?.index()||[],online?.index()||[]]).then(([service,git])=>{
+      const warnings=[];
+      if(service.status==='fulfilled'){
+        for(const t of service.value)result.themes.push({...describe(t),community:true,cloud:true,creator:t.creator,
+          description:t.description,downloads:t.downloads,entries:remoteEntries(t),samples:[]});
+      }else warnings.push('暂时无法读取云端主题');
+      if(git.status==='fulfilled'){
+        for(const t of git.value)result.themes.push({...describe(t),community:true,creator:authorFor(t),entries:remoteEntries(t),samples:[]});
+      }else warnings.push(git.reason.message);
+      if(warnings.length)result.marketWarning=warnings.join(' · ');
       return result;
-    },error=>({...result,marketWarning:error.message}));
+    });
   }
   // A local rename is fine. A removed, rebound, shared or untracked copy
   // is never an automatic update target, even when its name looks familiar.

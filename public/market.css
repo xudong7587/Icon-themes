@@ -59,6 +59,10 @@
 .market-view .market-author{margin:0 0 20px;padding:0 0 18px;border-bottom:1px solid var(--m-rule)}
 .market-view .market-author>.market-filter{margin-inline-start:-10px}
 .market-view .market-author-title,.market-view .market-repos{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap;overflow-wrap:anywhere}
+.market-view .market-avatar{height:24px;width:24px;object-fit:cover;border-radius:50%;margin-right:6px;align-self:center}
+.market-view .market-author-title .market-avatar{width:44px;height:44px}
+.market-view .market-stat{display:inline-block;font-size:12px;margin-left:12px;color:var(--text-2)}
+.market-view .market-description{margin-bottom:12px;white-space:pre-wrap}
 .market-view .market-author h2{font-size:clamp(21px,3.8cqw,26px);font-weight:650;letter-spacing:-.02em}
 .market-view .market-author-title span,.market-view .market-author p{color:var(--text-2)}
 .market-view .market-author p:not(:empty){margin:5px 0;max-width:62ch}

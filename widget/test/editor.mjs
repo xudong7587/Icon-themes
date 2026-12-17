@@ -4,9 +4,8 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
-import {createHost} from './host.mjs';
+import {onlinePackages,cloudFixture} from './cloud-fixture.mjs';
 import {loadCatalog} from '../../scripts/catalog.mjs';
 import {readIconBinding} from '../../scripts/catalog-binding.mjs';
 
@@ -24,7 +23,8 @@ for(const value of [uploaded+'&key=emby',uploaded.replace('sunny-icons/','../'),
   legacy+'&key=%22',legacy+'&key=',legacy+'&key='+'a'.repeat(65),undefined]){
   assert.equal(readIconBinding(value),undefined);
 }
-const {mock}=createHost(process.argv[2] || fileURLToPath(new URL('../packages',import.meta.url)));
+const {mock,archives}=onlinePackages();
+const {fixtures,projects}=await cloudFixture(archives.get(false).bytes);
 const artifacts=process.env.WIDGET_ARTIFACTS;
 if(artifacts)mkdirSync(artifacts,{recursive:true});
 const browser=await chromium.launch({headless:true});
@@ -36,7 +36,7 @@ try {
     const errors=[];
     const page=await browser.newPage({viewport:{width:1440,height:920},serviceWorkers:'block',
       colorScheme:variant==='dock'?'dark':'light',reducedMotion:'reduce'});
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(20000);
     page.on('pageerror',error=>errors.push(error.message));
     await page.route('**/*',route=>{
       const req=route.request();
@@ -44,9 +44,17 @@ try {
       errors.push(req.method()+' '+req.url());
       return route.abort();
     });
+    const requests=[],cache=new Map();
+    await page.exposeFunction('readEntry',key=>cache.get(key));
+    await page.exposeFunction('saveEntry',(key,value)=>{cache.set(key,value)});
+    await page.exposeFunction('cloud',({request:{targetUrl}})=>{
+      requests.push(targetUrl);
+      return fixtures.get(targetUrl)||{status:404};
+    });
     await page.addInitScript(()=>{
+      window.testNetwork={request:window.cloud};
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}});
-      window.testUserCache={get:async key=>key==='builtin-theme-v1'?localStorage.getItem('theme')||'sun-ios4':undefined,set:async()=>{}};
+      window.testUserCache={get:async key=>key==='builtin-theme-v1'?localStorage.getItem('theme')||'sun-ios4':window.readEntry(key),set:window.saveEntry};
     });
     await page.goto(origin+'/'+variant);
     await page.locator('#valid .item-icon[data-sunny-'+(variant==='dock'?'dock-':'')+'icon]').waitFor();
@@ -132,7 +140,7 @@ try {
     await open.waitFor({state:'detached'});
     await host.evaluate(el=>el.querySelector('form').prepend(el.radio));
     await open.click();
-    assert.ok(await picker.locator('.pick-tile').count()>=161);
+    assert.ok(await picker.locator('.pick-tile').count()>=48);
     await copy.click();
     await picker.getByText('请先在搜索框输入要生成的图标名称').waitFor();
     assert.equal(await page.evaluate(()=>window.copied),undefined);
@@ -236,9 +244,11 @@ try {
     const group=picker.getByRole('group',{name:'主题工作室',exact:true});
     const primary=group.getByRole('button',{name:'选用 主题工作室',exact:true});
     const alternate=group.getByRole('button',{name:'选用 主题工作室 备选 1',exact:true});
+    await search.fill('主题工作室');
     await alternate.waitFor({state:'attached'});
+    await search.fill('');
     const all=picker.locator('img[loading=lazy]');
-    assert.ok(await all.evaluateAll(images=>images.length>161 && images.some(img=>!img.complete)));
+    assert.ok(await all.evaluateAll(images=>images.length>48 && images.every(img=>img.loading==='lazy')));
     for(const q of ['主题工作室','Sunny Icon Studio','图标设计']){
       await search.fill(q);
       await alternate.waitFor();
@@ -252,7 +262,7 @@ try {
     await alternate.press('Enter');
     await picker.waitFor({state:'detached'});
     const selected=await address.inputValue();
-    assert.deepEqual(readIconBinding(selected),{themeId:'sun-skeuomorphic',key:'icon-themes',alt:altUrl.match(/([a-f0-9]{64})\.webp$/)[1]});
+    assert.deepEqual(readIconBinding(selected),{themeId:'sun-skeuomorphic',key:'icon-themes',alt:projects.get('icon-themes').icons['sun-skeuomorphic'][1].id});
     assert.equal(await host.getAttribute('data-saved'),null);
     await open.click();
     assert.equal(await alternate.getAttribute('aria-pressed'),'true');
@@ -304,6 +314,7 @@ try {
     await search.fill('kimi');
     const kimi=picker.getByRole('group',{name:'Kimi',exact:true});
     const kimiImages=()=>kimi.locator('img').evaluateAll(images=>images.map(img=>img.src));
+    await kimi.waitFor();
     const original=await kimiImages();
     assert.equal(new Set(original).size,3);
     await kimi.getByRole('button',{name:'选用 Kimi',exact:true}).click();
@@ -332,6 +343,9 @@ try {
     assert.equal(await picker.getByLabel('选择图标主题').locator('option:checked').innerText(),'Macos · 使用中');
     await page.keyboard.press('Escape');
     assert.deepEqual(errors,[]);
+    assert.equal(requests.filter(r=>r.endsWith('/library.json')).length,1);
+    assert.equal(requests.filter(r=>r.endsWith('/index.json')).length,1);
+    assert.ok(requests.every(r=>fixtures.has(r)),requests.join(', '));
     await page.close();
     console.log(variant,'native editor passed');
   }

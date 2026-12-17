@@ -1,0 +1,38 @@
+[Unit]
+Description=Icon-themes moderation and gallery
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+User=icon-themes
+Group=icon-themes
+SupplementaryGroups=icon-library
+WorkingDirectory=/opt/icon-themes/app
+ExecStart=/opt/icon-themes/app/node --max-old-space-size=192 cloud/server.mjs
+Environment=NODE_ENV=production ICON_DATA_DIR=/var/lib/icon-themes ICON_LIBRARY_DIR=/var/lib/icon-library ICON_OWNER_HASH_FILE=/etc/icon-themes/owner.sha256
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadWritePaths=/var/lib/icon-themes
+CapabilityBoundingSet=
+MemoryMax=384M
+TasksMax=40
+CPUQuota=90%
+LimitNOFILE=512
+
+[Install]
+WantedBy=multi-user.target

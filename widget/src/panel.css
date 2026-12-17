@@ -160,9 +160,9 @@ output {display:block;margin-top:8px}
 .library[data-author] .back{flex:none;white-space:nowrap}
 .library[data-author] h2{font-size:21px}
 .creator-info{color:var(--pale);padding:0 5px 14px;overflow-wrap:anywhere}
-.creator-info p{margin:3px 0 2px;font-size:14px;line-height:1.55;max-width:60em;user-select:text}
-.creator-info div{display:flex;align-items:center;flex-wrap:wrap;column-gap:2px}
-.creator-info a{max-width:100%;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.library[data-author] .creator-info{display:flex;align-items:center;gap:10px}
+.creator-info img{border-radius:50%;object-fit:cover}
+.library p.creator-info{margin:3px 0 2px;font-size:14px;line-height:1.55;max-width:60em;user-select:text}
 @container(max-width:585px){
   .library[data-author] .filter{width:100%}
   .library[data-author] h2{font-size:18px}

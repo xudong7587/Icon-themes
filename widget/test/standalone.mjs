@@ -4,15 +4,13 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {once} from 'node:events';
 import {chromium} from 'playwright';
-import {loadCatalog} from '../../scripts/catalog.mjs';
+import {coreCatalog} from '../core.mjs';
 import {appConfig} from '../config/app.config.js';
 import {createHost} from './host.mjs';
 
 const repo=process.env.MARKET_REPO || '';
 const packages=process.argv[2] || (repo?'packages/online':'packages');
-const expected=loadCatalog().filter(t=>t.platform==='sun' && t.builtin);
-const x=JSON.parse(readFileSync(new URL('../library/x.json',import.meta.url)));
-for(const t of expected)assert.equal(t.icons.find(i=>i.key===x.key).small,x.icons[t.id][0].id);
+const expected=coreCatalog().filter(t=>t.icons.length);
 const {mock,archives}=createHost(packages);
 const fileFor=item=>'icons/'+item.small+'.webp';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -30,10 +28,10 @@ try {
     assert.ok(!/\b(?:indexedDB|localStorage|sessionStorage|caches|openDatabase)\b/i.test(script));
     assert.equal(manifest.microAppId,microAppId);
     assert.equal(manifest.version,version);
-    assert.deepEqual(manifest.networkDomains,repo?['raw.githubusercontent.com']:[]);
+    assert.deepEqual(manifest.networkDomains,repo?['icon-themes.dunn.fun','raw.githubusercontent.com']:[]);
     assert.deepEqual(manifest.permissions,['iframe','dataNode',...repo?['network']:[]]);
     assert.deepEqual(manifest.dataNodes,{iconCatalog:{scope:'user',isPublic:false}});
-    if (repo) assert.ok(zip.readAsText('main.js').includes(JSON.stringify(repo)));
+    if (repo) assert.ok(script.includes('icon-themes.dunn.fun'));
     const base='/'+(dock?'dock':'standard');
     const context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});
     const errors=[], assets=new Set();
@@ -176,17 +174,17 @@ try {
     const query=library.getByRole('searchbox');
     await query.fill('emby server');
     assert.equal(await cards.count(),expected.length);
-    await button('玻璃').click();
-    assert.equal(await cards.count(),expected.filter(t=>t.category==='玻璃').length);
+    assert.equal(await cards.count(),1);
+    await button(expected[0].category).click();
     await query.fill('no-matching-application-42');
     assert.equal(await cards.count(),0);
     await button('清除筛选').click();
     assert.equal(await cards.count(),expected.length);
     // Simulate a renamed project saved by Studio before image URLs had keys.
-    const studio=expected.find(t=>t.id==='sun-macos').icons.find(i=>i.key==='studio');
+    const studio=expected.find(t=>t.id==='sun-macos').icons.find(i=>i.key==='plex');
     const legacy='/uploads/sunny-icons/'+studio.small+'.png';
     await page.route(origin+legacy,route=>route.fulfill({status:204}));
-    const examples=[['4800','nas'],['4900','nas-storage'],['学习树','learning'],['example.invalid','studio']];
+    const examples=[['4800','nas'],['4900','nas-storage'],['学习树','learning'],['example.invalid','plex']];
     let checked=0;
     for (const theme of expected) {
       await button('预览 '+theme.name).click();
@@ -217,7 +215,7 @@ try {
           card.querySelector('.item-card-title').textContent=title;
           const icon=document.createElement('div');
           icon.className='item-icon';
-          if(key==='studio'){
+          if(key==='plex'){
             const img=new Image();
             img.src=legacy;
             icon.append(img);
@@ -247,7 +245,7 @@ try {
     await button('选择图标主题').click();
 
     // A guess must stay a suggestion until explicitly chosen.
-    const theme=expected.find(t=>t.id==='sun-ios4');
+    const theme=expected[0];
     const replacement=page.locator('#unmatched .item-icon['+marker+'="navidrome"]');
     const chosen=async(active=theme)=>{
       const pick=active.icons.find(item=>item.key==='navidrome');
@@ -285,7 +283,7 @@ try {
     await button('自己去别的 AI 生成 · 复制提示词').click();
     await button('已复制提示词').waitFor();
     const prompt=await page.evaluate(()=>window.copiedPrompt);
-    for(const part of ['unmatched','音乐播放器','iOS 4','256 × 256 PNG'])assert.ok(prompt.includes(part));
+    for(const part of ['unmatched','音乐播放器','macOS','256 × 256 PNG'])assert.ok(prompt.includes(part));
     if(dock){
       await page.evaluate(()=>{window.denyCopy=true});
       await button('已复制提示词').click();
@@ -295,7 +293,7 @@ try {
     await button('选用 Navidrome').click();
     await assist.waitFor({state:'detached'});
     await chosen();
-    for (const target of [expected.find(t=>t.id==='sun-macos'),expected.find(t=>t.id==='sun-original'),theme]){
+    for (const target of expected.filter(t=>t!==theme)){
       await button('应用 '+target.name).click();
       await chosen(target);
       assert.equal(await assist.count(),0);
@@ -313,12 +311,9 @@ try {
     await page.reload();
     await applied(theme);
     await button('选择图标主题').click();
-    // Even for a completely new theme, choosing substitutes is opt-in.
-    const other=expected.find(t=>t!==theme);
-    await button('应用 '+other.name).click();
-    await applied(other);
-    assert.equal(await assist.count(),0);
-    await button('应用 '+theme.name).click();
+    // On a clean offline install there is exactly one usable theme.
+    const other=theme;
+    assert.equal(await cards.count(),1);
     await assist.waitFor({state:'detached'});
     assert.equal(await assist.count(),0);
     await button('连接设置').click();

@@ -1,0 +1,30 @@
+[Unit]
+Description=Update the official Icon-themes mirror
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=icon-library
+Group=icon-library
+WorkingDirectory=/opt/icon-themes/app
+ExecStart=/opt/icon-themes/app/node --max-old-space-size=128 cloud/mirror.mjs /var/lib/icon-library
+UMask=0027
+TimeoutStartSec=10min
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/icon-library
+InaccessiblePaths=/var/lib/icon-themes /etc/icon-themes
+CapabilityBoundingSet=
+MemoryMax=224M
+TasksMax=24
+CPUQuota=40%
+Nice=10

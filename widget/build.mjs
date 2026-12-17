@@ -1,20 +1,19 @@
-import {addProjects} from './library.mjs';
+import {coreCatalog} from './core.mjs';
+import {createHash} from 'node:crypto';
+import {canonical} from '../scripts/catalog-market.mjs';
 import {build} from 'vite';
 import AdmZip from 'adm-zip';
-import {readFileSync, readdirSync, mkdirSync, chmodSync} from 'node:fs';
-import {createHash} from 'node:crypto';
+import {readFileSync, mkdirSync, chmodSync, statSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {appConfig} from './config/app.config.js';
 import {components} from './config/components.config.js';
 import sharp from 'sharp';
-import {assetBytes, loadCatalog, keywords} from '../scripts/catalog.mjs';
+import {assetBytes, keywords} from '../scripts/catalog.mjs';
 import {officialRepo} from '../scripts/catalog-official.mjs';
-import {indexURL} from '../scripts/catalog-market.mjs';
 import {previousBuiltins,earlierBuiltins} from '../scripts/catalog-previous.mjs';
 
 const apiVersion = JSON.parse(readFileSync('node_modules/@sun-panel/micro-app/package.json')).version;
-const repo=process.argv.includes('--offline')?'':process.env.MARKET_REPO??officialRepo;
-if(repo)indexURL(repo);
+const repo=process.argv.includes('--offline')?'':officialRepo;
 // An optional shortcut for a private deployment. It never configures the
 // iframe, makes a request or changes the user's selected theme source.
 const shortcut=[process.env.WIDGET_PANEL_ORIGIN,process.env.WIDGET_STUDIO_ORIGIN];
@@ -32,72 +31,32 @@ mkdirSync(destination, {recursive: true});
 // The offline package also needs the full vocabulary. A missing application
 // may be described by a known name even if its drawing isn't in this theme.
 const registry=[...keywords()];
+const historyHash=createHash('sha256').update(canonical(JSON.parse(readFileSync('src/previous-alternatives.json')))).digest('hex');
 const assets = new Map();
-const bundled = loadCatalog().filter(t=>t.platform==='sun' && t.builtin).map(t=>({
+const bundled = coreCatalog().map(t=>({
   id:t.id, name:t.name, author:t.author, category:t.category,
   items:t.icons.map(({key,title,aliases,small}) => {
     const file='icons/'+small+'.webp';
-    assets.set(file, small);
+    assets.set(file,small);
     const previous=[previousBuiltins[t.id]?.icons[key]?.[1],earlierBuiltins[t.id]?.get(key)?.[1]]
       .filter(hash=>hash && hash!==small);
     return {key,name:title,aliases,file,previous:previous.length?previous:undefined};
   })
 }));
 const queue=[...assets];
-// Only the native picker uses these pre-encoded files. Keep a single primary
-// item per service for the gallery, automatic matching and preview preloads.
-const alternatives=JSON.parse(readFileSync('alternatives.json','utf8'));
-// Look up the previous WebP by the revised asset hash at build time.
-// Reordering alternatives later must never redirect a saved choice.
-const previous=JSON.parse(readFileSync('src/previous-alternatives.json','utf8'));
-for(const [id,old] of Object.entries(previous)){
-  if(!/^[a-f0-9]{64}$/.test(id) || typeof old!=='string' || !/^[a-f0-9]{64}$/.test(old) || id===old)
-    throw Error('备选图历史摘要无效');
-}
-const files=new Set(readdirSync('alternatives',{withFileTypes:true}).map(entry=>{
-  if(!entry.isFile())throw Error('备选图目录只能包含普通文件');
-  return entry.name;
-}));
-for(const [slug,rows] of Object.entries(alternatives)){
-  const theme=bundled.find(t=>t.id===slug);
-  if(!theme || slug==='sun-original')throw Error('未知的备选图主题 '+slug);
-  for(const [key,ids] of Object.entries(rows)){
-    const item=theme.items.find(i=>i.key===key);
-    if(!item || !Array.isArray(ids) || !ids.length || new Set(ids).size!==ids.length)
-      throw Error('备选图项目无效或重复 '+slug+'/'+key);
-    const prior=ids.map(id=>previous[id] || null);
-    const known=prior.filter(Boolean);
-    if(known.length){
-      if(new Set([...ids,...known]).size!==ids.length+known.length)throw Error('备选图历史摘要冲突 '+slug+'/'+key);
-      item.previousAlternatives=prior;
-    }
-    item.alternatives=ids.map(id=>{
-      if(typeof id!=='string' || !/^[a-f0-9]{64}$/.test(id))throw Error('备选图标识无效');
-      const file='icons/'+id+'.webp';
-      if(!assets.has(file)){
-        const data=readFileSync('alternatives/'+id+'.webp');
-        if(createHash('sha256').update(data).digest('hex')!==id)throw Error('备选图摘要不符 '+id);
-        assets.set(file,data);
-        files.delete(id+'.webp');
-      }
-      return file;
-    });
-  }
-}
-if(files.size)throw Error('备选图目录有未登记的文件 '+[...files][0]);
+const badge=await sharp('icon.png').png({palette:true,quality:95,effort:8}).toBuffer();
 await Promise.all(Array.from({length:4}, async()=>{
   while(queue.length){
     const [name,id]=queue.pop(),bytes=assetBytes(id,256);
     assets.set(name, await sharp(bytes).webp({quality:57,alphaQuality:100,effort:4}).toBuffer());
   }
 }));
-addProjects(bundled,assets,registry);
 for (const dock of [false, true]) {
   const manifest = {...appConfig(dock,repo), apiVersion, components};
   const {output} = await build({
     configFile: false, publicDir: false,
     resolve: {alias: {'@launcher': resolve(dock ? 'src/dock.js' : 'src/card.js')}},
-    define: {__DOCK__: String(dock),__LOCAL_THEMES__:JSON.stringify(bundled),
+    define: {__WIDGET_VERSION__:JSON.stringify(manifest.version),__DOCK__: String(dock),__HISTORY_DIGEST__:JSON.stringify(historyHash),__LOCAL_THEMES__:JSON.stringify(bundled),
       __STUDIO_SHORTCUT__:JSON.stringify(shortcut[0]?shortcut:null),
       __MARKET_REPO__:JSON.stringify(repo),__MARKET_KEYS__:JSON.stringify(registry)},
     build: {
@@ -116,7 +75,7 @@ for (const dock of [false, true]) {
   };
   add('app.json', JSON.stringify(manifest, null, 2));
   add('main.js', output[0].code);
-  add('icon.png', readFileSync('icon.png'));
+  add('icon.png',badge);
   for (const [name,data] of assets) add(name,data);
   add('LICENSE.txt', readFileSync('../LICENSE'));
   add('sun-panel-LICENSE.txt', readFileSync('node_modules/@sun-panel/micro-app/TYPES_LICENSE.md'));
@@ -124,5 +83,7 @@ for (const dock of [false, true]) {
   const file = destination+'/' + manifest.microAppId + '-' + manifest.version + '.zip';
   zip.writeZip(file);
   chmodSync(file, 0o644);
-  console.log(file);
+  const size=statSync(file).size;
+  if(size>=2_000_000)throw Error(file+' 超出微应用大小限制 '+size);
+  console.log(file,size);
 }

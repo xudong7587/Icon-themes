@@ -1,3 +1,4 @@
+import {studioCloud} from './studio-cloud.mjs';
 import {marketImage} from './library.mjs';
 import {publishedVariant,publishedVariants} from './scripts/catalog-variants.mjs';
 import {logoBytes} from './scripts/catalog-logos.mjs';
@@ -73,8 +74,13 @@ async function generate(name,description,style,signal,reference,direction){
   return {sheet:'data:image/png;base64,'+bytes};
  }finally{active--}
 }
+const cloud=studioCloud({dir,config,saveConfig});
+function loginPage(){
+ const html=fs.readFileSync('public/signin.html','utf8');
+ return config.STUDIO_USERNAME?html:html.replace(/<label id="usernameField">.*?<\/label>/,'');
+}
 const bridge=sunBridge(conf,sessionDb,id=>sun.picture(id));
-const sun=sunPanel(dir,generate,null,bridge,{read:()=>config.SUNPANEL_TOKEN||'',save:value=>saveConfig({SUNPANEL_TOKEN:value})},candidateSheets(dir+'/images/sunpanel'));
+const sun=sunPanel(dir,generate,null,bridge,{read:()=>config.SUNPANEL_TOKEN||'',save:value=>saveConfig({SUNPANEL_TOKEN:value})},candidateSheets(dir+'/images/sunpanel'),cloud);
 const ug=sunPanel(dir,generate,nas,null,null,candidateSheets(dir+'/images/nas-icons'));
 const stores={sun,nas:ug};
 const mime={'.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.html':'text/html; charset=utf-8','.webp':'image/webp'};
@@ -124,12 +130,12 @@ http.createServer(async(req,res)=>{
    if(route==='/health')return send(200,{ok:true});
    if(route==='/widget-status')return send(200,'<!doctype html><meta charset="utf-8"><script src="/picker-status.js"></script>',mime['.html']);
    if(widgetPage)return send(200,fs.readFileSync('public/widget.html'),mime['.html']);
-   if(route==='/widget-connect')return send(200,fs.readFileSync('public/'+(auth?'widget-connect.html':'signin.html')),mime['.html']);
+   if(route==='/widget-connect')return send(200,auth?fs.readFileSync('public/widget-connect.html'):loginPage(),mime['.html']);
    if(['/picker.js','/picker-status.js','/picker-local.js','/picker-glass.js','/market.css','/market.js'].includes(route))return send(200,fs.readFileSync('public'+route),mime[path.extname(route)]);
    const asset=route.match(/^\/market-asset\/([a-f0-9]{64})$/);
    if(asset){const bytes=marketImage(asset[1]);return bytes?send(200,bytes,mime['.png']):send(404,{})}
-   if(route==='/')return send(200,fs.readFileSync('public/'+(auth?'studio.html':'signin.html')),mime['.html']);
-   if(route==='/signin.js'||/^\/appearance\/[\w-]+\.css$/.test(route)||(auth&&(/^\/(studio|helpers|sunpanel|icon-canvas|appearance-ui|match)\.js$/.test(route)||(route==='/board.css'||route==='/studio.css'||route==='/match.css')||/^\/appearance\/textures\/[\w.-]+$/.test(route)))){
+   if(route==='/')return send(200,auth?fs.readFileSync('public/studio.html','utf8').replace('data-cloud="off"',cloud?'data-cloud="on"':'data-cloud="off"'):loginPage(),mime['.html']);
+   if(route==='/signin.js'||/^\/appearance\/[\w-]+\.css$/.test(route)||(auth&&(/^\/(studio|studio-community|review|helpers|sunpanel|icon-canvas|appearance-ui|match)\.js$/.test(route)||(route==='/board.css'||route==='/studio.css'||route==='/match.css'||route==='/studio-community.css'||route==='/review.css')||/^\/appearance\/textures\/[\w.-]+$/.test(route)))){
     const file='public'+route;return fs.existsSync(file)?send(200,fs.readFileSync(file),mime[path.extname(file)]||'application/octet-stream'):send(404,{});
    }
    if(!auth)return send(401,{error:'请登录'});
@@ -169,10 +175,18 @@ http.createServer(async(req,res)=>{
   if(route==='/login'){
    const ip=req.socket.remoteAddress,now=Date.now(),recent=(attempts.get(ip)||[]).filter(t=>t>now-60000);
    if(recent.length>=8)return send(429,{error:'一分钟后重试'});
-   if(typeof data.password!=='string'||data.password.length>256||!timingSafeEqual(scryptSync(data.password,config.ADMIN_SALT,32),Buffer.from(config.ADMIN_HASH,'hex'))){attempts.set(ip,[...recent,now]);return send(401,{error:'密码错误'})}
+   const username=typeof data?.username==='string'?data.username.trim().normalize('NFKC').toLowerCase():'';
+   if(!passwordMatches(data?.password)||(config.STUDIO_USERNAME&&username!==config.STUDIO_USERNAME.toLowerCase())){
+    attempts.set(ip,[...recent,now]);return send(401,{error:config.STUDIO_USERNAME?'用户名或密码错误':'密码错误'});
+   }
    attempts.delete(ip);issueSession(res);return send(200,{});
   }
   if(!auth)return send(401,{error:'请登录'});
+  const community=route.match(/^\/community\/(status|me|profile|available|admin|challenge|draft|submit|delete)$/);
+  if(community){
+   if(!cloud)return send(404,{error:'云端主题市场未启用'});
+   return send(200,await cloud.action(community[1],data,sun));
+  }
   if(route==='/logout'){sessionDb.prepare('DELETE FROM sessions WHERE id=?').run(digest(token));res.setHeader('Set-Cookie','studio='+secure+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return send(200,{})}
   if(route==='/settings/session'){
    if(!Number.isInteger(data.days)||data.days<1||data.days>365)throw Error('有效期须为 1 至 365 天');
@@ -189,6 +203,7 @@ http.createServer(async(req,res)=>{
   if(route==='/settings/nas')return send(200,nas.configure(data.enabled));
   const match=route.match(/^\/(nas|sun)\/([a-zA-Z]+)$/);if(!match)return send(404,{});
   const result=await stores[match[1]].action(match[2],data);
+  if(route==='/sun/market'&&data.slug===undefined&&cloud?.unlimited)result.downloadUnlimited=true;
   if(route==='/sun/openTheme'){
    const slug=sun.pickerBase(data.theme);
    if(slug)result.variants=publishedVariants(slug,sun.pickerItems(true),result.icons,sun.libraryVariants);

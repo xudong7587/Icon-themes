@@ -1,4 +1,4 @@
-import {libraryImage} from './default-library.js';
+import {libraryImage,requestPreview,requestProject} from './default-library.js';
 import {html,nothing} from 'lit';
 import {cache} from 'lit/directives/cache.js';
 import {repeat} from 'lit/directives/repeat.js';
@@ -6,13 +6,27 @@ import * as icons from './icons.js';
 import {guard} from 'lit/directives/guard.js';
 import {themes,appliedTheme,changeTheme,unmatchedCards,projectAliases} from './local-theme.js';
 import {matchView,toggleMatches} from './chooser.js';
-import {enabled,download,registry} from './community.js';
+import {enabled,download,preview,registry} from './community.js';
 import {rankIcons} from './recommend.js';
 
 const fold = t => t.normalize('NFKC').toLowerCase().trim().replace(/[\s._·‐‑–—-]/gu,'');
 const previewLimit=24;
 let previewRoot;
-const previews=new Map(),recent=new Map();
+const previews=new Map(),recent=new Map(),thumbs=new WeakMap();
+// Generate small WebP samples from the local primary once, without adding
+// a second copy to the ZIP or needing a server when the dashboard opens.
+function small(item,img,replace=true){
+  try{
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=64;
+    canvas.getContext('2d').drawImage(img,0,0,64,64);
+    const thumb=canvas.toDataURL('image/webp',.76);
+    if(thumb.startsWith('data:image/webp;base64,')){
+      thumbs.set(item,thumb);
+      if(replace)img.src=thumb;
+    }
+  }catch{ /* Fall back to the packaged 256px artwork. */ }
+}
 function imageFor(item) {
   const img=new Image(256,256);
   img.decoding='async';
@@ -38,6 +52,7 @@ export function warmPreviews(asset) {
     img.fetchPriority='low';
     img.onload=img.onerror=()=>{
       img.onload=img.onerror=null;
+      if(img.naturalWidth && !item.thumb && !libraryImage(item.file))small(item,img);
       if (!img.naturalWidth && previews.get(item)===img) previews.delete(item);
       next();
     };
@@ -57,6 +72,8 @@ function builtinImage(panel,theme,item,src,preview) {
   const pool=preview?previews:recent;
   const img=pool.get(item)||imageFor(item);
   pool.delete(item);
+  if(!preview && !item.thumb && !item.owner && !thumbs.has(item) && !libraryImage(item.file))
+    img.addEventListener('load',()=>small(item,img,false),{once:true});
   if (img.getAttribute('src')!==src) img.src=src;
   icons.set(item,img);
   return img;
@@ -94,17 +111,17 @@ export function themeControls(panel) {
 
 export function gallery(panel) {
   const selected = appliedTheme();
-  const isSelected=t=>(selected?.base||selected?.id)===t.id && selected.entry?.sha256===t.entry?.sha256;
+  const isSelected=t=>(selected?.base||selected?.id)===t.id && selected.entry?.version===t.entry?.version && selected.entry?.sha256===t.entry?.sha256;
   const inventory=panel.inventory?.all() || [];
   const local=panel.market?themes:panel.order.list(themes);
   const creator=panel.market && panel.author?.creator;
-  const entries=creator?panel.community.filter(t=>t.creator.id===creator.id):panel.market?[...themes,...(panel.community||[])]:[
+  const entries=creator?panel.community.filter(t=>t.creator.id===creator.id):panel.market?[...themes.filter(t=>t.items.some(i=>!i.thumb)),...(panel.community||[])]:[
     ...local.map(t=>{
       const version=inventory.find(r=>r.base===t.id && r.ready);
       return version?{...t,items:version.items}:t;
     }),
     ...inventory.filter(t=>!t.base && t.ready)
-  ];
+  ].filter(t=>t.items.some(i=>!i.thumb));
   const query=fold(panel.query || '');
   const update=(name,value)=>{
     panel[name]=value;panel.draw();
@@ -112,6 +129,7 @@ export function gallery(panel) {
     if (body) body.scrollTop=0;
   };
   const detail=panel.review || (panel.detail?.entry?panel.detail:entries.find(t=>t.id===panel.detail?.id));
+  if(detail && !detail.entry && !detail.remote)void requestPreview(detail.id);
   const open=async (t,apply=false)=>{
     if(panel.busy)return;
     panel.localError='';
@@ -120,10 +138,11 @@ export function gallery(panel) {
       panel.busy=job;
       panel.draw();
       try{
-        t=isSelected(t)?selected:await download(t,panel.network);
-      }catch{
+        t=apply ? isSelected(t)?selected:await download(t,panel.network,panel.cache)
+          :await preview(t,panel.network);
+      }catch(error){
         if(!panel.destroyed && panel.busy===job){
-          panel.localError='主题无法下载或未通过校验，原图标已保留';
+          panel.localError=error.message==='今日下载次数已用完，明天再试'?error.message:'主题暂不可用，原图标已保留';
           panel.busy=undefined;
           panel.draw();
         }
@@ -131,20 +150,31 @@ export function gallery(panel) {
       }
       if(panel.destroyed || panel.busy!==job || !panel.market)return;
       panel.busy=undefined;
+      if(!t){panel.draw();return}
     }
     return apply?choose(panel,t):panel.inspect(t);
   };
   const pieces=(theme,items,preview=false)=>html`
     <div class="pieces ${preview?'compact':''}" ?data-labels=${panel.names}>
       ${items.map(i=>{
-        const src=i.src || libraryImage(i.file,preview) || panel.asset(i.file);
+        const src=i.src || i.thumb || libraryImage(i.file,preview) || preview && thumbs.get(i) || panel.asset(i.file);
         const image=i.file && !i.src && (!preview || !panel.market)
           ? builtinImage(panel,theme,i,src,preview)
           : html`<img src=${src} alt=${i.name} width="256" height="256" loading=${preview?'lazy':'eager'} decoding="async" draggable="false">`;
         const tile=html`${image}
           ${panel.names ? html`<span>${i.name}</span>` : nothing}`;
-        return preview ? html`<div title=${i.name}>${tile}</div>`
-          : html`<a href=${src} download=${theme.name+'-'+i.key+(i.src?'.png':'.webp')} title=${'下载 '+i.name}>${tile}</a>`;
+        return preview || theme.entry && !theme.saved ? html`<div title=${i.name}>${tile}</div>`
+          : html`<a href=${src} download=${theme.name+'-'+i.key+(i.src?.startsWith('data:image/png')?'.png':'.webp')}
+              @click=${async event=>{
+                if(!i.thumb)return;
+                event.preventDefault();
+                const name=event.currentTarget.download;
+                await requestProject(i.key);
+                const full=libraryImage(i.file);
+                if(!full){panel.localError='图标暂不可用，请稍后再试';panel.draw();return}
+                const link=document.createElement('a');
+                link.download=name;link.href=full;link.click();
+              }} title=${'下载 '+i.name}>${tile}</a>`;
       })}
     </div>`;
   const action=t=>html`<button class="use" aria-label=${'应用 '+t.name}
@@ -169,14 +199,13 @@ export function gallery(panel) {
   }
   const status=panel.localError || (panel.busy?'正在下载并校验主题':'');
   const profile=creator && !detail;
-  const sources=profile?[...new Map(entries.map(t=>[t.creator.repo.toLowerCase(),t.creator])).values()]:[];
   return html`<div class="library" ?data-market=${panel.market && !detail} ?data-author=${profile}
     aria-label=${detail?.name || creator?.name || (panel.market?'主题市场':'内置主题')}>
     ${detail || panel.market ? html`<div class="lead">
       <div class="lead-title">
         ${detail || profile?html`<button class="back" @click=${()=>detail?panel.inspect():panel.visitAuthor()}>‹ 返回</button>`:nothing}
         <h2>${detail?.name || creator?.name || '主题市场'}</h2>
-        <small>${detail?detail.items.length:profile?entries.length+' 套主题':entries.length}</small>
+        <small>${detail?detail.entry?.count??detail.items.length:profile?entries.length+' 套主题':entries.length}</small>
         ${detail&&!panel.review?action(detail):nothing}
         ${enabled && panel.market && !detail && !profile ? html`<button ?disabled=${panel.refreshing||!!panel.busy}
           @click=${panel.refreshMarket}>${panel.refreshing?'更新中':'刷新市场'}</button>`:nothing}
@@ -193,9 +222,10 @@ export function gallery(panel) {
     ${status?html`<aside role="status">${status}</aside>`:nothing}
     <div class="books" tabindex="0">
       ${profile?html`<div class="creator-info">
-        ${creator.bio?html`<p>${creator.bio}</p>`:nothing}
-        <div><span>GitHub</span>${sources.map(({url,repo})=>html`<a href=${url} target="_blank" rel="noopener noreferrer">${repo} ↗</a>`)}</div>
+        ${creator.avatar?html`<img width="48" height="48" alt="" src=${creator.avatar}>`:nothing}
+        <span>ID ${creator.id}</span>
       </div>`:nothing}
+      ${detail?.entry?.description?html`<p class="creator-info">${detail.entry.description}</p>`:nothing}
       ${matchView(panel)}
       ${cache(detail ? html`${guard([detail.items,query,panel.names],()=>pieces(detail,visible[0].matches))}` :
         html`<div class="shelves">${repeat(visible,({t})=>t.id,({t,matches})=>html`

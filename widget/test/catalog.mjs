@@ -86,7 +86,7 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
       if(url.pathname==='/picker/catalog')authorizations.push(req.headerValue('authorization'));
     });
     const cache=await mockUserCache(tab,host,node);
-    cache.set('builtin-theme-v1','sun-ios4');
+    cache.set('builtin-theme-v1','sun-macos');
     // The receiving browser has never even opened the Studio settings.
     await tab.goto(page.url());
     await tab.locator('#valid .item-icon[data-sunny-icon]').waitFor({state:'attached'});
@@ -100,12 +100,12 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
     const {tab,picker,search,select}=other;
     await picker.getByText('工作室 · 账号只读',{exact:true}).waitFor();
     await other.expectExtra(red,'NoriTest.com');
-    assert.match(await select.locator('option:checked').textContent(),/iOS4.*使用中/);
-    assert.equal(await select.locator('option').filter({hasText:'iOS4'}).count(),1);
+    assert.match(await select.locator('option:checked').textContent(),/Macos.*使用中/);
+    assert.equal(await select.locator('option').filter({hasText:'Macos'}).count(),1);
     // Kimi is absent in the Studio copy. Both its bundled default and
-    // the original local alternative must remain available on the phone.
+    // its local primary must remain available without an internet connection.
     await search.fill('Kimi');
-    for(const name of ['选用 Kimi','选用 Kimi 备选 1']){
+    for(const name of ['选用 Kimi']){
       const img=picker.getByRole('button',{name,exact:true}).locator('img');
       await img.waitFor();
       assert.match(await img.getAttribute('src'),/\/icons\/[a-f0-9]{64}\.webp$/);
@@ -138,7 +138,7 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
     await again.expectExtra(red,'NoriTest.com');
     change();
     await again.expectExtra(blue,'NoriTest.com');
-    assert.match(await again.select.locator('option:checked').textContent(),/iOS4.*使用中/);
+    assert.match(await again.select.locator('option:checked').textContent(),/Macos.*使用中/);
     await again.selectTheme('新增主题');
     await again.expectExtra(red,'NoriTest.com');
     assert.equal(await again.address.inputValue(),field);
@@ -150,12 +150,12 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
 
     // The phone still uses its built-in gallery, not the Studio theme iframe.
     await tab.getByRole('button',{name:'打开 Icon-themes',exact:true}).tap();
-    await tab.getByRole('button',{name:'查看更多图标 iOS4',exact:true}).tap();
-    const detail=tab.locator('.library[aria-label="iOS4"]');
+    await tab.getByRole('button',{name:'查看更多图标 Macos',exact:true}).tap();
+    const detail=tab.locator('.library[aria-label="Macos"]');
     await detail.getByLabel('搜索主题或应用').fill('NoriTest.com');
     await detail.locator('img[alt="NoriTest"][src="'+blue.png+'"]').waitFor();
     assert.equal(await tab.locator('iframe[src*="/widget#"]').count(),0);
-    assert.equal(other.cache.get('builtin-theme-v1'),'sun-ios4');
+    assert.equal(other.cache.get('builtin-theme-v1'),'sun-macos');
     const dashboardArt=png=>tab.waitForFunction(src=>getComputedStyle(document.querySelector('#unmatched .item-icon')).backgroundImage.includes(src),png);
     await dashboardArt(blue.png);
     await detail.getByRole('button',{name:'‹ 返回'}).tap();
@@ -175,7 +175,7 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
     assert.deepEqual(isolated.requests,[]);
     assert.equal(await isolated.extraButton.count(),0);
     assert.deepEqual(errors,[]);
-    console.log('PASS touch phone, cross-theme NoriTest.com, saved origin, iOS4 update, local gallery, isolated account');
+    console.log('PASS touch phone, cross-theme NoriTest.com, saved origin, Macos update, local gallery, isolated account');
   }finally{for(const context of contexts)await context.close()}
 }
 
@@ -192,7 +192,7 @@ export async function checkEditorCatalog(page,origin,post,database,userCache,acc
   const db=new DatabaseSync(database);
   // Several Studio theme reads can still be finishing when the phone fixture commits.
   db.exec('PRAGMA busy_timeout=8000');
-  const original=db.prepare("SELECT id,name,icons FROM themes WHERE name IN ('拟物','磨砂玻璃','iOS4')").all();
+  const original=db.prepare("SELECT id,name,icons FROM themes WHERE name IN ('拟物','磨砂玻璃','Macos')").all();
   const update=db.prepare('UPDATE themes SET icons=? WHERE id=?');
   const grants=db.prepare('SELECT * FROM picker_follows ORDER BY session');
   const before=grants.all(),choice=userCache.get('builtin-theme-v1');
@@ -215,7 +215,7 @@ export async function checkEditorCatalog(page,origin,post,database,userCache,acc
     db.exec('COMMIT');
     await expectExtra(red);
     await search.fill('Kimi');
-    await picker.getByRole('button',{name:'选用 Kimi 备选 1'}).waitFor();
+    await picker.getByRole('button',{name:'选用 Kimi',exact:true}).waitFor();
     await search.fill('noritest');
     await selectTheme('磨砂玻璃');
     await expectExtra(blue);
@@ -233,7 +233,7 @@ export async function checkEditorCatalog(page,origin,post,database,userCache,acc
     assert.match(binding.themeId,/^sun-private-[a-f0-9]{32}$/);
     if(account){
       // Only the standalone Studio theme has NoriTest when the phone first opens.
-      const ios=original.find(t=>t.name==='iOS4');
+      const ios=original.find(t=>t.name==='Macos');
       const {item:kimi}=db.prepare("SELECT item FROM catalog_keys WHERE key='kimi'").get();
       const partial=JSON.parse(ios.icons);
       assert.ok(partial[kimi]);

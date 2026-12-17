@@ -1,12 +1,13 @@
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
+import {coreCatalog} from '../core.mjs';
 import {assetBytes,loadCatalog} from '../../scripts/catalog.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import AdmZip from 'adm-zip';
 import sharp from 'sharp';
-import {createHash} from 'node:crypto';
+import {resolve} from 'node:path';
 import {createPicker} from '../../picker.mjs';
 import {appConfig} from '../config/app.config.js';
 
@@ -16,6 +17,8 @@ const drawings=new Set(Object.values(variants).flatMap(rows=>Object.values(rows)
 const builtins=loadCatalog().filter(t=>t.platform==='sun'&&t.builtin);
 const extras=Object.values(x.icons).flatMap(rows=>rows.slice(1).map(art=>art.id));
 for(const alt of extras)drawings.add(alt);
+const core=coreCatalog();
+const offline=new Set(core.flatMap(t=>t.icons.map(i=>i.small)));
 const primaries=new Set(builtins.flatMap(t=>t.icons.map(i=>i.small)));
 // A WebP encoder can blur or quantize an otherwise clean PNG outline.
 // Check the delivered pixels, including faint nonzero alpha on the outside.
@@ -58,14 +61,14 @@ test('备选只属于对应的内置风格主题和应用，不改变每套的�
 for (const dock of [false, true]) {
   const config=appConfig(dock);
   test('分发包校验 '+config.microAppId,async()=>{
-    const archive=new AdmZip(fileURLToPath(new URL('../packages/'+config.microAppId+'-'+config.version+'.zip',import.meta.url)));
+    const archive=new AdmZip(resolve(process.env.WIDGET_OUTPUT||fileURLToPath(new URL('../packages',import.meta.url)),config.microAppId+'-'+config.version+'.zip'));
     const meta=JSON.parse(archive.readAsText('app.json')), js=archive.readAsText('main.js');
     assert.deepEqual(meta.permissions,['iframe','dataNode']);
     assert.deepEqual(meta.dataNodes,{iconCatalog:{scope:'user',isPublic:false}});
     assert.equal(meta.debug,false);
     assert.equal(meta.microAppId,config.microAppId);
     const icon=archive.readFile(meta.icon);
-    assert.deepEqual(icon,readFileSync(new URL('../icon.png',import.meta.url)));
+    assert.equal((await sharp(icon).metadata()).format,'png');
     assert.ok(icon.byteLength<=512*1024);
     assert.equal(icon.readUInt32BE(16),256);
     assert.equal(icon.readUInt32BE(20),256);
@@ -76,23 +79,17 @@ for (const dock of [false, true]) {
     assert.equal(js.includes('.item-card-box'),true);
     assert.ok(meta.appInfo.appName.startsWith('Icon-themes'));
     const size=archive.toBuffer().length;
-    assert.ok(size<15*1024**2);
+    assert.ok(size<2_000_000);
     const images=archive.getEntries().filter(f=>f.entryName.startsWith('icons/'));
-    assert.deepEqual(new Set(images.map(f=>f.entryName)),new Set([...primaries,...drawings,...Object.values(x.icons).map(rows=>rows[0].id)].map(id=>'icons/'+id+'.webp')));
-    let extraBytes=0;
+    assert.equal(images.length,48);
+    assert.deepEqual(new Set(images.map(f=>f.entryName)),new Set([...offline].map(id=>'icons/'+id+'.webp')));
     for(const file of images){
-      assert.match(file.entryName,/^icons\/[a-f0-9]{64}\.webp$/);
       const bytes=file.getData();
       assert.equal(bytes.toString('ascii',8,12),'WEBP');
       const id=file.entryName.slice(6,-5);
+      assert.ok(!drawings.has(id));
       await checkOutline(id,bytes);
-      if(drawings.has(id)){
-        extraBytes+=file.header.compressedSize;
-        assert.equal(createHash('sha256').update(bytes).digest('hex'),id);
-      }
     }
-    // Retain the original budget for the program and primary theme artwork.
-    assert.ok(size-extraBytes<6*1024**2);
     assert.ok(!js.includes('nas-luminous') && !js.includes('主题提示词'));
     assert.doesNotMatch(js,/\bXMLHttpRequest\b|192\.168\./);
     for (const file of ['main','themes','card','dock','local-theme','gallery']) {

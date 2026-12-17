@@ -20,10 +20,12 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
   const screen=node('div','market-view');
   const status=node('p','market-status','正在加载主题…');
   status.setAttribute('role','status');screen.append(status);root.replaceChildren(screen);
-  let themes,marketRepo,marketWarning;
-  try{({themes,marketRepo,marketWarning}=await request('market',{}))}
+  let themes,marketRepo,marketWarning,downloadUnlimited;
+  try{({themes,marketRepo,marketWarning,downloadUnlimited}=await request('market',{}))}
   catch(e){status.textContent=e.message;screen.append(btn('重新加载','market-cta',()=>mountMarket(root,{request,onInstalled,onOpen,authorId})));return}
   status.textContent=marketWarning||'';
+  const downloads=downloadUnlimited?'作者下载不限次数':'每个 IP 每天可下载 10 次';
+  const detailQuota=downloads+(downloadUnlimited?'':'，预览不计入');
   const index=node('div','market-index'),bar=node('header','market-bar'),list=node('div','market-list');
   const filters=node('div','market-filters'),search=node('input'),count=node('output','market-count');
   const label=node('label','market-search');
@@ -39,7 +41,7 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
     const submit=node('section','market-submit'),input=node('input'),link=node('a','','去 GitHub 确认 ↗');
     const field=node('label','','公开主题清单链接'),hint=node('p'),notice=node('p');
     submit.id='market-submit';submit.hidden=true;
-    const toggle=btn('投稿主题','market-filter market-toggle',()=>{
+    const toggle=btn(document.body.dataset.cloud==='on'?'GitHub 投稿':'投稿主题','market-filter market-toggle',()=>{
       submit.hidden=!submit.hidden;
       toggle.setAttribute('aria-expanded',String(!submit.hidden));
       (submit.hidden?toggle:input).focus();
@@ -89,7 +91,7 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
   function openAuthor(t,trigger){
     if(author||detail||!t.creator)return;
     const creator=t.creator,scrollHost=root.closest('dialog');
-    const state=author={id:creator.id,query:search.value,category,top:scrollHost?.scrollTop??window.scrollY};
+    const state=author={id:creator.id,cloud:!!t.cloud,query:search.value,category,top:scrollHost?.scrollTop??window.scrollY};
     const back=btn('‹  返回市场','market-filter',()=>{
       if(detail||state!==author)return;
       author=undefined;
@@ -104,9 +106,10 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
       if(scrollHost)scrollHost.scrollTop=state.top;else window.scrollTo(0,state.top);
     });
     const row=node('div','market-author-title'),links=node('div','market-repos'),bio=node('p');
-    const matches=themes.filter(v=>v.creator?.id===creator.id);
+    const matches=themes.filter(v=>v.creator?.id===creator.id&&!!v.cloud===state.cloud);
     row.append(node('h2','',creator.name),node('span','','@'+creator.id));
-    for(const [repo,url] of new Map(matches.map(v=>[v.creator.repo,v.creator.url]))){
+    if(creator.avatar)row.prepend(authorAvatar(creator));
+    for(const [repo,url] of new Map(matches.filter(v=>v.creator.repo&&v.creator.url).map(v=>[v.creator.repo,v.creator.url]))){
       const link=node('a','',repo+' ↗');
       link.target='_blank';link.rel='noopener noreferrer';link.href=url;
       links.append(link);
@@ -130,9 +133,13 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
       if(author===state && profile?.id===state.id)bio.textContent=profile.bio;
     }).catch(()=>{ /* The theme list is available even without a profile. */ });
   }
+  function authorAvatar(creator){
+    const img=node('img','market-avatar');
+    img.alt='';img.src='data:image/webp;base64,'+creator.avatar;return img;
+  }
   function command(t){
     const open=t.installed&&!t.update;
-    const b=btn(open?'已添加':t.update?'另存新版':'添加到我的主题','market-cta',async()=>{
+    const b=btn(open?'已添加':t.update?'另存新版':t.cloud?'下载到我的主题':'添加到我的主题','market-cta',async()=>{
       status.textContent='';b.disabled=true;
       try{
         if(open){await onOpen?.(t.installed);return}
@@ -149,6 +156,7 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
       b.title='在我的主题中查看'+(t.localName||t.name);
       if(!onOpen)b.disabled=true;
     }
+    if(!open&&t.cloud)b.title=detailQuota;
     b.dataset.slug=t.slug;
     b.setAttribute('aria-label',open?'查看已添加的主题 '+t.name:b.textContent+' '+t.name);
     return b;
@@ -177,7 +185,10 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
     for(const entry of entries){
       const figure=node('figure');figure.append(image(entry),node('figcaption','',entry.name));icons.append(figure);
     }
-    detail.append(header,node('h2','',t.name),node('p','market-count',meta(t)),icons);screen.append(detail);
+    detail.append(header,node('h2','',t.name),node('p','market-count',meta(t)));
+    if(t.cloud)detail.append(node('p','market-description',t.description),
+      node('p','market-count',detailQuota));
+    detail.append(icons);screen.append(detail);
     back.focus({preventScroll:true});screen.scrollIntoView({block:'start'});
     detail.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();back.click()}};
   }
@@ -206,7 +217,9 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
     if(t.community&&t.creator){
       by=btn(t.author+' · @'+t.creator.id,'market-by',()=>openAuthor(t,by));
       by.setAttribute('aria-label','查看作者 '+t.author+' @'+t.creator.id);
+      if(t.creator.avatar)by.prepend(authorAvatar(t.creator));
       card.append(by);
+      if(t.cloud)card.append(node('small','market-stat',t.downloads+' 次下载'));
     }
     return {card,t,preview,by,samples,keywords:t.entries.map(i=>[i.name,i.key,...i.aliases].join(' ').toLowerCase())};
   });
@@ -219,7 +232,7 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
     for(const {card,t,preview,samples,keywords,by} of cards){
       if(by)by.hidden=!!author;
       const hit=q?keywords.findIndex(w=>w.includes(q)):-1;
-      card.hidden=!!((author&&t.creator?.id!==author.id)||(category&&t.category!==category)||(q&&hit<0&&![t.name,t.author,t.category,t.creator?.repo,t.creator?.id&&'@'+t.creator.id].join(' ').toLowerCase().includes(q)));
+      card.hidden=!!((author&&(t.creator?.id!==author.id||!!t.cloud!==author.cloud))||(category&&t.category!==category)||(q&&hit<0&&![t.name,t.author,t.category,t.creator?.repo,t.creator?.id&&'@'+t.creator.id].join(' ').toLowerCase().includes(q)));
       if(card.hidden)continue;
       matches++;
       if(t.community)continue;
@@ -229,7 +242,7 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
         preview.replaceChildren(...entries.map(image));
       }
     }
-    count.textContent=(author?'':'SunPanel · ')+matches+' 套主题';
+    count.textContent=(author?'':'SunPanel · ')+matches+' 套主题'+(themes.some(t=>t.cloud)?' · '+downloads:'');
     empty.hidden=!!matches;list.hidden=!matches;
   }
   search.oninput=filter;filter();

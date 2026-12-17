@@ -30,7 +30,7 @@ const insert=db.prepare('INSERT INTO item_card VALUES(?,?,?,?,?,?,NULL,NULL)');
 for(const [id,title,owner,kind] of [[1,'Emby Server',1,'0'],[2,'新工具',1,'0'],[3,'Lucky',2,'0'],[4,'知乎',1,'app']]){
   insert.run(id,owner,kind,title,'',JSON.stringify({url:'https://example.com/'+id,icon:{type:1,src:'old'}}));
 }
-const app=spawn(process.execPath,['--import','./tests/empty-market.mjs','app.mjs'],{env:{PORT:port,LISTEN_HOST:bind,DATA_DIR:dir,PUBLIC_ORIGIN:origin,SUN_CONF:panel,NAS_ROOT:join(dir,'no-mount'),MARKET_REPO:'fixture/market'},stdio:'inherit'});
+const app=spawn(process.execPath,['--import','./tests/empty-market.mjs','app.mjs'],{env:{PORT:port,LISTEN_HOST:bind,DATA_DIR:dir,PUBLIC_ORIGIN:origin,SUN_CONF:panel,NAS_ROOT:join(dir,'no-mount'),MARKET_REPO:'fixture/market',STUDIO_CLOUD_URL:''},stdio:'inherit'});
 const errors=[];
 let browser;
 const out=process.env.STUDIO_SCREENSHOTS;

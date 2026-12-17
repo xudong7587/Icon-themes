@@ -14,7 +14,7 @@ COPY widget/alternatives/*.webp widget/alternatives/
 COPY widget/library/*.json widget/library/
 RUN chmod 644 widget/*.json widget/library/*.json && node scripts/catalog.mjs --public && node scripts/catalog-variants.mjs
 COPY public/ public/
-COPY app.mjs bridge.mjs library.mjs match.mjs nas.mjs picker.mjs sheets.mjs sunpanel.mjs LICENSE ./
+COPY app.mjs bridge.mjs studio-*.mjs library.mjs match.mjs nas.mjs picker.mjs sheets.mjs sunpanel.mjs LICENSE ./
 ENV MARKET_REPO=xudong7587/Icon-themes
 USER node
 EXPOSE 18780

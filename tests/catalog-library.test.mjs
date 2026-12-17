@@ -68,7 +68,7 @@ test('独立分支只下载新项目和变更 PNG，校验失败不入库，离�
   set(initial);
   change({...p,icons:{[slug]:x.icons['sun-macos']}});
   await client.sync();assert.deepEqual(row(),initial);
-  assert.ok(calls.every(url=>url.startsWith('https://raw.githubusercontent.com/xudong7587/Icon-themes/icon-library/')));
+  assert.ok(calls.every(url=>url.startsWith('https://icon-themes.dunn.fun/icon-library/')));
 });
 test('内置项目别名更新复用现有正选，自建市场不能改变官方来源，拒绝损坏的备选和回退',async t=>{
   const {input,client,calls,row,state,change}=setup(t);

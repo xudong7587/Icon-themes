@@ -2,16 +2,18 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {join} from 'node:path';
-import {execFileSync} from 'node:child_process';
+import sharp from 'sharp';
+import {onlinePackages} from './cloud-fixture.mjs';
+import {marketOrigin,libraryRoot} from '../../scripts/catalog-official.mjs';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {chromium} from 'playwright';
 import {assetPath,keywords,loadCatalog} from '../../scripts/catalog.mjs';
 import {review,writeTheme} from '../../scripts/catalog-share.mjs';
-import {indexURL,checkIndex,pinnedURL} from '../../scripts/catalog-market.mjs';
-import {createHost,mockUserCache} from './host.mjs';
+import {checkIndex,pinnedURL} from '../../scripts/catalog-market.mjs';
+import {mockUserCache} from './host.mjs';
 
-const repo='fixture/market';
+const api=marketOrigin+'/api/v1/';
 const path='https://raw.githubusercontent.com/artist/collection/'+'b'.repeat(40)+'/glass/';
 const url=path+'theme.json';
 const tmp=mkdtempSync(join(tmpdir(),'icon-market-'));
@@ -19,7 +21,7 @@ let browser,server;
 try{
   const dir=join(tmp,'art');
   const registry=keywords(), catalog=loadCatalog();
-  const builtinCount=catalog.filter(t=>t.builtin&&t.platform==='sun').length;
+  const builtinCount=1; // The SDK fixture intentionally keeps the official host offline.
   const source=catalog.find(t=>t.id==='sun-ios4');
   const images=[...new Set(source.icons.map(i=>i.small))];
   const icons=[...registry.values()].filter(i=>i.required).map(({key},i)=>({key,bytes:readFileSync(assetPath(images[i]))}));
@@ -56,8 +58,16 @@ try{
   for(const change of [{id:'sun-ios4'},{keys:entry.keys.slice(1)},{url:'http://example.org'},{secret:'no'}])
     assert.throws(()=>checkIndex({schema:1,themes:[{...entry,...change}]},registry,catalog.map(t=>t.id)));
   await assert.rejects(review(url,target=>target.endsWith('part-0.json')?['invalid']:read(target)));
-  execFileSync(process.execPath,['build.mjs'],{env:{...process.env,MARKET_REPO:repo,WIDGET_OUTPUT:tmp}});
-  const {mock,archives}=createHost(tmp);
+  const {mock,archives}=onlinePackages();
+  const rows=await Promise.all(icons.map(async({key,bytes})=>({
+    key,image:(await sharp(bytes).webp().toBuffer()).toString('base64'),
+    preview:(await sharp(bytes).resize(64).webp().toBuffer()).toString('base64')
+  })));
+  const avatar=(await sharp(icons[0].bytes).resize(100).webp().toBuffer()).toString('base64');
+  const authors=[{id:'00002',username:'拾光',avatar},{id:'00003',username:'春风',avatar:''}];
+  const themes=index.themes.map(({id,name,keys,version},i)=>({id,name,version,keys,count:keys.length,
+    authorId:authors[i===2?1:0].id,author:authors[i===2?1:0].username,status:'approved',
+    description:bio,downloads:0,reason:'',createdAt:new Date().toISOString()}));
   server=mock;server.listen(0,'127.0.0.1');await once(server,'listening');
   const origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({headless:true});
@@ -65,7 +75,7 @@ try{
     const config=JSON.parse(archives.get(dock).zip.readAsText('app.json'));
     assert.deepEqual(config.permissions,['iframe','dataNode','network']);
     assert.deepEqual(config.dataNodes,{iconCatalog:{scope:'user',isPublic:false}});
-    assert.deepEqual(config.networkDomains,['raw.githubusercontent.com']);
+    assert.deepEqual(config.networkDomains,['icon-themes.dunn.fun','raw.githubusercontent.com']);
     const mode=dock?'dock':'standard';
     const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1440,height:940}});
     const errors=[],calls=[];
@@ -76,32 +86,39 @@ try{
     });
     const page=await context.newPage();
     page.setDefaultTimeout(12000);
-    let failure='',releaseBio;
-    const waitingForBio=new Promise(resolve=>{releaseBio=resolve});
+    let failure='',proceed=true;
+    const confirms=[];
+    page.on('dialog',async d=>{
+      confirms.push(d.message());
+      if(proceed)await d.accept();else await d.dismiss();
+    });
+    await mockUserCache(page,origin);
     await page.exposeFunction('requestMarket',async options=>{
       const target=options.request.targetUrl;
       assert.deepEqual(options,{request:{targetUrl:target,method:'GET'}});
-      if(target==='https://raw.githubusercontent.com/xudong7587/Icon-themes/icon-library/index.json')return {status:404};
-      calls.push(target);
+      if(target.startsWith(libraryRoot) || target.startsWith("https://raw.githubusercontent.com/xudong7587/Icon-themes/icon-library/"))return {status:404};
+      if(!target.startsWith(api)){errors.push('unexpected destination');return {status:403}}
+      const path=target.slice(api.length);
+      calls.push(path);
       if(failure==='offline')throw Error('offline');
-      if(target===path+'author.json')await waitingForBio;
-      else if(target.endsWith('/author.json'))return {status:404};
-      const value=target===indexURL(repo)?index:read(target);
-      if(failure==='corrupt' && target.endsWith('part-0.json'))value.reverse();
-      return dock?{data:value,status:200}:JSON.stringify(value);
+      if(path==='market')return {status:200,data:{themes,authors}};
+      const [op,id]=path.split('/');
+      const t=themes.find(t=>t.id===id);
+      if(!t)throw Error();
+      const version=t.version;
+      if(op==='preview')return {id,version,icons:rows.slice(0,4).map(({key,preview})=>({key,preview}))};
+      assert.equal(op,'download');
+      if(failure==='limit')return {status:429,code:'DOWNLOAD_LIMIT'};
+      return {id,version,icons:failure==='corrupt'?[rows[0],...rows.slice(0,-1)]:rows};
     });
-    await mockUserCache(page,origin);
-    await page.addInitScript(()=>{
-      if(window.top!==window)return;
-      window.testNetwork={request:window.requestMarket};
-    });
+    await page.addInitScript(()=>{window.testNetwork={request:window.requestMarket}});
     const button=name=>page.getByRole('button',{name,exact:true});
     const action=button('应用 晴屿');
     const marker=dock?'data-sunny-dock-icon':'data-sunny-icon';
     const skin=page.locator('['+marker+']');
     await page.goto(origin+'/'+mode);
     await button('选择图标主题').click();
-    await page.locator('.library article').nth(5).waitFor();
+    await page.locator('.library article').first().waitFor();
     assert.equal(calls.length,0);
     await button('更多').click();
     await page.locator('form input[name=studio]').waitFor();
@@ -112,13 +129,14 @@ try{
     await card.locator('img').nth(3).waitFor();
     assert.equal(await page.locator('.library article').count(),builtinCount+index.themes.length);
     assert.deepEqual(await card.locator('img').evaluateAll(all=>Promise.all(all.map(async i=>{await i.decode();return i.naturalWidth;}))),[64,64,64,64]);
-    assert.ok(calls.includes(url));
-    assert.deepEqual(calls.filter(target=>!target.endsWith('/theme.json')),[indexURL(repo)]);
+    assert.ok(calls.includes('preview/sun-demo'));
+    assert.deepEqual(calls.filter(path=>!path.startsWith('preview/')),['market']);
     if(process.env.WIDGET_ARTIFACTS)await page.locator('.library').screenshot({path:join(process.env.WIDGET_ARTIFACTS,mode+'-market-7.png')});
     const author=card.getByRole('button',{name:'拾光',exact:true});
     const books=page.locator('.library .books'),search=page.getByRole('searchbox',{name:'搜索主题或应用'});
     const profile=page.locator('.library[data-author]'),back=page.locator('.library .back');
-    await page.setViewportSize({width:390,height:844});
+    await page.setViewportSize({width:390,height:350});
+    await books.evaluate(b=>b.scrollTop=85);
     await author.scrollIntoViewIfNeeded();
     const offset=await books.evaluate(b=>b.scrollTop);
     assert.ok(offset>0);
@@ -126,10 +144,8 @@ try{
     await profile.getByRole('heading',{name:'拾光',exact:true}).waitFor();
     assert.equal(await profile.locator('.creator-info p').count(),0);
     assert.deepEqual(await profile.locator('article').evaluateAll(nodes=>nodes.map(n=>n.dataset.theme)),[entry.id,second.id]);
-    assert.deepEqual(await profile.locator('.creator-info a').evaluateAll(nodes=>nodes.map(n=>[n.href,n.rel])),[
-      ['https://github.com/artist/collection','noopener noreferrer'],['https://github.com/Artist/frost','noopener noreferrer']]);
-    releaseBio();
-    await profile.getByText(bio,{exact:true}).waitFor();
+    await profile.getByText('ID 00002').waitFor();
+    assert.equal(await profile.locator('.creator-info img').evaluate(async img=>{await img.decode();return img.naturalWidth}),100);
     await profile.locator('article img').nth(7).waitFor();
     for(const width of [1440,390,320,390]){
       await page.setViewportSize({width,height:width===1440?940:844});
@@ -138,12 +154,12 @@ try{
       if(process.env.WIDGET_ARTIFACTS && width!==320)
         await page.screenshot({path:join(process.env.WIDGET_ARTIFACTS,mode+'-author-'+width+'.png')});
     }
-    assert.equal(calls.filter(target=>target.endsWith('/author.json')).length,1);
-    assert.ok(!calls.some(target=>target.includes('/part-')));
+    assert.ok(!calls.some(target=>target.startsWith('download/')));
     await search.fill('薄雾');
     assert.equal(await profile.locator('article').count(),1);
     await search.fill('Navidrome');
     assert.equal(await profile.locator('article').count(),2);
+    await page.setViewportSize({width:390,height:350});
     await back.click();
     await author.waitFor();
     assert.equal(await search.inputValue(),'');
@@ -153,40 +169,47 @@ try{
     await page.locator('[data-preview="sun-flower"] .creator-link').click();
     await profile.waitFor();
     assert.equal(await profile.locator('article').count(),1);
-    assert.equal(await profile.locator('.creator-info a').getAttribute('href'),'https://github.com/other/collection');
+    await profile.getByText('ID 00003').waitFor();
     await page.keyboard.press('Escape');
-    await button('样本').click();
+    await button('社区').click();
     await search.fill('晴屿');
     await author.click();
     assert.equal(await search.inputValue(),'');
     assert.equal(await profile.locator('article').count(),2);
     await back.click();
     assert.equal(await search.inputValue(),'晴屿');
-    assert.equal(await button('样本').getAttribute('aria-pressed'),'true');
+    assert.equal(await button('社区').getAttribute('aria-pressed'),'true');
     await search.fill('');
     await button('全部').click();
     await button('应用 Macos').click();await skin.nth(1).waitFor({state:'attached'});
     await author.click();
     await profile.waitFor();
-    assert.equal(calls.filter(target=>target===path+'author.json').length,1);
-    const beforeParts=calls.length;
-    failure='corrupt';await action.click();
-    await page.getByText(/主题无法下载或未通过校验/).waitFor();
-    await back.click();
-    assert.ok(await button('应用 Macos').isDisabled());
-    await author.click();
     await search.fill('晴屿');
+    await button('预览 晴屿').click();
+    const preview=page.locator('.library .pieces img');
+    await preview.nth(3).waitFor();
+    assert.equal(await preview.count(),4);
+    assert.equal(await preview.first().evaluate(async img=>{await img.decode();return img.naturalWidth}),64);
+    assert.equal(await page.locator('a[download]').count(),0);
+    await page.getByText(bio,{exact:true}).waitFor();
+    const downloads=()=>calls.filter(target=>target.startsWith('download/')).length;
+    assert.equal(downloads(),0);
+    proceed=false;await action.click();
+    await page.locator('button.use[aria-label="应用 晴屿"]:enabled').waitFor();
+    assert.match(confirms[0],/个人开发者带宽有限，每个 IP 每天限下载 10 次/);
+    assert.equal(downloads(),0);
+    proceed=true;failure='corrupt';await action.click();
+    await page.getByText(/主题暂不可用/).waitFor();
     assert.equal(await skin.count(),2);
-    failure='';await button('预览 晴屿').click();
-    await page.locator('a[download]').nth(47).waitFor({state:'attached'});
-    assert.equal(await page.locator('a[download]').count(),48);
-    assert.equal(await page.locator('a[download] img').first().evaluate(async i=>{await i.decode();return i.naturalWidth;}),256);
-    assert.equal(calls.length,beforeParts+1+manifest.parts.length);
-    await action.click();
+    failure='limit';await action.click();
+    await page.getByText('今日下载次数已用完，明天再试').waitFor();
+    assert.equal(await skin.count(),2);
+    failure='';await action.click();
     await page.locator('.use[aria-label="应用 晴屿"][aria-pressed=true]').waitFor();
     await skin.nth(1).waitFor({state:'attached'});
-    const applied=()=>skin.first().evaluate(i=>getComputedStyle(i).backgroundImage.startsWith('url("data:image/png;base64,'));
-    assert.ok(await applied());
+    const applied=()=>skin.first().evaluate(i=>getComputedStyle(i).backgroundImage.startsWith('url("data:image/webp;base64,'));
+    await page.waitForFunction(marker=>getComputedStyle(document.querySelector('['+marker+']')).backgroundImage.startsWith('url("data:image/webp;base64,'),marker);
+    assert.ok(await applied());assert.equal(downloads(),3);
     await back.click();
     await profile.waitFor();
     assert.equal(await search.inputValue(),'晴屿');
@@ -200,14 +223,14 @@ try{
       await replacement.waitFor({state:'attached'});
       await skin.nth(2).waitFor({state:'attached'});
       assert.equal(await skin.count(),3);
-      const png=icons.find(i=>i.key==='navidrome').bytes.toString('base64');
+      const png=rows.find(i=>i.key==='navidrome').image;
       assert.ok(await replacement.evaluate((el,bytes)=>
-        getComputedStyle(el).backgroundImage==='url("data:image/png;base64,'+bytes+'")',png));
+        getComputedStyle(el).backgroundImage==='url("data:image/webp;base64,'+bytes+'")',png));
     };
     await assist.getByRole('button',{name:'选用 Navidrome',exact:true}).click();
     await assist.waitFor({state:'detached'});
     await chosen();
-    assert.equal(calls.length,beforeParts+1+manifest.parts.length);
+    assert.equal(downloads(),3);
     failure='offline';calls.length=0;
     await page.reload();await chosen();
     assert.ok(await applied());assert.equal(calls.length,0);
@@ -233,8 +256,7 @@ try{
       },body:'<p>blocked</p>'});
     });
     await button('连接设置').click();
-    assert.equal(await button('GitHub 主题库').getAttribute('aria-pressed'),'true');
-    assert.equal(await page.locator('form .repo').getAttribute('href'),'https://github.com/'+repo);
+    assert.equal(await button('官方主题库').getAttribute('aria-pressed'),'true');
     await button('自己的工作室').click();
     const address=page.locator('input[name=studio]');
     assert.ok((await page.locator('form code').innerText()).endsWith(origin));
@@ -253,16 +275,16 @@ try{
     await page.locator('iframe').waitFor({state:'attached'});
     await button('连接设置').click();
     assert.equal(await address.inputValue(),'https://studio.invalid');
-    await button('GitHub 主题库').click();
+    await button('官方主题库').click();
     failure='';calls.length=0;
-    await button('使用 GitHub 主题库').click();
+    await button('使用 官方主题库').click();
     await card.waitFor();
     assert.equal(await page.locator('iframe').count(),0);
-    assert.equal(calls[0],indexURL(repo));
+    assert.equal(calls[0],'market');
     assert.equal(await page.evaluate(async()=> (await window.testUserCache.get('panel-v2')).mode),'local');
     const before=attempts;
     await page.reload();await button('选择图标主题').click();
-    await page.locator('.library article').nth(5).waitFor();
+    await page.locator('.library article').first().waitFor();
     assert.equal(await page.locator('iframe').count(),0);
     assert.equal(await page.evaluate(async()=> (await window.testUserCache.get('panel-v2')).mode),'local');
     assert.equal(attempts,before);
@@ -270,12 +292,11 @@ try{
     assert.equal(await more.getAttribute('href'),'https://studio.invalid');
     assert.equal(await more.getAttribute('rel'),'noopener noreferrer');
     await button('连接设置').click();
-    assert.equal(await button('GitHub 主题库').getAttribute('aria-pressed'),'true');
-    assert.equal(await page.locator('form .repo').getAttribute('href'),'https://github.com/'+repo);
+    assert.equal(await button('官方主题库').getAttribute('aria-pressed'),'true');
     await button('自己的工作室').click();
     assert.equal(await address.inputValue(),'https://studio.invalid');
     await context.close();assert.deepEqual(errors,[]);
-    console.log(mode,'market passed',icons.length,'icons,',manifest.parts.length,'parts, preview bytes',JSON.stringify(manifest).length);
+    console.log(mode,'market passed',icons.length,'icons, 64px preview, author, quota, offline restore');
   }
 }finally{
   if(browser)await browser.close();

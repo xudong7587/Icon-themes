@@ -1,4 +1,8 @@
-# Icon-themes 社区市场 · 维护者指南
+# 主题市场维护
+
+工作室 1.4.0 和微应用 1.8.0 的云端流程详见[部署与审核](cloud.md)及[工作室投稿](authors.md)。下文保留早期 GitHub 市场的维护方法。
+
+## 旧版 GitHub 市场
 
 [工作室 1.3.7](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.7) 和 [微应用 1.7.8](https://github.com/xudong7587/Icon-themes/releases/tag/v1.3.7) 默认从 [xudong7587/Icon-themes](https://github.com/xudong7587/Icon-themes) 的 `main` 分支读取社区市场目录。浏览市场无需 GitHub 登录或令牌。工作室和微应用的 SunPanel 默认图库由 [`icon-library` 分支](https://github.com/xudong7587/Icon-themes/tree/icon-library) 发布，见[图标库维护指南](library.md)。
 

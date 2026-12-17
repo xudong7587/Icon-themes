@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Icon-themes official artwork
+
+[Timer]
+OnBootSec=4min
+OnUnitActiveSec=15min
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

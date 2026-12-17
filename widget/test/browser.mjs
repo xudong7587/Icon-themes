@@ -25,7 +25,7 @@ const listen=async server=>{
 };
 const {mock}=createHost(process.env.WIDGET_OUTPUT);
 const catalog=loadCatalog().filter(t=>t.platform==='sun');
-const bundled=catalog.find(t=>t.name==='磨砂玻璃');
+const bundled=(await import('../core.mjs')).coreCatalog().find(t=>t.name==='Macos');
 let studio,browser;
 try {
   const host=await listen(mock), reservation=createServer(), origin=await listen(reservation);
@@ -60,8 +60,9 @@ try {
   await post('/sun/settings',{url:host,token});
   const initial=(await post('/sun/list',{})).themes;
   assert.ok(initial.length>2);
-  const old=await post('/sun/openTheme',{theme:initial[0].id});
-  await post('/sun/deleteTheme',{theme:initial[0].id,version:old.version});
+  const removed=initial.find(t=>t.name==='光感玻璃');
+  const old=await post('/sun/openTheme',{theme:removed.id});
+  await post('/sun/deleteTheme',{theme:removed.id,version:old.version});
 
   browser=await chromium.launch({headless:true});
   for(const dock of [true,false]){
@@ -129,7 +130,7 @@ try {
       }
       await shortcut.press('Enter');
       const narrow=page.locator('section.dock');
-      await narrow.locator('article').nth(5).waitFor();
+      await narrow.locator('article').first().waitFor();
       const initial=await narrow.boundingBox();
       assert.equal(initial.width,320);
       assert.ok(initial.y>=(await shortcut.boundingBox()).y+42);
@@ -162,12 +163,12 @@ try {
       assert.equal(await rail.getAttribute('aria-valuenow'),String(Math.round(after.width)));
       assert.equal(await panel.evaluate(e=>e.classList.contains('drag')),false);
     };
-    await local.locator('article').nth(5).waitFor();
+    await local.locator('article').first().waitFor();
     await resize(dock?137:-137);
     await resize(dock?-137:137,2);
     assert.equal(await page.locator('iframe').count(),0);
     await local.locator('.pieces img').first().evaluate(i=>i.decode());
-    await button('应用 磨砂玻璃').click();
+    await button('应用 Macos').click();
     const skin=page.locator(dock?'[data-sunny-dock-icon]':'[data-sunny-icon]');
     await skin.nth(1).waitFor({state:'attached'});
     assert.equal(await skin.count(),2);
@@ -184,10 +185,8 @@ try {
     await button('主题市场').click();
     const query=local.getByRole('searchbox');
     await query.fill('emby server');
-    assert.equal(await local.locator('article').count(),initial.length);
-    await button('玻璃').click();
-    assert.equal(await local.locator('article').count(),2);
-    await button('预览 磨砂玻璃').click();
+    assert.equal(await local.locator('article').count(),1);
+    await button('预览 Macos').click();
     assert.equal(await local.locator('a[download]').count(),1);
     await query.fill('');
     assert.equal(await local.locator('a[download]').count(),bundled.icons.length);
@@ -377,7 +376,7 @@ try {
     if(!dock){
       // Editing an existing Studio theme must invalidate both the open
       // 96px overview and a subsequent local transfer before the next poll.
-      const theme=initial.find(t=>t.name==='拟物').id;
+      const theme=initial.find(t=>t.name==='Macos').id;
       const book=picker.locator('#themes article[data-theme="'+theme+'"]');
       const items=(await post('/sun/list',{})).items;
       const item=name=>items.find(i=>i.title===name).id;
@@ -388,11 +387,11 @@ try {
         await post('/sun/editTheme',{theme,rows,name:saved.name,version:saved.version,style:saved.style,setLayout:1});
       };
       await book.locator('h2').click();
-      const studioIcon=overview.locator('img[alt="主题工作室"]');
+      const studioIcon=overview.locator('img[alt="Kimi"]');
       const original=await studioIcon.getAttribute('src');
       const emby=await overview.locator('img[alt="Emby"]').getAttribute('src');
       assert.notEqual(original,emby);
-      await replace(['主题工作室','Emby']);
+      await replace(['Kimi','Emby']);
       const frame=page.frames().find(f=>f.url().startsWith(origin+'/widget#'));
       await Promise.all([
         page.waitForResponse(r=>r.url()===origin+'/picker/list'),
@@ -422,8 +421,8 @@ try {
       const title=page.locator('#unmatched .item-card-title');
       await title.evaluate((el,name)=>el.textContent=name,custom);
       await book.locator('.apply').focus();
-      await replace(['主题工作室','Lucky'],['Emby','Lucky']);
-      const standard=catalog.find(t=>t.id==='sun-skeuomorphic');
+      await replace(['Kimi','Lucky'],['Emby','Lucky']);
+      const standard=catalog.find(t=>t.id==='sun-macos');
       const embyFile='/icons/'+standard.icons.find(i=>i.key==='emby').small+'.webp';
       // Prove that even a stalled Studio cannot delay the bundled skin.
       const release=Promise.withResolvers(),held=Promise.withResolvers();
@@ -461,7 +460,7 @@ try {
       assert.match(saved.follow.id,/^[a-f0-9]{32}$/);
       assert.equal(saved.follow.base,standard.id);
       const extraIcon=snapshot=>snapshot.payload.items.find(i=>i.name===custom).src;
-      assert.equal(saved.payload.items.length,1);
+      assert.equal(saved.payload.items.length,standard.icons.length-47);
       const firstExtra=extraIcon(saved);
       assert.match(firstExtra,/^data:image\/png;base64,/);
       const displayed=async()=>page.locator('#unmatched .item-icon').evaluate(el=>getComputedStyle(el).backgroundImage);
@@ -484,7 +483,7 @@ try {
       },{file:embyFile,previous:firstExtra},{timeout:30000});
       const refreshed=userCache.get('builtin-theme-v1');
       assert.equal(refreshed.follow.id,saved.follow.id);
-      assert.equal(refreshed.payload.items.length,1);
+      assert.equal(refreshed.payload.items.length,standard.icons.length-47);
       assert.ok((await displayed()).includes(extraIcon(refreshed)));
       assert.equal(await title.innerText(),custom);
       assert.equal(writes,0);

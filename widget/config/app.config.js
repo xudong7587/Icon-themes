@@ -2,7 +2,7 @@ export const config = {
   appJsonVersion: '1.1',
   author: 'sunny',
   microAppId: 'sunny-icon-themes',
-  version: '1.7.8',
+  version: '1.8.0',
   entry: 'main.js',
   icon: 'icon.png',
   debug: false,
@@ -18,6 +18,6 @@ export function appConfig(dock,repo='') {
     appInfo: {...config.appInfo, appName: 'Icon-themes · 悬浮版'}
   } : config;
   if (!repo) return result;
-  return {...result,permissions:[...result.permissions,'network'],networkDomains:['raw.githubusercontent.com'],
-    appInfo:{...result.appInfo,networkDescription:'在后台同步公开图标库，打开市场时读取社区目录与图标。'}};
+  return {...result,permissions:[...result.permissions,'network'],networkDomains:['icon-themes.dunn.fun','raw.githubusercontent.com'],
+    appInfo:{...result.appInfo,networkDescription:'同步官方图标库，按需读取已审核的主题和缩略图。'}};
 }

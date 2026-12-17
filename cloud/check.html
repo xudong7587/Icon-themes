@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light dark">
+<title>主题审批 · Icon-themes</title>
+<link rel="icon" href="/studio-icon.svg"><link href="/review.css" rel="stylesheet">
+<script src="/review.js" defer></script><script src="/check.js" defer></script>
+</head>
+<body class="review-app">
+<main>
+<header><img src="/studio-icon.svg" width="34" height="34" alt=""><strong>Icon-themes</strong><button id="exit-review" hidden>退出</button></header>
+<section id="review-login">
+<h1>主题审批</h1>
+<form autocomplete="off"><label for="review-key">审核令牌</label>
+<input id="review-key" type="password" required autocomplete="off" autocapitalize="off" maxlength="64" pattern="[0-9a-f]{64}" spellcheck="false">
+<button type="submit">登录</button>
+<output role="status"></output></form></section>
+<section id="review-board" hidden></section>
+</main>
+</body></html>

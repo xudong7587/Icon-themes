@@ -1,7 +1,7 @@
 import {html,render,nothing} from 'lit';
-import {libraryImage,onLibraryChange} from './default-library.js';
+import {libraryImage,onLibraryChange,requestProject,requestPreview} from './default-library.js';
 import {editorChoices,findChoice,watchCatalog} from './studio-catalog.js';
-import {rankIcons} from './recommend.js';
+import {rankIcons,lookupService} from './recommend.js';
 import {registry} from './community.js';
 import {themes,canonicalKey,appliedTheme,subscribe,projectAliases,unmatchedCards,chooseIcon} from './local-theme.js';
 import {revisedAlternate,writtenTheme,singlePrompt} from './chooser-state.js';
@@ -16,7 +16,7 @@ const guide=html`<section class="pick-guide" aria-label="参与 SunPanel 图标�
   <ol>
     <li><strong>选项目。</strong>在贡献指南里查应用标识。只补一个常用别名也可以参与。</li>
     <li><strong>做图标。</strong>选好主题，输入项目名，复制提示词绘图，或在 Docker 工作室生成候选。清理轮廓，主体长边缩放到 240 像素，居中导出 256 × 256 透明 PNG，在深浅背景检查杂边和光晕。</li>
-    <li><strong>交作品。</strong>单图连同标识、来源和授权交给主题作者。新主题需覆盖 48 个必备应用。用工作室导出清单和分片，发布到公开仓库，再到「主题市场 → 投稿主题」提交清单的固定版本链接，确认创建 GitHub Issue。审核通过后进入市场。</li>
+    <li><strong>交作品。</strong>单图连同标识、来源和授权交给主题作者。新主题需覆盖 48 个必备应用。在工作室提交作品，审核通过后进入主题市场。</li>
   </ol>
   <a target="_blank" rel="noopener noreferrer" href=${repository+'/blob/main/CONTRIBUTING.md'}>贡献指南 ↗</a>
   <a target="_blank" rel="noopener noreferrer" href=${repository+'/blob/main/docs/prompts.md'}>提示词体系 ↗</a>
@@ -47,6 +47,15 @@ function results(state,asset,draw,pick,editor=false,connection,theme=state.theme
   const inventory=selected?theme.items.filter(item=>item!==selected):theme.items;
   const ranked=rankIcons(inventory,query.trim()||name,registry,state.projects);
   const matches=ranked.filter(row=>row.exact);
+  const local=themes.find(t=>t.id===(theme.base||theme.id));
+  if(local)void requestPreview(local.id);
+  else if(editor && searching && (theme.remote || theme.private))void requestPreview(themes[0].id);
+  if(editor && (local || theme.remote || theme.private)){
+    const text=query.trim()||name;
+    const key=matches[0]?.item.key || selected?.key || lookupService(registry,text)?.key ||
+      text.includes('.') && rankIcons([...registry.values()],text,registry).find(r=>r.exact)?.item.key;
+    if(key)void requestProject(key);
+  }
   const others=ranked.filter(row=>!row.exact);
   const hits=new Set(ranked.map(row=>row.item));
   const unranked=inventory.filter(item=>!hits.has(item));
@@ -60,7 +69,7 @@ function results(state,asset,draw,pick,editor=false,connection,theme=state.theme
       aria-pressed=${String(state.chosen===item.key && state.alternate===alternate)}
       title=${[label,...tagsFor(item)].join(' · ')} ?disabled=${state.busy}
       @click=${()=>pick(item,alternate)}>
-      <img alt="" src=${(!item.src || alternate) && libraryImage(alternate||item.file) || imageURL(item,asset,alternate)} loading="lazy" decoding="async" draggable="false">
+      <img alt="" src=${!alternate && item.thumb || (!item.src || alternate) && libraryImage(alternate||item.file) || imageURL(item,asset,alternate)} loading="lazy" decoding="async" draggable="false">
       ${caption?nothing:html`<strong>${item.name}</strong>`}<small>${caption || item.ownerName || reason || tagsFor(item)[0]}</small>
     </button>`;
   };
@@ -156,7 +165,8 @@ export function toggleMatches(panel,show) {
 }
 export function matchView(panel) {
   const theme=appliedTheme(), cards=unmatchedCards();
-  if(!panel.match || panel.match.theme!==theme || !theme || !cards.length)return nothing;
+  if(!panel.match || !theme || panel.match.theme.id!==theme.id || !cards.length)return nothing;
+  panel.match.theme=theme;
   const waiting=cards.filter(c=>!c.key);
   let target=cards.find(c=>c.id===panel.match.id);
   if(!target){
@@ -214,7 +224,7 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
   const style=document.createElement('style');
   style.textContent=styles;
   root.append(style,modal);
-  const initial=current || available.find(theme=>theme.id===binding?.themeId) || available[0];
+  const initial=current?.items.length && current || available.find(theme=>theme.id===binding?.themeId) || available[0];
   const editorState=(theme,{query='',fromChip=false}={})=>({...stateFor(theme,name.trim(),projects),
     chosen:canonicalKey(binding?.key),query,fromChip,
     alternate:binding?.alt && (theme.id===binding.themeId || theme.base===binding.themeId)?
@@ -283,6 +293,11 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
     const start=sourceVersion;
     state.busy=true;state.message='正在填入图标…';draw();
     try{
+      if(item.thumb){
+        await requestProject(item.key);
+        if(start!==sourceVersion || !mount.isConnected)return;
+        if(!libraryImage(item.file))throw Error('图标暂不可用，请稍后再试');
+      }
       await onSelect({src:imageURL(item,asset,alternate),alternate:!!alternate,key:item.key,name:item.name,
         themeId:alternate && state.theme.base || item.owner || state.theme.base || state.theme.id,isOpen:()=>start===sourceVersion&&mount.isConnected&&modal.open});
       if(start===sourceVersion)close();
@@ -304,7 +319,7 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
         <select aria-label="选择图标主题" ?disabled=${state.busy} @change=${e=>{
           manual=true;
           state=editorState(sync.select(available[e.target.selectedIndex]),state);draw();resetScroll();
-        }}>${available.map(t=>html`<option .selected=${state.theme.id===t.id}>${t.name}${t.remote?' · 工作室':''}${current && t===available[0]?' · 使用中':''}</option>`)}</select>
+        }}>${available.map(t=>html`<option .selected=${state.theme.id===t.id}>${t.name}${t.remote?' · 工作室':''}${current && (t.id===current.id || t.base===current.id)?' · 使用中':''}</option>`)}</select>
         ${name?html`<span title=${name}>${name}</span>`:nothing}
       </div>
       <p class="pick-note">选图后在原窗口保存。切换主题时沿用所选项目，缺图时保留原图。</p>

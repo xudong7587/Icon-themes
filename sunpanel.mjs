@@ -7,7 +7,7 @@ import {defaultUpdates} from './scripts/catalog-updates.mjs';
 import {loadCatalog,matchSuggestions,normalizeKeyword,sunThemeOrder} from './scripts/catalog.mjs';
 import {copyFileSync,linkSync,mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync,existsSync,statSync} from 'node:fs';
 const defaultStyle='生成三个独立的应用图标，背景完全透明。';
-export function sunPanel(dir,generate,local,bridge,credentials,sheets){
+export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
  const nas=local?.scope==='nas';
  const prefix=nas?'/nas':'/sun';
  const db=new DatabaseSync(dir+(nas?'/nas-icons.db':'/sunpanel.db'));
@@ -502,7 +502,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets){
  const normalized=id=>db.prepare('SELECT image FROM shape_icons WHERE source=?').get(id)?.image;
  const masterFor=id=>db.prepare('SELECT master FROM theme_small_cache WHERE small=? ORDER BY rowid DESC LIMIT 1').get(id)?.master||db.prepare('SELECT master FROM icon_masters WHERE small=?').get(id)?.master||id;
  const smallFor=master=>fullSmall(master)||db.prepare('SELECT small FROM theme_small_cache WHERE master=?').get(master)?.small||db.prepare('SELECT small FROM icon_masters WHERE master=? ORDER BY rowid DESC LIMIT 1').get(master)?.small;
- const {market,remove,orderThemes,resolveItem,syncCommunity,byIconKey,originalCoverage}=library({db,nas,items,storeFile,picture});
+ const {market,remove,orderThemes,resolveItem,syncCommunity,byIconKey,originalCoverage}=library({db,nas,items,storeFile,picture,cloud});
  // Restore legacy receipts. New drawings are served by the shared library.
  if(!nas)defaultUpdates({db,storeFile,resolveItem,searchApps,repo:''});
  const shared=nas?null:sharedLibrary({db,storeFile,resolveItem,searchApps,picture});

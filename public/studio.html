@@ -12,8 +12,10 @@
   <link rel="stylesheet" href="/board.css"><link rel="stylesheet" href="/studio.css">
   <link rel="stylesheet" href="/market.css">
   <link rel="stylesheet" href="/match.css">
+  <link rel="stylesheet" href="/studio-community.css">
+  <link rel="stylesheet" href="/review.css">
 </head>
-<body class="studio">
+<body class="studio" data-cloud="off">
 <header class="mast">
   <div class="frame mast-inner">
     <div class="wordmark"><svg class="emblem" viewBox="0 0 48 48" aria-hidden="true">
@@ -98,6 +100,12 @@
           <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5"/></svg>
           <input type="search" placeholder="搜索主题、图标或功能" aria-label="搜索主题、图标或功能" id="themeSearch">
         </label>
+        <div id="communityTools" hidden>
+          <button type="button" class="inline-link" id="cloudProfile" hidden>检查市场账号</button>
+          <button type="button" class="mini-btn" id="cloudMine">我的投稿</button>
+          <button type="button" class="mini-btn" id="cloudPublish">提交到主题市场</button>
+          <button type="button" class="mini-btn" id="cloudReview" hidden>主题审批</button>
+        </div>
         <div class="view-modes" hidden></div><button id="refresh" hidden>刷新</button>
     </div>
   </header>
@@ -117,6 +125,8 @@
 <script defer src="/sunpanel.js"></script>
 <script defer src="/market.js"></script>
 <script defer src="/match.js"></script>
+<script defer src="/review.js"></script>
+<script defer src="/studio-community.js"></script>
 <script defer src="/studio.js"></script>
 </body>
 </html>

@@ -32,7 +32,7 @@ async function iconAddress({src,themeId,key,alternate}) {
   if (typeof src!=='string' || !validTheme(themeId) || !validKey(key))
     throw Error('图标来源不正确，请重新选择');
   const binding=new URLSearchParams({'icon-themes':themeId,key});
-  if (alternate || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(src)) {
+  if (alternate || !/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+=*$/.test(src)) {
     const uri=new URL(src,location.href);
     const asset=/\/icons\/([a-f0-9]{64})\.webp$/.exec(uri.pathname);
     if (uri.origin!==location.origin || uri.username || uri.password ||

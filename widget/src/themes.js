@@ -3,7 +3,7 @@ import {makeOrder} from './order.js';
 import {desktop} from './desktop.js';
 import {subscribe,changeTheme,selectedTheme,themes,appliedTheme,studioSelection,needsReapply} from './local-theme.js';
 import {watchCatalog} from './studio-catalog.js';
-import {enabled,catalog,observePreviews,registry,authorProfile} from './community.js';
+import {enabled,catalog,observePreviews,registry} from './community.js';
 import {rememberPair,observePanel,selectStudio,studioChanged} from './studio-writes.js';
 import {SunPanelPageElement} from '@sun-panel/micro-app';
 import {html, render, css, nothing} from 'lit';
@@ -11,7 +11,7 @@ import * as icons from './icons.js';
 import style from './panel.css?inline';
 import chooserStyle from './chooser.css?inline';
 
-const defaults=()=>Object.fromEntries(themes.map(t=>[t.id,t.items.map(i=>i.key)]));
+const defaults=()=>Object.fromEntries(themes.map(t=>[t.id,t.items.filter(i=>!i.thumb).map(i=>i.key)]));
 const aliases=()=>Array.from(registry,([key,row])=>[row.title,key,...(row.aliases||[])]);
 const shortcut=__STUDIO_SHORTCUT__;
 const studioHome=shortcut?.[0]===location.origin ? shortcut[1] : '';
@@ -203,13 +203,6 @@ export class StudioPanel {
       if(!theme.creator || this.busy || this.refreshing)return;
       this.author={creator:theme.creator,theme:theme.id,query:this.query,category:this.category,
         offset:this.root.querySelector('.books')?.scrollTop || 0};
-      const view=this.author;
-      authorProfile(theme,this.network).then(creator=>{
-        if(!this.destroyed && this.author===view && creator.bio){
-          view.creator=creator;
-          this.draw();
-        }
-      });
     }else{
       this.author=this.busy=undefined;
     }
@@ -527,7 +520,7 @@ export class StudioPanel {
   toggleMarket = () => {
     this.author=undefined;
     if(this.review)this.closeReview();
-    if (!this.local){
+    if (!this.local && !enabled){
       this.detail=this.match=undefined;
       this.query='';
       return this.send('picker-market',{open:!this.market});
@@ -551,7 +544,7 @@ export class StudioPanel {
     try{
       this.community=await catalog(this.network,themes);
     }catch{
-      if(this.market)this.localError=globalThis.crypto?.subtle?'社区目录暂不可用，仍可使用内置主题':'联网市场需要 HTTPS 或本机地址，仍可使用内置主题';
+      if(this.market)this.localError='社区目录暂不可用，仍可使用内置主题';
     }finally{
       this.refreshing=false;
       if(!this.destroyed)this.draw();
@@ -560,7 +553,7 @@ export class StudioPanel {
   // When the independent library is enabled the widget owns the shelf.
   // Studio's frame still handles pairing and its administrative market.
   get libraryPanel(){
-    return this.local || (enabled && !this.market && (this.ready || !this.responded));
+    return this.local || (enabled && (this.ready || !this.responded));
   }
   draw() {
     // The built-in library is also a catalog reader, regardless of which
@@ -618,7 +611,7 @@ export class StudioPanel {
           ${this.libraryPanel || this.review?themeControls(this):nothing}
           <h2>主题来源</h2>
           <div class="sources" role="group" aria-label="选择主题来源">
-            <button type="button" aria-pressed=${String(this.source==='library')} @click=${()=>{this.source='library';this.draw();this.root.querySelector('output').textContent=''}}>${enabled?'GitHub 主题库':'内置主题'}</button>
+            <button type="button" aria-pressed=${String(this.source==='library')} @click=${()=>{this.source='library';this.draw();this.root.querySelector('output').textContent=''}}>${enabled?'官方主题库':'内置主题'}</button>
             <button type="button" aria-pressed=${String(this.source==='studio')} @click=${()=>{this.source='studio';this.draw()}}>自己的工作室</button>
           </div>
           ${this.source==='studio'?html`
@@ -626,11 +619,10 @@ export class StudioPanel {
             <p>只连接自己信任的服务。在工作室容器中允许当前 Sun-Panel 来源嵌入，再核对配对码。</p>
             <code>SUNPANEL_WIDGET_PUBLIC_ORIGIN=<wbr>${location.origin}</code>
           `:html`
-            <p>内置主题即装即用，无需部署 Docker。${enabled?'打开市场时从 GitHub 读取已审核的主题目录，无需登录。':'当前为离线包，使用 GitHub 市场请安装联网包。'}</p>
-            ${enabled?html`<a class="repo" href=${'https://github.com/'+__MARKET_REPO__} target="_blank" rel="noopener noreferrer">${__MARKET_REPO__} ↗</a>`:nothing}
+            <p>内置主题即装即用，无需部署 Docker。${enabled?'打开市场即可浏览已审核的主题。':'当前为离线包，使用主题市场请安装联网包。'}</p>
           `}
           <div class="source-actions">
-          <button type="submit">${this.source==='studio'?'连接':enabled?'使用 GitHub 主题库':'使用内置主题'}</button>
+          <button type="submit">${this.source==='studio'?'连接':enabled?'使用 官方主题库':'使用内置主题'}</button>
           <button type="button" @click=${this.toggleSettings}>取消</button>
           ${this.ready ? html`<button type="button" @click=${() => {
             this.settings=false;
@@ -641,7 +633,7 @@ export class StudioPanel {
           </div>
           <output role="status"></output>
         </form>` : nothing}
-        ${this.fallback && !this.settings?html`<aside role="status">工作室未响应，已临时使用${enabled?' GitHub 主题库':'内置主题'}。请检查地址和嵌入白名单。
+        ${this.fallback && !this.settings?html`<aside role="status">工作室未响应，已临时使用${enabled?' 官方主题库':'内置主题'}。请检查地址和嵌入白名单。
           <button @click=${()=>this.connect(this.studio)}>重试连接</button></aside>`:nothing}
         ${!this.local && !this.settings && this.ready && !this.market && !this.checking && needsReapply(this.profile)?
           html`<aside role="status">请重新应用原主题。</aside>`:nothing}
@@ -649,7 +641,7 @@ export class StudioPanel {
           html`<aside role="status">${this.studioError}</aside>`:nothing}
         ${(this.libraryPanel || this.review) && !this.settings ? gallery(this) : nothing}
         ${!this.libraryPanel && this.studio && !this.settings && !this.responded ? html`<aside role="status">正在连接工作室…
-          <button @click=${this.useLocal}>${enabled?'使用 GitHub 主题库':'使用内置主题'}</button></aside>` : nothing}
+          <button @click=${this.useLocal}>${enabled?'使用 官方主题库':'使用内置主题'}</button></aside>` : nothing}
         ${!this.local && this.studio ? html`<iframe title="选择图标主题" src=${this.studio + '/widget#' + this.profile}
           ?hidden=${this.libraryPanel || this.settings || !this.responded || this.review} referrerpolicy="no-referrer" @load=${this.sendMode}></iframe>` : nothing}
       </section></dialog>`, this.root);

@@ -164,6 +164,7 @@ async function seed(dir,archive){
   const zip=new AdmZip(read(archive,64*limit));
   const app=zip.getEntry('app.json');
   check(app && app.header.size<=65536 && JSON.parse(app.getData()).microAppId==='sunny-icon-themes','请选择标准版 ZIP');
+  const slim=/^1\.(?:[89]|[1-9]\d+)\./.test(JSON.parse(app.getData()).version);
   const entries=zip.getEntries().filter(e=>e.entryName.startsWith('icons/'));
   const files=new Map(entries.map(e=>[e.entryName,e]));
   check(files.size===entries.length,'ZIP 图标文件名重复');
@@ -189,12 +190,17 @@ async function seed(dir,archive){
       for(const id of [small,...(alternatives[theme.id]?.[key]??[])]){
         if(!images.has(id)){
           const file='icons/'+id+'.webp',entry=files.get(file);
-          check(entry && entry.header.size<=295000,'ZIP 缺少图像或图像过大 '+file);
-          const bytes=entry.getData();
-          check(id===small || digest(bytes)===id,'备选图像摘要错误 '+file);
+          check(entry?entry.header.size<=295000:slim && (theme.id!=='sun-macos' || id!==small || !baseline.get(key).required),
+            'ZIP 缺少图像或图像过大 '+file);
           files.delete(file);
           images.set(id,{});
-          pending.push(async()=>Object.assign(images.get(id),await picture(id,bytes)));
+          pending.push(async()=>{
+            const bytes=entry?entry.getData():id===small
+              ?await sharp(assetBytes(small,256)).webp({quality:57,alphaQuality:100,effort:4}).toBuffer()
+              :read(join(here,'alternatives',id+'.webp'),295000);
+            check(id===small || digest(bytes)===id,'备选图像摘要错误 '+file);
+            Object.assign(images.get(id),await picture(id,bytes));
+          });
         }
         pics.push(images.get(id));
       }
@@ -213,6 +219,15 @@ async function seed(dir,archive){
         check(entry.header.size<=295000 && entry.getData().toString('base64')===pic.image,'ZIP 扩展项目与源码不一致 '+file);
         files.delete(file);
       }
+    }
+  }
+  if(slim){
+    const logos=JSON.parse(read(join(here,'cloud-icons.json')));
+    for(const key of ['sunnytv','mediaindex']){
+      const pic=logos[key],file='icons/'+pic.id+'.webp';
+      check(!files.has(file) || files.get(file).getData().toString('base64')===pic.image,'ZIP 项目原标与源码不符 '+key);
+      projects.get(key).icons['sun-original']=[pic];
+      files.delete(file);
     }
   }
   check(!files.size,'ZIP 中有未登记的图标');

@@ -15,7 +15,7 @@ function run(...args){
 }
 const npm=process.platform==='win32'?'npm.cmd':'npm';
 run(npm,'run','build:ui');
-for(const dir of ['.','public','scripts','tests','widget','widget/src','widget/host','widget/config','widget/test']){
+for(const dir of ['.','cloud','public','scripts','tests','widget','widget/src','widget/host','widget/config','widget/test']){
   for(const file of readdirSync(dir).filter(file=>/\.(mjs|js)$/.test(file))){
     run(process.execPath,'--check',dir+'/'+file);
   }
@@ -25,6 +25,8 @@ run(process.execPath,'scripts/catalog-share.mjs','--check');
 run(npm,'test');
 run(npm,'--prefix','widget','test');
 if(process.argv.includes('--ui')){
+  run(process.execPath,'cloud/check-ui.mjs');
+  run(process.execPath,'tests/studio-community-ui.mjs');
   run(npm,'run','test:ui');
   run(process.execPath,'tests/match-ui.mjs');
   run(npm,'--prefix','widget','run','test:standalone');

@@ -3,7 +3,9 @@ const request=async(route,data)=>JSON.parse(await api(route,data));
 function fail(err){$('notice').textContent=err.message}
 function action(label,fn){return button(label,async e=>{const b=e.currentTarget;b.disabled=true;try{await fn()}catch(err){fail(err)}finally{b.disabled=false}})}
 let stopGallery;
-function page(title,mode){stopGallery?.();view=mode;render();$('heading').textContent=title;$('notice').textContent='';$('count').textContent='';$('grid').className='listing';const box=el('div',undefined,'sun-page');$('grid').replaceChildren(box);return box}
+function page(title,mode){
+ if(location.hash==='#review'&&$('reviewRoot'))window.history.replaceState(null,'',location.pathname+location.search);
+ stopGallery?.();view=mode;render();studioCommunity.toolbar(mode);$('heading').textContent=title;$('notice').textContent='';$('count').textContent='';$('grid').className='listing';const box=el('div',undefined,'sun-page');$('grid').replaceChildren(box);return box}
 function inspectIcon(entries,index){
  const viewer=el('dialog',undefined,'detail icon-viewer'),title=el('h2'),position=el('span'),stage=el('div',undefined,'icon-stage'),img=el('img');
  const top=el('header',undefined,'sheet-head'),bottom=el('footer'),download=el('a','下载原图','inline-link');
@@ -356,7 +358,7 @@ function contributionGuide(){
   ['图标怎样匹配','同一应用在各套主题里共用一个标识，例如 Gitea 对应 gitea。微应用按标识换图，别名帮助识别项目，功能标签帮助搜索。'],
   ['制作与检查','缺图时用「匹配新图标」。重画已有图时，在「我的主题」编辑并点「生成三张」。三选一后保存。导出 256 × 256 透明 PNG，在深浅背景检查白边、光晕和残片。'],
   ['补一枚图','为内置主题补图时，将主体按比例缩放到长边 240 像素并居中。把 PNG、目标主题、应用标识、来源和授权发给主题作者，注明用作默认图或备选。'],
-  ['发布整套主题','为 48 个必备应用分别绘图。按投稿指南导出清单和分片，放入自己的公开仓库。在「主题市场 → 投稿主题」粘贴固定提交的 theme.json 链接，到 GitHub 确认创建 Issue。审核通过后，其他人就能在市场安装。']
+  ['发布整套主题',studioCommunity.enabled?'为 48 个必备应用分别绘图。在「我的主题」选择 SunPanel，点「提交到主题市场」。审核结果和下载量可在「我的投稿」查看。':'为 48 个必备应用分别绘图。按投稿指南导出清单和分片，放入自己的公开仓库。在「主题市场 → 投稿主题」粘贴固定提交的 theme.json 链接，到 GitHub 确认创建 Issue。']
  ]){
   const line=el('p');line.append(el('strong',title),text);guide.append(line);
  }
@@ -443,6 +445,11 @@ async function settings(){
  const enabled=row(disk,'启用本机目录',input('checkbox'),'已识别 '+info.nas.count+' 个应用');enabled.checked=info.nas.enabled;if(info.nas.error)disk.body.append(el('p',info.nas.error));if(!info.nas.mounted){enabled.disabled=!enabled.checked;disk.body.append(el('p','未挂载绿联图标目录。仍可制作和浏览主题。'))}enabled.setAttribute('role','switch');
  command(disk,'保存 NAS 设置',async()=>{await request('/settings/nas',{enabled:enabled.checked});info.nas.enabled=enabled.checked;return '目录设置已保存'},()=>enabled.checked!==info.nas.enabled);
  const account=section('account','账号'),session=card(account,'account','登录有效期','当前浏览器保存后立即生效');
+ if(studioCommunity.enabled){
+  const accountCard=card(account,'account','市场账号','用户名与作者头像');
+  accountCard.foot.append(button('编辑账号',studioCommunity.editProfile));
+  account.insertBefore(accountCard.body.closest('section'),session.body.closest('section'));
+ }
  const days=row(session,'有效天数',input('number',info.days),'可设置 1 至 365 天');days.min=1;days.max=365;
  command(session,'保存有效期',async()=>{const n=Number(days.value);await request('/settings/session',{days:n});info.days=n;return '登录有效期已更新'},()=>Number(days.value)!==info.days);
  const pw=card(account,'account','修改登录密码','保存后，其他浏览器需要重新登录。');
@@ -468,6 +475,7 @@ for(const [id,target] of [['targetSun','sun'],['targetNas','nas']]){
 }
 function start(){
  const params=new URLSearchParams(location.hash.slice(1));
+ if(params.has('review')&&studioCommunity.enabled)return studioCommunity.reviewPage();
  if(params.has('market'))return market(params.get('author'));
  if(params.has('match'))return matchIcon({name:params.get('match'),theme:Number(params.get('theme'))});
  if(params.has('theme'))return themes(params.get('theme'));

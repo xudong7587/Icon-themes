@@ -1,0 +1,46 @@
+.review-app{margin:0;--text:#202637;--accent:#4859d7;--rule:#dce1ed;--surface:white;background:#f5f6fa;color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.review-app main{max-width:960px;margin:auto;padding:24px clamp(16px,4vw,48px) 48px}
+.review-app header,.review-app form,.review-app main section{box-sizing:border-box}
+.review-app header{display:flex;align-items:center;gap:12px;margin:0 0 32px;font-size:19px}
+.review-app header button{margin-left:auto;font-size:14px}
+#review-login{max-width:400px;margin:14vh auto 0;padding:clamp(22px,6vw,40px);background:var(--surface);border-radius:24px;border:1px solid var(--rule);box-shadow:0 14px 55px #2234600a}
+#review-login h1{font-size:25px;margin:0 0 24px}
+#review-login form{display:grid;gap:12px}
+.review-app [hidden],.review-panel [hidden]{display:none!important}
+.review-panel{color:var(--text,inherit);font:14px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;container-type:inline-size;min-width:0;overflow-wrap:anywhere;text-shadow:none}
+.review-panel *{box-sizing:border-box}
+.review-panel :is(h2,h3,p){margin:0}
+.review-panel h2{font-size:22px}
+.review-panel h3{font-size:18px}
+.review-panel :is(.rv-line,.rv-actions,.rv-name,.rv-row,nav){display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.review-panel .rv-line{margin-bottom:18px}
+.review-panel .rv-line span{margin-right:auto;opacity:.73}
+.review-panel nav{gap:5px;margin:0 0 16px}
+.review-panel .rv-actions{justify-content:flex-end;gap:6px}
+.review-panel .rv-row{justify-content:space-between;gap:14px;padding:20px 0;border-bottom:1px solid var(--rule,color-mix(in srgb,currentColor 14%,transparent))}
+.review-panel .rv-row>div:first-child{flex:1;min-width:min(100%,180px)}
+.review-panel .rv-row b{font-size:16px}
+.review-panel .rv-row p{margin-top:5px}
+.review-panel .rv-name{flex-wrap:nowrap}
+.review-panel .rv-name img{height:40px;width:40px;border-radius:50%}
+.review-panel small{opacity:.74;font-size:13px;display:block}
+.review-panel .rv-empty{text-align:center;opacity:.68;margin:64px 0}
+:is(.review-panel,.review-app) :is(input,button,textarea){font:inherit;color:inherit;box-sizing:border-box;min-height:40px;border-radius:11px}
+:is(.review-panel,.review-app) :is(input,textarea){background:transparent;border:1px solid var(--rule,color-mix(in srgb,currentColor 20%,transparent));padding:9px 13px;min-width:0;width:100%;resize:vertical}
+:is(.review-panel,.review-app) button{cursor:pointer;background:color-mix(in srgb,currentColor 6%,transparent);padding:8px 14px;border:0}
+.review-panel nav button{background:transparent;padding:8px 12px}
+:is(.review-panel,.review-app) button:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+:is(.review-panel,.review-app) button:disabled{opacity:.6;cursor:wait}
+:is(.review-panel,.review-app) :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.review-panel button[aria-pressed=true],.review-panel .rv-primary,#review-login button{background:var(--accent,#4859d7);color:white}
+:is(.review-app,.review-panel) output:not(:empty){display:block;font-size:14px;padding:10px 0;color:var(--accent,#4859d7)}
+.review-panel .rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin:20px 0}
+.review-panel .rv-grid button{padding:9px 5px;min-width:0;background:transparent}
+.review-panel .rv-grid img{width:64px;max-width:100%;aspect-ratio:1;vertical-align:middle;margin-bottom:5px}
+.review-panel .rv-grid small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.review-panel dialog{text-align:center;background:var(--surface,Canvas);color:inherit;border:0;padding:18px;border-radius:22px;width:min(304px,90vw)}
+.review-panel dialog::backdrop{background:#0e163970}
+.review-panel dialog img{width:min(100%,256px)}
+.review-panel dialog p,.review-panel textarea{margin-bottom:10px}
+@container(max-width:420px){.review-panel nav{gap:2px}.review-panel nav button{padding:8px 7px;font-size:13px}.review-panel .rv-row .rv-actions{width:100%}}
+@media(prefers-color-scheme:dark){.review-app{--text:#eef1fa;--surface:#202331;--accent:#6979ef;--rule:#3c4152;background:#171923}}

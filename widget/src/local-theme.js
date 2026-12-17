@@ -1,6 +1,7 @@
 // Only a visual skin for ordinary link icons. No API tokens, link URLs, other
 // micro-app contents or page data leave the page. Keep the native nodes intact.
-import {libraryImage,maintainLibrary} from './default-library.js';
+import {lookupService} from './recommend.js';
+import {libraryImage,maintainLibrary,requestProject,requestPreview,requestHistory} from './default-library.js';
 import baseline from '../library-index.json';
 import {restore,registry} from './community.js';
 import {mergeProjects,watchCatalog} from './studio-catalog.js';
@@ -218,7 +219,7 @@ async function prepare(row,alternate=false){
     const stored=!!row.src && !alternate;
     const asset=stored ? new URL(row.src) : new URL(clients.values().next().value.getAssetPath(row.file),location.href);
     if(stored){
-      if(!/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(asset.href))return;
+      if(!/^data:image\/(?:png|webp);base64,[a-zA-Z0-9+/]+=*$/.test(asset.href))return;
     }else if(asset.origin!==location.origin || !['http:','https:'].includes(asset.protocol))return;
     const image=new Image();
     image.src=(!stored && libraryImage(row.file)) || asset.href;
@@ -247,10 +248,20 @@ function repaint() {
     if(binding?.themeId===current && !binding.key)continue;
     const named=name && rules.get(slug(name));
     let key=canonicalKey(binding?.key) || named || legacy;
+    const library=findTheme(active.base||current);
+    if(library){
+      key ||= lookupService(registry,name)?.key;
+      if(key && (!assets.has(key) || assets.get(key).row.thumb || binding?.alt && !assets.get(key).row.alternatives))
+        void requestProject(key);
+      if(!key && name)void requestPreview(library.id);
+    }
     if(binding?.alt && (binding.themeId===current || binding.themeId===active.base)){
       // Only overlay a known recut. Leave current or unrecognized variants
       // untouched, and keep the original data URL as a fallback on failure.
-      const file=revisedAlternate(assets.get(key)?.row,binding.alt);
+      const row=assets.get(key)?.row;
+      if(row?.alternatives && !row.previousAlternatives && !row.alternatives.includes('icons/'+binding.alt+'.webp'))
+        void requestHistory();
+      const file=revisedAlternate(row,binding.alt);
       if(!file)continue;
       key+='@'+file.slice(6,-5);
       if(!assets.has(key))assets.set(key,{row:{file},alternate:true});
@@ -263,14 +274,17 @@ function repaint() {
       const id=JSON.stringify([group||'',name]);
       const choice=canonicalKey(overrides.get(id));
       // Respect an earlier manual pick even if a new alias was added.
-      if(choice)key=available.has(choice)?choice:undefined;
+      if(choice){
+        if(library && (!available.has(choice) || assets.get(choice)?.row.thumb))void requestProject(choice);
+        key=available.has(choice)?choice:undefined;
+      }
       if(!key || choice){
         if(gaps.has(id))gaps.get(id).count++;
         else gaps.set(id,{id,name,key,group,count:1});
       }
     }
     const asset=assets.get(key);
-    if(!asset)continue;
+    if(!asset || asset.row.thumb)continue;
     next.set(icon,key);
     if(!painted.has(icon) && !revealed.has(icon)){
       icon.toggleAttribute(waiting,true);
@@ -426,8 +440,8 @@ export function attachCard(card) {
     const base=active && findTheme(active.base || active.id);
     if(!base || !clients.size){notify();return}
     // Retain any Docker-only projects and the current selection during a refresh.
-    const items=mergeProjects(base,active.items.filter(item=>item.key===canonicalKey(item.key) ||
-      !base.items.some(i=>i.key===canonicalKey(item.key))));
+    const items=mergeProjects(base,active.items.filter(item=>!item.thumb && (item.key===canonicalKey(item.key) ||
+      !base.items.some(i=>i.key===canonicalKey(item.key)))));
     install({...active,items},{result:overrides},afterWrite,true);
   });
   const started=version,source=studioVersion;

@@ -5,10 +5,11 @@ import {editorItems,studioIdentifier,withAlternatives} from './private-theme.js'
 // A Studio installation of a bundled theme occupies that theme's slot.
 // A copy or a custom theme with the same display name has its own identity.
 export function editorChoices(bundled,current,catalog) {
-  const options=[...catalog];
+  const available=t=>!t.items || t.items.some(i=>!i.thumb);
+  const options=catalog.filter(t=>!t.base || available(t));
   const covered=new Set(options.flatMap(t=>[t.id,t.base]));
-  for(const theme of bundled)if(!covered.has(theme.id))options.push(theme);
-  if(current){
+  for(const theme of bundled)if(!covered.has(theme.id) && available(theme))options.push(theme);
+  if(current && available(current)){
     const active=options.find(t=>t.id===current.id) || options.find(t=>t.base===current.id);
     return [active||current,...options.filter(t=>t!==active && t.id!==current.base)];
   }
@@ -37,7 +38,7 @@ function inventory(themes,pair,bundled) {
 export function mergeProjects(base,remote){
   if(!base)return remote;
   const byKey=new Map(base.items.map(item=>[item.key,item]));
-  for(const item of remote)if(!byKey.has(item.key))byKey.set(item.key,item);
+  for(const item of remote)if(!byKey.has(item.key) || byKey.get(item.key).thumb)byKey.set(item.key,item);
   return [...byKey.values()];
 }
 
@@ -61,9 +62,9 @@ export function supplement(theme,catalog,bundledKeys){
 export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) {
   let files,known,bundledKeys;
   function indexLocal(){
-    files=new Set(bundled.flatMap(t=>t.items.map(item=>item.file)));
+    files=new Set(bundled.flatMap(t=>t.items.filter(i=>!i.thumb).map(item=>item.file)));
     known=[...files].map(file=>file.slice(6,-5));
-    bundledKeys=new Set(bundled.flatMap(t=>t.items.map(item=>item.key)));
+    bundledKeys=new Set(bundled.flatMap(t=>t.items.filter(i=>!i.thumb).map(item=>item.key)));
   }
   indexLocal();
   const loading=new Map(),failed=new Set();
@@ -180,7 +181,7 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
       // Searching for an extra icon should not fetch every standard PNG
       // of a large custom backup. Fetch that set only on explicit selection.
       const indexed=!local && !full && preferred!==theme.id;
-      const defaults=indexed?[...bundledKeys]:local?.items.map(item=>item.key);
+      const defaults=indexed?[...bundledKeys]:local?.items.filter(i=>!i.thumb).map(item=>item.key);
       const result=await readCatalog(cache,pair,{theme:remote,revision,defaults,known:[...known,...reuse.keys()].slice(0,4096)},job.signal,node);
       if(job.signal.aborted)return;
       if(result?.unpaired){
@@ -236,11 +237,12 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
   });
   const unsubscribe=onLibraryChange(()=>{
     indexLocal();
-    stopLoading();
-    list=list.map(theme=>{
+    // An official preview does not invalidate a request to the connected
+    // Studio. Let it finish and merge against the latest local items.
+    for(const theme of list){
       const base=bundled.find(t=>t.id===theme.base);
-      return base?{...theme,items:mergeProjects(base,theme.projects||[])}:theme;
-    });
+      if(base)theme.items=mergeProjects(base,theme.projects||[]);
+    }
     publish(list);
     pump();
   });

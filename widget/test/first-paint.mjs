@@ -9,10 +9,10 @@ import {createHost} from './host.mjs';
 const {mock}=createHost(process.argv[2] || (process.env.MARKET_REPO?'packages/online':'packages'));
 const boot=readFileSync(new URL('../host/first-paint.js',import.meta.url),'utf8');
 const catalog=loadCatalog();
-// PanSou is outside the gallery previews, so opening the picker cannot
+// Synology DSM is outside the gallery previews, so opening the picker cannot
 // accidentally satisfy the deliberately delayed dashboard request.
-const art=id=>'icons/'+catalog.find(t=>t.id===id).icons.find(i=>i.key==='pansou').small+'.webp';
-const first=art('sun-macos'),second=art('sun-ios4');
+const art=key=>'icons/'+catalog.find(t=>t.id==='sun-macos').icons.find(i=>i.key===key).small+'.webp';
+const first=art('synology-dsm'),second=art('home-assistant');
 
 function fixture(marker) {
   let observing=false;
@@ -31,7 +31,7 @@ function fixture(marker) {
     if(document.readyState!=='interactive')return;
     const box=document.querySelector('#valid'),icon=box.querySelector('.item-icon');
     box.classList.add('item-card-size-1x1');
-    box.querySelector('.item-card-title').textContent='PanSou';
+    box.querySelector('.item-card-title').textContent=localStorage.getItem('sample')||'Synology DSM';
     const wide=document.querySelector('#wide');
     wide.classList.add('item-card-size-1x2');
     wide.querySelector('.item-card-content').style.backgroundColor='rgb(12, 34, 56)';
@@ -54,7 +54,7 @@ function fixture(marker) {
         const native=visible(image) && image.naturalWidth>0;
         const bg=getComputedStyle(icon).backgroundImage;
         const themed=visible(icon) && bg!=='none';
-        const state=themed ? (native?'double':icon.getAttribute(marker)==='pansou'?bg:'unmarked') : native?'native':'empty';
+        const state=themed ? (native?'double':['synology-dsm','home-assistant'].includes(icon.getAttribute(marker))?bg:'unmarked') : native?'native':'empty';
         if(window.trace.at(-1)!==state)window.trace.push(state);
       }
       requestAnimationFrame(sample);
@@ -105,7 +105,10 @@ try {
       delay.get(base+'/'+first).resolve();
       await until(state(first));
       await button('选择图标主题').click();
-      await Promise.all([page.waitForRequest(base+'/'+second),button('应用 iOS4').click()]);
+      await Promise.all([page.waitForRequest(base+'/'+second),page.evaluate(()=>{
+        localStorage.setItem('sample','Home Assistant');
+        document.querySelector('#valid .item-card-title').textContent='Home Assistant';
+      })]);
       assert.deepEqual(await frames(),['empty',state(first)],'old theme disappeared before replacement');
       delay.get(base+'/'+second).resolve();
       await until(state(second));
