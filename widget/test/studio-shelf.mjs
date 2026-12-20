@@ -36,23 +36,33 @@ export async function checkShelf({page,context,origin,button,post,password,mode,
     const {checkDelivery}=await import('./studio-delivery.mjs');
     return checkDelivery({page,context,origin,button,post,mode,userCache,conf,tmp,name,id,pic,items,painted:target});
   }
-  assert.equal(downloads,0);
+  await page.setViewportSize({width:360,height:800});
+  const sample=button('预览 '+name);
+  await sample.scrollIntoViewIfNeeded();
+  await sample.locator('img').first().waitFor({timeout:20000});
+  assert.ok(await sample.locator('img').first().evaluate(async img=>{await img.decode();return img.naturalWidth>0}));
+  assert.equal(await target.getAttribute(marker),null);
+  assert.ok(downloads>0);
+  const backup='首次备份 '+mode;
   const saved=userCache.get('studio-shelf-v1');
   assert.ok(saved.themes.some(t=>t.id===id && t.name===name));
   assert.equal(saved.themes.length,(await post('/sun/list',{})).themes.length);
   assert.ok(!JSON.stringify(saved).includes('data:image'));
   let interrupt=true;
   await page.route(origin+'/picker/catalog',route=>{
-    if(interrupt && route.request().postDataJSON().indices){
+    if(interrupt && route.request().postDataJSON().theme){
       interrupt=false;
       return route.fulfill({status:503,body:'{}'});
     }
     return route.continue();
   });
-  await action.click();
+  await post('/sun/save',{name:backup,selected,complete:true,setLayout:1,version:null});
+  await button('预览 '+backup).scrollIntoViewIfNeeded({timeout:20000});
   await page.getByText('图标读取失败，点击重试',{exact:true}).waitFor();
   assert.equal(await target.getAttribute(marker),null);
   assert.equal(await target.innerHTML(),original);
+  await button('预览 '+backup).click();
+  await button('‹ 返回').click();
   await action.click();
   const painted=()=>page.locator('#valid .item-icon['+marker+']').waitFor({timeout:20000});
   await painted();

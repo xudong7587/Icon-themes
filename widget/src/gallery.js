@@ -273,7 +273,7 @@ export function gallery(panel) {
       ${matchView(panel)}
       ${cache(detail ? html`${detail.sheet && !query ? board(detail.sheet,'48 枚必备图标总览') : guard([detail.items,query,panel.names],()=>pieces(detail,visible[0].matches))}` :
         html`<div class="shelves">${repeat(visible,({t})=>t.id,({t,matches})=>html`
-          <article data-theme=${t.id} ?data-selected=${isSelected(t)} data-preview=${t.entry?t.id:nothing}
+          <article data-theme=${t.id} ?data-studio-preview=${!!t.remote && !t.ready && !panel.inventory.failed(t)} ?data-selected=${isSelected(t)} data-preview=${t.entry?t.id:nothing}
             @click=${e=>{if(!e.target.closest('button'))open(t)}}>
             <div class="book-title"><button class="title" @click=${()=>open(t)}><span>${t.name}</span>
               ${panel.market || t.remote && !t.ready?nothing:html`<small title=${(t.count||t.items.length)+' 个图标'}>${t.count||t.items.length}</small>`}</button>
@@ -283,7 +283,7 @@ export function gallery(panel) {
               ${panel.market?downloadCount(t.entry):nothing}
               ${panel.market || t.remote || t.entry || t.installedRow?nothing:tools(t)}${action(t)}</div>
             <button class="sample" data-theme=${t.id} aria-label=${'预览 '+t.name} @click=${()=>open(t)}>
-              ${t.remote && !t.ready ? html`<span>${panel.inventory.failed(t)?'图标读取失败，点击重试':'点击预览工作室图标'}</span>`
+              ${t.remote && !t.ready ? html`<span>${panel.inventory.failed(t)?'图标读取失败，点击重试':'正在加载工作室预览…'}</span>`
                 : t.installedRow ? html`<span>已下载 · 点击查看图标</span>`
                 : !panel.market && t.saved ? pieces(t,matches.slice(0,previewLimit),true)
                 : t.cover ? board(t.cover,t.name+' 预览')

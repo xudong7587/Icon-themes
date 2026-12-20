@@ -160,6 +160,7 @@ export class StudioPanel {
     this.observer.disconnect();
     this.gridObserver.disconnect();
     this.observerCards?.disconnect();
+    this.studioCards?.disconnect();
     window.removeEventListener('message', this.onMessage);
     window.removeEventListener('resize', this.position);
     this.viewport?.close();
@@ -668,6 +669,17 @@ export class StudioPanel {
     }
     this.fitIcons();
     observePreviews(this);
+    this.studioCards?.disconnect();
+    const reader=this.inventory;
+    reader?.preview();
+    const cards=this.root.querySelectorAll('[data-studio-preview]');
+    if(reader && cards.length){
+      this.studioCards=new IntersectionObserver((entries,observer)=>{
+        if(observer!==this.studioCards || reader!==this.inventory || this.destroyed)return;
+        reader.preview(entries);
+      },{root:this.root.querySelector('.books'),rootMargin:'100px 0px'});
+      for(const card of cards)this.studioCards.observe(card);
+    }else this.studioCards=undefined;
     this.position();
   }
 }

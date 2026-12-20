@@ -165,11 +165,24 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node,s
       }
     }
   }
+  // Only fetch standalone Studio cards near the visible part of the shelf.
+  // Keep the same queue and revision checks as explicit selections.
+  const nearby=new Set();
+  function preview(entries){
+    if(!shelf || closed)return;
+    if(!entries){nearby.clear();return}
+    for(const {target,isIntersecting} of entries){
+      const id=target.dataset.theme;
+      if(isIntersecting)nearby.add(id);
+      else nearby.delete(id);
+    }
+    pump();
+  }
   function pump(){
     if(closed || !pair || document.hidden)return;
     const first=preferred && list.find(t=>t.id===preferred || t.base===preferred);
     // Don't open an iframe for every theme at once on mobile.
-    for(const theme of [first,...(scan?list:[])]){
+    for(const theme of [first,...(scan?list:list.filter(t=>!t.base && nearby.has(t.id)))]){
       if(loading.size>=2)break;
       if(!theme || theme.ready || loading.has(theme) || failed.has(theme))continue;
       if(theme.indexed && !full && theme!==first)continue;
@@ -312,7 +325,7 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node,s
   void check();
   for(const event of ['focus','online'])window.addEventListener(event,resume);
   document.addEventListener('visibilitychange',resume);
-  return {select,all,shelf:()=>list,resume,materialize,failed:t=>failed.has(t),ready:base=>!closed && list.find(t=>t.ready && t.base===base),close(){
+  return {select,all,preview,shelf:()=>list,resume,materialize,failed:t=>failed.has(t),ready:base=>!closed && list.find(t=>t.ready && t.base===base),close(){
     closed=true;
     unsubscribe();
     unwatch();
