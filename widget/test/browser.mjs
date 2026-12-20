@@ -77,6 +77,12 @@ try {
     page.on('console',m=>{if(m.type()==='error' && !m.text().includes('status of 401'))console.warn(m.text())});
     await page.goto(host+'/'+mode);
     const button=name=>page.getByRole('button',{name,exact:true});
+    if(process.env.STUDIO_SHELF_TEST==='1'){
+      const {checkShelf}=await import('./studio-shelf.mjs');
+      await checkShelf({page,context,origin,button,post,password,mode,dock,userCache,conf,tmp});
+      await context.close();
+      continue;
+    }
     const shot=async name=>{if(artifacts)await page.screenshot({path:join(artifacts,mode+'-'+name+'.png')});};
     const launcher=button('选择图标主题').locator('img');
     assert.equal(await launcher.evaluate(async i=>{await i.decode();return i.naturalWidth;}),256);

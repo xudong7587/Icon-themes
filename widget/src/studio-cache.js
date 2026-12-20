@@ -40,7 +40,7 @@ export async function readStudio(cache,key) {
       if(typeof profile!=='string' || !/^[a-f0-9]{32}$/.test(profile) || item.profile!==profile)return;
       return {kind:'studio-ref-v1',profile,afterWrite:value.afterWrite};
     }
-    if(item?.kind==='studio')await owner(cache,item);
+    if(item?.kind==='studio' || item?.kind==='studio-shelf')await owner(cache,item);
     return value;
   });
 }
@@ -48,7 +48,7 @@ export async function readStudio(cache,key) {
 export async function saveStudio(cache,key,value) {
   return ordered(async()=>{
     const item=choice(value);
-    if(item?.kind==='studio')await owner(cache,item);
+    if(item?.kind==='studio' || item?.kind==='studio-shelf')await owner(cache,item);
     await cache.set(key,value);
   });
 }

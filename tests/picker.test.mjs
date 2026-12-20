@@ -523,3 +523,31 @@ test('iOS4 已改的默认图标跨重启保留，预览、共享选图和跟随
   assert.deepEqual(await catalog({theme,revision}),initial);
   assert.equal((await compact(restored)).icons[0].src,before);
 });
+
+test('Docker 写入仅发送到同一审批浏览器、面板和配对，乱序旧回执不能覆盖新批次',async t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  let write=100;
+  const origin='https://panel.example',profile='1'.repeat(32);
+  const picker=createPicker({lastWrite:()=>write},db,()=>1,()=>10,[origin,'https://other.example']);
+  async function pair(browser,profile){
+    const request=await picker('pair',{});
+    await picker('approve',request,{browser});
+    return (await picker('exchange',{...request,origin,profile})).token;
+  }
+  const first=await pair('first',profile),other=await pair('other','2'.repeat(32));
+  const status=(session,data={origin,profile})=>picker('status',data,null,session);
+  const a={theme:1,write},b={theme:2,write:101};
+  assert.equal(picker.deliver('unpaired',a),false);
+  assert.ok(picker.deliver('first',a));
+  assert.deepEqual((await status(first)).activation,a);
+  assert.equal((await status(first,{origin:'https://other.example',profile})).activation,undefined);
+  assert.equal((await status(first,{origin,profile:'2'.repeat(32)})).activation,undefined);
+  assert.equal((await status(other)).activation,undefined);
+  write=101;
+  assert.ok(picker.deliver('first',b));
+  assert.equal(picker.deliver('first',a),false);
+  assert.deepEqual((await status(first)).activation,b);
+  await picker('unpair',{},null,first);
+  assert.equal(picker.deliver('first',b),false);
+});

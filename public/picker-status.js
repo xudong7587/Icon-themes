@@ -44,7 +44,10 @@ window.addEventListener('message',async function receive(event){
         if(active())Object.assign(reply,result);
         else reply.unpaired=true;
       }
-    }else if(token && !sync)reply.write=(await call('status',{})).write;
+    }else if(token && !sync){
+      const {write,activation}=await call('status',{origin:event.origin,profile:profile.slice(1)});
+      if(active())Object.assign(reply,{write,activation});
+    }
     if(token && sync){
       const request={id:data.id,revision:data.revision,origin:event.origin,profile:profile.slice(1)};
       if(data.defaults?.length)request.defaults=data.defaults;

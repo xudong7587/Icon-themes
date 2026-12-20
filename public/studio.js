@@ -179,7 +179,7 @@ async function applyGalleryTheme(scope,theme,progress,label){
     show('已应用 '+(++n)+' / '+entries.length,n,entries.length);
    }
   }else if(!result.applied)throw Error('主题应用未完成，请重试');
-  show('已应用 · '+(result.individual?Object.keys(stored.icons).length:Object.keys(result.applied).length)+' 个图标'+(scope==='sun'?'，刷新 SunPanel 查看':''),1,1);
+  show('已应用 · '+(result.individual?Object.keys(stored.icons).length:Object.keys(result.applied).length)+' 个图标'+(scope==='sun'?(result.overlay==='pending'?'，底图已写入，等待配对面板同步':result.overlay==='unpaired'?'，底图已写入，请用本浏览器配对后重试同步':'，底图已写入，请刷新面板并重试同步'):''),1,1);
  }finally{polling=false}
 }
 async function themes(openId){

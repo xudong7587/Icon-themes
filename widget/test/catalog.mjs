@@ -83,7 +83,7 @@ async function checkAccountCatalog(page,origin,account,red,blue,owner,change){
       const url=new URL(req.url());
       if(url.origin!==origin)return;
       requests.push(url.pathname);
-      if(url.pathname==='/picker/catalog')authorizations.push(req.headerValue('authorization'));
+      if(url.pathname==='/picker/catalog')authorizations.push(req.headers().authorization);
     });
     const cache=await mockUserCache(tab,host,node);
     cache.set('builtin-theme-v1','sun-macos');

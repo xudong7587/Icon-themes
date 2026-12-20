@@ -324,7 +324,7 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
   db.prepare('INSERT OR REPLACE INTO theme_small_cache VALUES(?,?)').run(master,small);
   return small;
  }
- async function action(op,d,makeSmall){
+ async function action(op,d,makeSmall,onWrite){
   if(op==='referenceIcons')return referenceIcons(d.theme);
   if(op==='themeChanges'){
    checkUpdates();
@@ -507,12 +507,14 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    changes.forEach(i=>busy.add(i.id));
    const progress={key:d.key,prepared:0,total:changes.length};application=progress;
    try{
+    const receipt={};
     const changed=nas?await local.applyMany(await Promise.all(changes.map(i=>
       nasArtwork(i.ref,i.image,exact?icons[i.id]:normalized(icons[i.id])||icons[i.id]))),
-      count=>{progress.prepared=count}):await applyCards(changes);
+      count=>{progress.prepared=count}):await applyCards(changes,false,receipt);
     if(!Array.isArray(changed)||changed.some(ref=>typeof ref!=='string'))throw Error('NAS 同步服务需要更新');
     const update=db.prepare('UPDATE items SET image=? WHERE id=?'),audit=db.prepare('INSERT INTO icon_apply_log VALUES(?,?,?,?,?)');
     db.exec('BEGIN');try{for(const i of changes){update.run(i.image,i.id);audit.run(Date.now(),i.ref,i.title,i.image,changed.includes(i.ref)?'主题切换 · 复用文件':'已是当前图标')}db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+    if(!nas && receipt.write)onWrite?.({...receipt,theme:theme.id,revision:createHash('sha256').update(theme.icons).digest('hex')});
     return {applied:Object.fromEntries(changes.map(i=>[i.id,i.image])),changed:changed.length};
    }finally{changes.forEach(i=>busy.delete(i.id))}
   }
@@ -574,7 +576,11 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    else if(d.png)id=checkedIcon(id).small;
    if(!picture(id))throw Error('请先选择图标');
    if(nas)await local.applyMany([await nasArtwork(item.ref,id,masterFor(id))]);
-   else await applyCards([{ref:item.ref,image:id}],true);
+   else {
+    const receipt={};
+    await applyCards([{ref:item.ref,image:id}],true,receipt);
+    if(receipt.write)onWrite?.({...receipt,item:item.id,image:id});
+   }
    db.prepare('UPDATE items SET image=? WHERE id=?').run(id,item.id);return {image:id};
   }finally{busy.delete(item.id)}
  }
@@ -663,7 +669,21 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
   const smallBytes=await destination(id);
   return {ref,id,smallBytes,bytes:master===id?smallBytes:await destination(master)};
  }
- async function applyCards(changes,single=false){
+ // Single-project writes accumulate by stable item ID in a dedicated,
+ // owner-scoped theme. Never select an existing theme by display name.
+ function writtenProject({owner,item,image}){
+  const row=db.prepare("SELECT id,icons FROM themes WHERE json_valid(editor) AND json_extract(editor,'$.overlayOwner')=?").get(owner);
+  const icons=JSON.stringify({...JSON.parse(row?.icons||'{}'),[item]:image});
+  let theme=row?.id;
+  if(row)db.prepare('UPDATE themes SET icons=? WHERE id=?').run(icons,theme);
+  else {
+   let name='已替换图标',n=1;
+   while(db.prepare('SELECT 1 FROM themes WHERE name=?').get(name))name='已替换图标 '+(++n);
+   theme=Number(db.prepare('INSERT INTO themes(name,icons,editor) VALUES(?,?,?)').run(name,icons,JSON.stringify({setLayout:1,overlayOwner:owner})).lastInsertRowid);
+  }
+  return {theme,revision:createHash('sha256').update(icons).digest('hex')};
+ }
+ async function applyCards(changes,single=false,receipt={}){
   const outgoing=new Map();
   for(const {image} of changes){
    if(!webpReceipt.get(image)||outgoing.has(image))continue;
@@ -673,13 +693,15 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
   const write=Math.max(Date.now(),lastWrite()+1);
   const changed=bridge({token:get('token'),operation:'apply',write,single,select:cards=>{
    const mapped=bindings(cards);
+   receipt.hashes=[...new Set(changes.map(c=>outgoing.get(c.image)?.image||c.image))];
+   receipt.owner=createHash('sha256').update(JSON.stringify([get('url'),cards[0]?.ref.split(':')[1]])).digest('hex');
    return changes.flatMap(change=>{
     const targets=mapped.get(change.ref);
     if(!targets?.length)throw Error('没有匹配的 SunPanel 卡片，请先同步应用列表');
     return targets.map(target=>({target,ref:change.ref,...(outgoing.get(change.image)??{image:change.image})}));
    });
   }});
-  if(changed.length)set('sunWrite',String(write));
+  if(changed.length){set('sunWrite',String(write));receipt.write=write}
   return changed;
  }
  const receiptsFor=db.prepare('SELECT slug FROM catalog_installs WHERE theme=?');
@@ -738,5 +760,5 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    WHERE f.session=? AND f.context=? AND f.grant_hash=? AND f.expires>?`).get(session,context,grant,Date.now());
   if(row)return {id:row.id,name:row.name,icons:JSON.parse(row.icons)};
  }
- return {action,picture,draftImage,smallFor,pickerBase,libraryVariants:shared?.variants,libraryVariant:shared?.variant,pickerDefaults,pickerThemes,pickerItems,lastWrite,forgetPicker,followPicker,followingPicker,close:()=>{if(styles!==db)styles.close();db.close()}};
+ return {writtenProject,action,picture,draftImage,smallFor,pickerBase,libraryVariants:shared?.variants,libraryVariant:shared?.variant,pickerDefaults,pickerThemes,pickerItems,lastWrite,forgetPicker,followPicker,followingPicker,close:()=>{if(styles!==db)styles.close();db.close()}};
 }

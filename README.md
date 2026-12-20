@@ -4,7 +4,7 @@
 
 在自己的 Docker 主机上管理 SunPanel 和绿联 NAS 图标。装好即可预览、下载和使用内置图稿。连接设备后，工作室会列出缺少图标的应用。需要新图时，你可以按每套主题原有的提示词分别生成。
 
-[工作室 1.4.4](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.4) · [微应用 1.8.3 标准版](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/sunny-icon-themes-1.8.3.zip) · [微应用安装说明](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
+[工作室 1.4.5](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.5) · [微应用 1.8.7 标准版](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-themes-1.8.7.zip) · [微应用安装说明](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
 
 微应用标准包约 1.91 MB（1,906,369 字节）。安装后添加小部件，七套主题各有 48 枚图标可离线使用。其余官方图标在后台下载。制作了自己的主题，可以直接从[工作室投稿](docs/authors.md)，无需 GitHub 账号。
 
@@ -12,11 +12,11 @@
 
 | 平台 | 首次安装 | 可以在哪些位置使用 |
 | --- | --- | --- |
-| Sun-Panel 微应用 1.8.3 | 内置 7 套各 48 枚，首次运行在后台补齐官方图库，含 SunnyTV、MediaIndex 和主题工作室 | 右侧主题卡片、编辑链接时的「从 Icon-themes 获取」 |
-| Docker 工作室 1.4.4 | 6 套 SunPanel 风格主题各 162 枚，另有「项目原标」137 枚 | 我的主题、主题市场、图标生成 |
+| Sun-Panel 微应用 1.8.7 | 内置 7 套各 48 枚，首次运行在后台补齐官方图库，含 SunnyTV、MediaIndex 和主题工作室 | 右侧主题卡片、编辑链接时的「从 Icon-themes 获取」 |
+| Docker 工作室 1.4.5 | 6 套 SunPanel 风格主题各 162 枚，另有「项目原标」137 枚 | 我的主题、主题市场、图标生成 |
 | 绿联 NAS（按需挂载） | 5 套，每套 62 枚 | 我的主题、图标生成 |
 
-**工作室 1.4.4** 调整了 Dashy、Docker Copilot 和 SongLoft 三枚项目原标的透明留白。「风格库」用各套主题的工作室图标展示风格，可在「我的预设」中删除自建提示词。已有主题和候选图会保留。
+**工作室 1.4.5 和微应用 1.8.7** 支持在图标主题弹卡中自动发现已保存主题。详情见[配对和应用说明](docs/plugin.md)。
 
 **图标跟随当前工作室。** 工作室 1.4.3 和微应用 1.8.3 起，在内置主题中保存的新图会自动用于右侧卡片、「从 Icon-themes 获取」和当前主题。切换容器后跟随新容器，未连接时可使用官方默认图库。
 
@@ -40,14 +40,14 @@
 
 ## 从旧版升级
 
-1. **工作室**　先备份数据卷和配置，按[镜像升级步骤](#升级已有镜像)更新到 1.4.4。保留原来的配置和挂载，已修改、删除或另存的图标不会被内置图覆盖。
-2. **微应用**　已安装 1.8.3 的用户刷新一次导航页即可。更早版本可用[同类型的 1.8.3 安装包](docs/plugin.md#安装和使用)直接升级，保留小部件和配对。
+1. **工作室**　先备份数据卷和配置，按[镜像升级步骤](#升级已有镜像)更新到 1.4.5。保留原来的配置和挂载，已修改、删除或另存的图标不会被内置图覆盖。
+2. **微应用**　已安装 1.8.7 的用户刷新一次导航页即可。更早版本可用[同类型的 1.8.7 安装包](docs/plugin.md#安装和使用)直接升级，保留小部件和配对。
 
 ## 只想给导航页换图标
 
 在现有 Sun-Panel V2 中安装 [Icon-themes](docs/plugin.md) 并添加小部件，就能直接选用内置主题。无需另装工作室、提供 Token 或配置图片 API。点主题卡片上的任一预览图标可全屏浏览，点环形箭头应用主题，只改变当前浏览器内的图标外观。需要设计新图、保存自己的主题或批量写入服务器时，再部署下面的工作室。
 
-1.8.3 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
+1.8.7 标准版默认从右上角的调色板打开。每张子卡片可查看全部图标、拖动排序或应用主题。点顶部三个点打开已配置的工作室。想同时显示网格入口时，在插件设置里打开「显示桌面图标」。请保留小部件，让 Sun-Panel 能在打开首页时加载主题。
 
 添加或编辑项目时，选择「图标风格 → 图片」，在「本地上传」右侧点「从 Icon-themes 获取」。标题可以稍后填写。比如搜「反代」选中 Lucky，再回到 Sun-Panel 保存。以后切换主题，这张卡片会跟着显示新主题的 Lucky。新主题缺少 Lucky 时，保留卡片已保存的图片。
 
@@ -72,12 +72,12 @@
 
 ### 选择主机架构
 
-在运行 Docker 的 Linux 主机上执行 `uname -m`，仅下载对应一行的文件。两种架构共用 [studio.env.example](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/studio.env.example) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/SHA256SUMS)。
+在运行 Docker 的 Linux 主机上执行 `uname -m`，仅下载对应一行的文件。两种架构共用 [studio.env.example](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/studio.env.example) 和 [SHA256SUMS](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/SHA256SUMS)。
 
 | 主机 | 镜像包 | 首次安装配置 | 升级时填写的 `image` |
 | --- | --- | --- | --- |
-| `x86_64` | [Linux AMD64](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/sunny-icon-studio-1.4.4-linux-amd64.tar) | [compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/compose.yaml) | `sunny-icon-studio:1.4.4-public-amd64` |
-| `aarch64` 或 `arm64` | [Linux ARM64](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/sunny-icon-studio-1.4.4-linux-arm64.tar) | [compose.arm64.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/compose.arm64.yaml) | `sunny-icon-studio:1.4.4-public-arm64` |
+| `x86_64` | [Linux AMD64](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-studio-1.4.5-linux-amd64.tar) | [compose.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/compose.yaml) | `sunny-icon-studio:1.4.5-public-amd64` |
+| `aarch64` 或 `arm64` | [Linux ARM64](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-studio-1.4.5-linux-arm64.tar) | [compose.arm64.yaml](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/compose.arm64.yaml) | `sunny-icon-studio:1.4.5-public-arm64` |
 
 把所选文件放到一个新目录。已有部署请先读[数据与恢复](#数据与恢复)。运行以下命令，确认所选文件均校验通过后再导入对应架构的镜像。
 
@@ -88,13 +88,13 @@ sha256sum --ignore-missing -c SHA256SUMS
 **AMD64**
 
 ```sh
-docker load -i sunny-icon-studio-1.4.4-linux-amd64.tar
+docker load -i sunny-icon-studio-1.4.5-linux-amd64.tar
 ```
 
 **ARM64**
 
 ```sh
-docker load -i sunny-icon-studio-1.4.4-linux-arm64.tar
+docker load -i sunny-icon-studio-1.4.5-linux-arm64.tar
 ```
 
 ### 首次安装
@@ -208,7 +208,7 @@ docker compose exec studio cat /data/admin-password
 
 工作室以 UID 1000 运行。**先备份目标数据，在测试环境确认权限和版本兼容性，再连接正式实例。** 没有连接时仍可制作、预览和下载。
 
-使用发行版镜像时，请把所需的 [Sun-Panel 扩展](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/compose.sunpanel.yaml)或[绿联扩展](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.4/compose.ugreen.yaml)放在配套 `compose.yaml` 旁，执行下面的命令时省略 `--build`。
+使用发行版镜像时，请把所需的 [Sun-Panel 扩展](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/compose.sunpanel.yaml)或[绿联扩展](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/compose.ugreen.yaml)放在配套 `compose.yaml` 旁，执行下面的命令时省略 `--build`。
 
 ### Sun-Panel V2
 

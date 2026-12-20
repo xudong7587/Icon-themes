@@ -1,6 +1,6 @@
 # Icon-themes · Sun-Panel 插件
 
-**1.8.3** · [下载发行包](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.3) · [投稿指南](authors.md) · [官方图库](library.md)
+**1.8.7** · [下载发行包](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.5) · [投稿指南](authors.md) · [官方图库](library.md)
 
 标准版和悬浮版均内置 **7 套主题，每套 48 枚必备正选，共 336 枚**。首次添加小部件即可离线预览、搜索和应用 Macos、光感玻璃、iOS4、拟物、磨砂玻璃、新拟态和「项目原标」。首次联网时会在后台补齐 X、SunnyTV、MediaIndex 等其他官方项目和备选图。官方图库无需 Docker、Token、图片 API Key 或工作室账号。绿联主题在工作室中使用。
 
@@ -18,15 +18,15 @@
 
 | 选择一个安装包 | 大小（字节） | 使用方式 |
 | --- | ---: | --- |
-| [sunny-icon-themes-1.8.3.zip](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/sunny-icon-themes-1.8.3.zip) | 1,906,369 | 标准版，添加小部件后从右上角的调色板打开。商店应用 ID 为 `sunny-icon-themes`。 |
-| [sunny-icon-themes-dock-1.8.3.zip](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.3/sunny-icon-themes-dock-1.8.3.zip) | 1,905,927 | 悬浮版，仅供本地安装。添加小部件后点右下角调色板按钮。 |
+| [sunny-icon-themes-1.8.7.zip](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-themes-1.8.7.zip) | 1,906,369 | 标准版，添加小部件后从右上角的调色板打开。商店应用 ID 为 `sunny-icon-themes`。 |
+| [sunny-icon-themes-dock-1.8.7.zip](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-themes-dock-1.8.7.zip) | 1,905,927 | 悬浮版，仅供本地安装。添加小部件后点右下角调色板按钮。 |
 
 <details>
-<summary>核对 1.8.3 安装包的 SHA-256</summary>
+<summary>核对 1.8.7 安装包的 SHA-256</summary>
 
 ```text
-6b2f3068273b281ab0c3588d2bbd891de2abd127907a8d5aa3fef0e826eabf56  sunny-icon-themes-1.8.3.zip
-cd3874400acb075eda1ec41d8792d9b99160b993d473d892686e2349e114dd76  sunny-icon-themes-dock-1.8.3.zip
+0c565828e98f9b1918e627f4b8d25baf8bf355d58a6f69731af19394f98814df  sunny-icon-themes-1.8.7.zip
+da81bcc67f186d5d8e58b8a78874e2be64317932945845c32cf2063d966c0e0f  sunny-icon-themes-dock-1.8.7.zip
 ```
 
 </details>
@@ -127,7 +127,7 @@ cd3874400acb075eda1ec41d8792d9b99160b993d473d892686e2349e114dd76  sunny-icon-the
 
 小部件启动时优先读取本机选择，恢复缓存后按页面需要解码图标。首次同步时，后台还会校验下载的整套图像。内置图标就绪后先显示，工作室补图通过校验后再更新对应项目。没有匹配、选用原生备选或图片损坏的卡片显示保存的图片。原始卡片节点、网格、宽卡文字和配对记录保持不变。
 
-Sun-Panel 2.0.2 可能先绘制卡片，随后才加载微应用。使用本机主题时，要覆盖这段时间，可在升级到 1.8.3 后备份 Sun-Panel 的 `conf/custom/index.js`，把 [first-paint.js](../widget/host/first-paint.js) 的完整内容追加到末尾一次。保留已有的自定义代码，刷新确认生效。脚本只在本页普通链接的图标位置生效，不读取账号、链接或本机缓存。小部件接手后即释放，若小部件缺失，卡片出现 3 秒后自动放行。移除插件时一并删掉该段脚本。
+Sun-Panel 2.0.2 可能先绘制卡片，随后才加载微应用。使用本机主题时，要覆盖这段时间，可在升级到 1.8.7 后备份 Sun-Panel 的 `conf/custom/index.js`，把 [first-paint.js](../widget/host/first-paint.js) 的完整内容追加到末尾一次。保留已有的自定义代码，刷新确认生效。脚本只在本页普通链接的图标位置生效，不读取账号、链接或本机缓存。小部件接手后即释放，若小部件缺失，卡片出现 3 秒后自动放行。移除插件时一并删掉该段脚本。
 
 ### 本地模式的范围
 
@@ -217,3 +217,13 @@ npm --prefix widget run test:ui
 依据[官方打包发布流程](https://doc.sun-panel.top/zh_cn/micro_app_dev/publish.html)，维护者注册开发者，使用测试实例验证后，从[微应用商店](https://appstore.sun-panel.top/)提交**标准版 ZIP**审核。商店说明应区分本地显示与可选的工作室连接，附安装说明及不含私有数据的截图。[官方权限声明](https://doc.sun-panel.top/zh_cn/micro_app_dev/permission.html)中请说明 `iframe` 用于连接工作室、`dataNode` 用于同账号的非公开只读授权、`network` 用于访问默认图库和社区目录。联网只放行 `icon-themes.dunn.fun` 和官方图库备用地址 `raw.githubusercontent.com`。只上传插件 ZIP，勿上传环境变量文件、数据库、密钥或带个人地址的配置。商店审核发布后，再用普通用户身份搜索应用并核对版本。
 
 从工作室 1.1.9 起，在完整工作室中写回 SunPanel 时会复用旧版主题的小图。缺少小图时，工作室会从已有 PNG 在本地生成 256 × 256 小图，无需先在工作室应用主题，也不会请求绘图服务。原图损坏时会显示需要处理的图标名称，修好后再试即可。
+
+## 工作室 1.4.5 和微应用 1.8.7
+
+打开图标主题时先显示当前用户的本机缓存，再从已配对工作室更新列表。保存新主题后可直接在弹卡中找到，点击应用只切换显示，不改写 Sun-Panel 原图。素材按需读取，暂时断线时保留已缓存的主题。
+
+从工作室明确写入 Sun-Panel 后，已授权的目标浏览器会同步应用对应主题。旧配对如需启用这项联动，请从目标面板重新连接一次自己的工作室。浏览器未连接时请查看同步状态，底图写入与显示同步分别确认。
+
+首屏优先恢复本机主题，缺图时显示原图。若宿主先于插件绘制，仍可能短暂显示原图。
+
+升级前请备份数据卷和配置。选择对应架构的 Studio TAR 和 Compose 文件，沿用原挂载和项目名。微应用使用同类型 ZIP 原位升级，标准版与 Dock 版二选一。下载校验见 SHA256SUMS。

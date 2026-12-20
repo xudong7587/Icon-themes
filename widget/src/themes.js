@@ -322,7 +322,7 @@ export class StudioPanel {
       clearTimeout(this.connectionTimer);
       this.responded = true;
       this.ready = event.data.paired === true;
-      if(this.ready && enabled){this.inventory?.close();this.inventory=undefined;}
+
       rememberPair(this.cache,this.studio,this.profile,this.ready?event.data.write:undefined,this.reader)
         .then(()=>{if(!this.destroyed && this.ready)this.inventory?.resume()});
       if (!this.ready) this.overview=false;
@@ -558,10 +558,10 @@ export class StudioPanel {
   draw() {
     // The built-in library is also a catalog reader, regardless of which
     // source supplies the current dashboard skin. Stop polling when hidden.
-    if(this.libraryPanel && (this.local || this.ready) && !this.settings && !this.market && !this.fallback){
+    if(this.libraryPanel && !this.settings && !this.market){
       this.inventory??=watchCatalog(this.cache,themes,registry,()=>{
         if(!this.destroyed && this.inventory)this.draw();
-      },undefined,this.reader);
+      },undefined,this.reader,true);
     }else if(this.inventory){
       this.inventory.close();
       this.inventory=undefined;

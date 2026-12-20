@@ -8,7 +8,7 @@ import {mergeProjects,watchCatalog} from './studio-catalog.js';
 import {privateTheme,adoptedKeys} from './private-theme.js';
 import {artworkLookup,revisedAlternate} from './chooser-state.js';
 import {readIconBinding,readStudioIcon} from '../../scripts/catalog-binding.mjs';
-import {onStudioChange,watchStudioWrites} from './studio-writes.js';
+import {onStudioChange,watchStudioWrites,readCatalog,pairedStudio} from './studio-writes.js';
 import {readStudio,saveStudio,StudioChanged} from './studio-cache.js';
 export const themes = __LOCAL_THEMES__;
 let artworkKey=artworkLookup(themes),adopted=adoptedKeys(registry),stopLibrary;
@@ -35,13 +35,21 @@ function beginRestore(){
     rememberVisible();
     return;
   }
-  const style=document.createElement('style');
-  style.textContent=nativeIcon+'{opacity:0!important;transition:none!important}';
-  document.head.append(style);
-  // Take over from the optional pre-Vue host snippet in the same task.
+  // The SDK preference is asynchronous. Leave unrelated cards visible,
+  // even while a slow user cache is resolving. Only reserve icon slots
+  // with a known binding or a title recognized by the local registry.
+  const candidates=[];
+  for(const {icon,binding,legacy,name} of nativeCards()){
+    if(!binding && !legacy && !(name && lookupService(registry,name)))continue;
+    icon.toggleAttribute(waiting,true);
+    candidates.push(icon);
+  }
   host?.remove();
-  const timer=setTimeout(()=>{style.remove();rememberVisible()},5000);
-  startup=()=>{clearTimeout(timer);style.remove()};
+  function release(){
+    for(const icon of candidates)if(!pending.has(icon))icon.removeAttribute(waiting);
+  }
+  const timer=setTimeout(()=>{release();rememberVisible()},350);
+  startup=()=>{clearTimeout(timer);release()};
 }
 // Sun-Panel rounds both the square card and its icon wrapper. On wide
 // cards the icon itself is rounded, and the outer card also contains text.
@@ -164,6 +172,12 @@ async function readTheme(value,cache) {
     if(/^sun-private-[a-f0-9]{32}$/.test(value))return {id:value,items:[],remote:true};
     return findTheme(value);
   }
+  if(value?.kind==='studio-shelf'){
+    const {studio,profile}=await cache.get('panel-v2');
+    const theme=await privateTheme(value.payload,studio,profile,registry,value.keys);
+    if(theme.id!==value.id)return;
+    return {...theme,remote:value.payload.id,ready:true,snapshot:value};
+  }
   if(value?.kind!=='studio')return restore(value,themes);
   const settings=await cache.get('panel-v2');
   if(!settings?.studio || !settings.profile)return;
@@ -188,7 +202,7 @@ function* nativeCards() {
     if (icons.length !== 1) continue;
     const raw=icons[0].querySelector('img')?.getAttribute('src');
     const src=raw?.startsWith(location.origin+'/uploads/') ? raw.slice(location.origin.length) : raw;
-    const name=names?.textContent.trim(),studio=readStudioIcon(src);
+    const name=names?.textContent.trim() || box.getAttribute('data-spt-icon-caption')?.trim(),studio=readStudioIcon(src);
     const binding=studio ? (studio.key ? {key:studio.key} : undefined) : readIconBinding(src);
     yield {box,icon:icons[0],name,src,binding,studio,legacy:binding ? undefined : artworkKey(src)};
   }
@@ -242,6 +256,10 @@ async function prepare(row,alternate=false){
     if(loaded)return image;
   }catch{ /* Keep the native artwork for this card. */ }
   finally{clearTimeout(timer)}
+}
+function loadImage(asset){
+  asset.load??=prepare(asset.row,asset.alternate).then(image=>{asset.image=image});
+  return asset.load;
 }
 function repaint() {
   if (!current) return;
@@ -302,8 +320,7 @@ function repaint() {
       icon.toggleAttribute(waiting,true);
       pending.add(icon);
     }
-    asset.load??=prepare(asset.row,asset.alternate).then(image=>{asset.image=image});
-    loads.add(asset.load);
+    loads.add(loadImage(asset));
   }
   for(const icon of pending)if(!next.has(icon)){
     revealed.add(icon);
@@ -316,29 +333,45 @@ function repaint() {
   candidates=list;
   if(changed)notify();
 
-  // A switch or background sync must never clear the previous stylesheet
-  // between frames. Publish all replacements and release originals together.
-  Promise.all(loads).then(()=>{
+  function paint(icon,key){
     if(serial!==generation)return;
-    if(replaceSheet){
-      replaceSheet=false;
-      sheet?.remove();
-      sheet=document.createElement('style');
-      document.head.append(sheet);
-    }
-    for(const [icon,key] of next){
-      const asset=assets.get(key);
-      if(!asset.image){next.delete(icon);continue}
+    const asset=assets.get(key);
+    if(asset.image){
       if(!asset.published){
         const src=asset.image.src.replace(/["\\\n\r]/g,encodeURIComponent);
         const selector=nativeIcon+'['+marker+'="'+key+'"]';
         try{
           sheet.sheet.insertRule(selector+'{background:transparent url("'+src+'") center / contain no-repeat!important}');
           asset.published=true;
-        }catch{next.delete(icon);continue}
+        }catch{ /* Keep the native image. */ }
       }
-      if(icon.getAttribute(marker)!==key)icon.setAttribute(marker,key);
+      if(asset.published){
+        if(icon.getAttribute(marker)!==key)icon.setAttribute(marker,key);
+        painted.add(icon);
+      }
     }
+    if(!asset.published){next.delete(icon);revealed.add(icon)}
+    icon.removeAttribute(waiting);
+    pending.delete(icon);
+  }
+  function resetSheet(){
+    if(!replaceSheet)return;
+    replaceSheet=false;
+    sheet?.remove();
+    sheet=document.createElement('style');
+    document.head.append(sheet);
+  }
+  // During startup paint each ready icon without waiting for network misses.
+  // During a switch keep the previous stylesheet until the replacement is ready.
+  if(!painted.size){
+    resetSheet();
+    for(const [icon,key] of next)assets.get(key).load.then(()=>paint(icon,key));
+    return;
+  }
+  Promise.all(loads).then(()=>{
+    if(serial!==generation)return;
+    resetSheet();
+    for(const [icon,key] of next)paint(icon,key);
     for(const icon of painted)if(!next.has(icon))icon.removeAttribute(marker);
     painted.clear();
     for(const icon of next.keys())painted.add(icon);
@@ -365,10 +398,15 @@ function watchSelection(theme) {
       previous=undefined;
       return;
     }
+    if(!base && active?.snapshot && active.id===match.id && active.revision===match.revision)return;
     const next=reader.select(match);
     if(!next.ready || next===previous)return;
     previous=next;
     if(base && !next.projects.length && active===base)return;
+    if(!base && active?.snapshot && next.snapshot){
+      const value=afterWrite?{afterWrite,choice:next.snapshot}:next.snapshot;
+      void saveStudio(api.localCache.user,cacheKey,value).catch(()=>{ /* Keep the last offline copy. */ });
+    }
     install(base?{...base,items:next.items}:next,{result:overrides},afterWrite,true);
   },undefined,api?.dataNode?.user);
   extension=reader;
@@ -404,7 +442,7 @@ function install(theme,choices,baseline=0,refresh=false,observe=true) {
       }else assets.set(row.key,{row});
     }
     watcher=new MutationObserver(repaint);
-    for(const main of document.querySelectorAll('.sun-main'))watcher.observe(main,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['src']});
+    for(const main of document.querySelectorAll('.sun-main'))watcher.observe(main,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['src','data-spt-icon-caption']});
     repaint();
     if(observe && !refresh && !theme.saved)watchSelection(theme);
   }else{
@@ -415,6 +453,34 @@ function install(theme,choices,baseline=0,refresh=false,observe=true) {
   }
   startup?.();startup=undefined;
   notify();
+}
+// Match a committed native URL on this dashboard as well as the exact
+// Studio pairing. A shared catalog reader can never trigger this path.
+async function activateWrite(cache,command,status,signal,latest){
+  const {studio,profile}=status,{theme:id,revision,write,hashes}=command;
+  const stamp=version;
+  const matches=()=>Array.isArray(hashes) && [...nativeCards()].some(({studio:icon})=>
+    icon?.write===write && hashes.includes(icon.hash));
+  if(!matches())return;
+  const catalog=await readCatalog(cache,status,{},signal);
+  const entry=catalog?.themes?.find(t=>t.id===id && t.revision===revision);
+  if(!entry || signal.aborted || stamp!==version)return;
+  const base=findTheme(entry.base);
+  let theme=base;
+  if(!base){
+    const data=await readCatalog(cache,status,{theme:id,revision,known:[]},signal);
+    if(!data?.items?.length || signal.aborted || stamp!==version)return;
+    const keys=data.items.map(i=>i.key);
+    const payload={id,name:entry.name,revision,items:data.items.map(({name,src})=>({name,src}))};
+    theme=await privateTheme(payload,studio,profile,registry,keys);
+    theme.remote=id;
+    theme.ready=true;
+    theme.snapshot={kind:'studio-shelf',id:theme.id,keys,payload};
+  }
+  // The user may have switched skins or another write may have committed
+  // during any page of the image transfer. Recheck before persisting.
+  if(!await latest() || stamp!==version || !matches())return;
+  await changeTheme(theme.id,cache,theme);
 }
 export async function changeTheme(id,cache,community,observe=true,inventory) {
   const theme = findTheme(id) || ((community?.saved || community?.remote && community.ready) && community.id===id ? community : undefined);
@@ -430,8 +496,12 @@ export async function changeTheme(id,cache,community,observe=true,inventory) {
   let stored=true;
   try {
     if (!cache) throw Error();
-    const choice=theme?.saved || id;
+    const choice=theme?.saved || theme?.snapshot || id;
     await saveStudio(cache,cacheKey,choice && baseline ? {afterWrite:baseline,choice} : choice);
+    if(baseline && !stale()){
+      const pair=await pairedStudio(cache);
+      if(pair && !stale())await cache.set('studio-applied-write-v1',{studio:pair.studio,profile:pair.profile,write:baseline});
+    }
   } catch(error){
     if(error instanceof StudioChanged)throw error;
     stored=false;
@@ -447,8 +517,8 @@ export function attachCard(card) {
   if (clients.has(card)) return;
   clients.add(card);
   if (clients.size !== 1) return;
-  beginRestore();
   showFullIcons();
+  beginRestore();
   stopLibrary=maintainLibrary(card.spCtx?.api,Boolean(__MARKET_REPO__),baseline,themes,registry,()=>{
     artworkKey=artworkLookup(themes);
     adopted=adoptedKeys(registry);
@@ -480,7 +550,8 @@ export function attachCard(card) {
     const baseline=afterWrite;
     await saveStudio(cache,cacheKey,baseline?{afterWrite:baseline,choice:next.saved}:next.saved);
     if(await valid() && active===previous && version===stamp)install(next,{result:overrides},baseline);
-  },id=>findTheme(id)?.items.map(item=>item.key),card.spCtx?.api?.dataNode?.user);
+  },id=>findTheme(id)?.items.map(item=>item.key),card.spCtx?.api?.dataNode?.user,
+    (...args)=>activateWrite(cache,...args));
   readStudio(cache,cacheKey).then(async saved=>{
     if(!saved || version!==started || !clients.size)return;
     const baseline=Number.isSafeInteger(saved.afterWrite)?saved.afterWrite:0;
@@ -501,6 +572,7 @@ export function attachCard(card) {
     }
   }).catch(()=>{}).finally(()=>{
     if(version===started){startup?.();startup=undefined;rememberVisible()}
+    if(clients.size && latestWrite())stopChecking?.refresh()
   });
 }
 export function detachCard(card) {

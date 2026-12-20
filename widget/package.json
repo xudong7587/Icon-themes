@@ -3,7 +3,7 @@
   "license": "GPL-3.0-only",
   "private": true,
   "type": "module",
-  "version": "1.8.3",
+  "version": "1.8.7",
   "scripts": {
     "pack": "node build.mjs",
     "test": "node build.mjs --offline && node --test test/*.test.mjs",

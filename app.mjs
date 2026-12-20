@@ -180,7 +180,7 @@ http.createServer(async(req,res)=>{
     delete data.since;
    }
    const stamp=catalogStamp;
-   const result=await picker(route.slice(8),data,auth,bearer);
+   const result=await picker(route.slice(8),data,auth && {browser:digest(token)},bearer);
    if(result.unauthorized)return send(401,result);
    if(route==='/picker/install')catalogChanged();
    return send(200,inventory?{...result,stamp}:result);
@@ -216,7 +216,19 @@ http.createServer(async(req,res)=>{
   if((route==='/settings/nas'||route.startsWith('/nas/'))&&!nasAvailable())return send(404,{});
   if(route==='/settings/nas')return send(200,nas.configure(data.enabled));
   const match=route.match(/^\/(nas|sun)\/([a-zA-Z]+)$/);if(!match)return send(404,{});
-  const result=await stores[match[1]].action(match[2],data);
+  let receipt;
+  const result=await stores[match[1]].action(match[2],data,undefined,write=>{receipt=write});
+  if(receipt && match[1]==='sun'){
+   result.overlay='retry';
+   try{
+    if(receipt.write===sun.lastWrite()){
+     const {write,hashes}=receipt;
+     const {theme,revision}=receipt.item?sun.writtenProject(receipt):receipt;
+     catalogChanged();
+     result.overlay=picker.deliver(digest(token),{write,hashes,theme,revision})?'pending':'unpaired';
+    }
+   }catch{ /* A committed native write must never be reported as rolled back. */ }
+  }
   if(route==='/sun/market'&&data.slug===undefined&&cloud?.unlimited)result.downloadUnlimited=true;
   if(route==='/sun/openTheme'){
    const slug=sun.pickerBase(data.theme);

@@ -201,7 +201,7 @@ async function openIconPage(local){
   const master=draft.choice===-1?prefix+'-asset/'+draft.theme:draft.choice===-2?draft.picked:(await sheetChoices(prefix+'-draft/'+draft.file))[draft.choice].toDataURL('image/png');
   const img=await iconCanvas(master);
   const result=await sunCall('apply',{id:item.id,master:img.toDataURL('image/png')});
-  item.image=result.image;delete item.master;preview();status.textContent=result.skipped?'已是当前图标，已跳过':scope==='sun'?'已应用，刷新 SunPanel 查看':'已应用'});
+  item.image=result.image;delete item.master;preview();status.textContent=result.skipped?'已是当前图标，已跳过':scope==='sun'?(result.overlay==='pending'?'底图已写入，等待配对面板同步':'底图已写入，请确认本浏览器配对后重试同步'):'已应用'});
  const reset=()=>{draft.file=null;draft.choice=null;delete draft.theme;delete draft.picked;status.textContent='';remember(item.id,draft);paint()};
  const generateButton=action('生成',()=>generate(!!draft.file));
  const refControl=references?switchFor('参考现有图标',item.id):null;

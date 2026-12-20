@@ -1,5 +1,5 @@
 import {onLibraryChange} from './default-library.js';
-import {catalogAccess,onStudioChange,readCatalog} from './studio-writes.js';
+import {catalogAccess,onStudioChange,readCatalog,studioSettings} from './studio-writes.js';
 import {editorItems,studioIdentifier,withAlternatives} from './private-theme.js';
 
 // A Studio installation of a bundled theme occupies that theme's slot.
@@ -67,7 +67,8 @@ export function supplement(theme,catalog,bundledKeys){
 
 // Downloads are scoped to the visible picker. The SDK node authorizes
 // reading the inventory only. It never stores or applies a dashboard theme.
-export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) {
+export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node,shelf=false) {
+  const cacheKey='studio-shelf-v1';
   let files,known,bundledKeys;
   function indexLocal(){
     files=new Set(bundled.flatMap(t=>t.items.filter(i=>!i.thumb).map(item=>item.file)));
@@ -97,6 +98,9 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
       // Re-evaluate both the local preference and the shared reader after
       // every long poll. Two containers may have identical theme revisions.
       const account=await catalogAccess(cache,node);
+      // The visible pairing frame is already probing a new address. Only
+      // open a second, hidden shelf reader after this profile is verified.
+      if(shelf && account && !account.grant && !(await studioSettings(cache)).status)return;
       if(job.signal.aborted)return;
       if(pair && (!account || pair.studio!==account.studio || pair.profile!==account.profile || pair.grant!==account.grant))clear();
       if(closed || job.signal.aborted)return;
@@ -104,6 +108,18 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
       if(!pair){
         pair=account;
         report('checking');
+      }
+      // Cache only the account-scoped manifest. Never persist a shared
+      // reader grant, and never use a cached catalog for a different pair.
+      if(shelf && !signature && !list.length){
+        try{
+          const saved=await cache?.get(cacheKey);
+          if(job.signal.aborted)return;
+          if(saved?.studio===pair.studio && saved.profile===pair.profile && saved.shared===!!pair.grant){
+            list=inventory(saved.themes,pair,bundled);
+            publish(list);
+          }
+        }catch{ /* A stale SDK entry must not block the live request. */ }
       }
       const since=stamp;
       stamp=undefined; // After a timeout, ask for an immediate snapshot.
@@ -124,13 +140,18 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
           return {...t,pictures:old.pictures};
         });
         signature=next;
+        if(shelf && cache){
+          const {studio,profile}=pair;
+          const themes=updated.map(({remote:id,name,revision,base})=>({id,name,revision,base}));
+          void Promise.resolve().then(()=>cache.set(cacheKey,{studio,profile,shared:!!pair.grant,themes})).catch(()=>{});
+        }
         for(const [theme,request] of loading)if(!list.includes(theme))request.abort();
       }
       if(typeof result.stamp==='string' && /^[a-f0-9]{24}$/.test(result.stamp)){
         stamp=result.stamp;
         delay=100; // Studio holds the next request until a save or timeout.
       }
-      failed.clear();
+      if(!shelf)failed.clear();
       report(pair.grant?'shared':pair.share?'localOnly':'ready');
       publish(list);
       pump();
@@ -146,15 +167,31 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
   }
   function pump(){
     if(closed || !pair || document.hidden)return;
-    const first=list.find(t=>t.id===preferred || t.base===preferred);
+    const first=preferred && list.find(t=>t.id===preferred || t.base===preferred);
     // Don't open an iframe for every theme at once on mobile.
     for(const theme of [first,...(scan?list:[])]){
       if(loading.size>=2)break;
       if(!theme || theme.ready || loading.has(theme) || failed.has(theme))continue;
       if(theme.indexed && !full && theme!==first)continue;
-      const job=new AbortController();
-      loading.set(theme,job);
-      void load(theme,job);
+      start(theme);
+    }
+  }
+  function start(theme){
+    const job=new AbortController();
+    loading.set(theme,job);
+    job.done=load(theme,job);
+    return job;
+  }
+  // One explicit click may bypass the two background downloads. Join an
+  // existing transfer and never resolve a click against a newer revision.
+  async function materialize(theme){
+    if(closed || !pair || !list.includes(theme))return;
+    if(theme.ready)return theme;
+    failed.delete(theme);
+    const job=loading.get(theme) || start(theme);
+    await job.done;
+    if(!closed && !job.signal.aborted){
+      return list.find(t=>t.id===theme.id && t.revision===theme.revision && t.ready);
     }
   }
   function select(theme,previous){
@@ -193,9 +230,13 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
       const local=bundled.find(t=>t.id===base);
       // Searching for an extra icon should not fetch every standard PNG
       // of a large custom backup. Fetch that set only on explicit selection.
-      const indexed=!local && !full && preferred!==theme.id;
+      const indexed=!shelf && !local && !full && preferred!==theme.id;
       const defaults=indexed?[...bundledKeys]:local?.items.filter(i=>!i.thumb).map(item=>item.key);
-      const result=await readCatalog(cache,pair,{theme:remote,revision,defaults,known:[...known,...reuse.keys()].slice(0,4096)},job.signal,node);
+      // A paired custom selection must survive a cold start before the
+      // independent cloud library has restored its own cached WebPs.
+      const snapshotEligible=!local && !indexed && !pair.grant && (shelf || !scan);
+      const available=snapshotEligible?[...reuse.keys()]:[...known,...reuse.keys()];
+      const result=await readCatalog(cache,pair,{theme:remote,revision,defaults,known:available.slice(0,4096)},job.signal,node);
       if(job.signal.aborted)return;
       if(result?.unpaired){
         poll?.abort();
@@ -213,7 +254,7 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
       const rows=result.items.map(({name,hash,src})=>{
         if(typeof hash!=='string' || !/^[a-f0-9]{64}$/.test(hash))throw Error();
         const file='icons/'+hash+'.webp';
-        if(files.has(file))return {name,src:file};
+        if(!snapshotEligible && files.has(file))return {name,src:file};
         const png=reuse.get(hash)||src;
         if(!png?.startsWith('data:image/png;base64,'))throw Error();
         pictures.set(hash,png);
@@ -228,7 +269,11 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
         // override a known service. Require the actual catalog key.
         return {...item,owner:theme.id,...(local && row.revised===true && row.key===item.key?{revised:true}:{})};
       });
-      const complete={...theme,indexed,ready:!indexed,projects,pictures,items:mergeProjects(local,projects)};
+      const snapshot=snapshotEligible ? {
+        kind:'studio-shelf',id:theme.id,keys:result.items.map(row=>row.key),
+        payload:{id:remote,name:theme.name,revision,items:rows}
+      }:undefined;
+      const complete={...theme,snapshot,indexed,ready:!indexed,projects,pictures,items:mergeProjects(local,projects)};
       list=list.map(t=>t===theme?complete:t);
       publish(list);
     }catch{
@@ -267,7 +312,7 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node) 
   void check();
   for(const event of ['focus','online'])window.addEventListener(event,resume);
   document.addEventListener('visibilitychange',resume);
-  return {select,all,resume,ready:base=>!closed && list.find(t=>t.ready && t.base===base),close(){
+  return {select,all,shelf:()=>list,resume,materialize,failed:t=>failed.has(t),ready:base=>!closed && list.find(t=>t.ready && t.base===base),close(){
     closed=true;
     unsubscribe();
     unwatch();

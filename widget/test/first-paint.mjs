@@ -78,14 +78,14 @@ try {
     page.setDefaultTimeout(8000);
     await page.addInitScript(fixture,marker);
     const delay=new Map([first,second].map(file=>[base+'/'+file,Promise.withResolvers()]));
-    let fail=false,host=false,moduleGate;
+    let fail=false,host=false,moduleGate,disabled=false;
     await context.route('**/*',async route=>{
       const url=route.request().url();
       if(new URL(url).origin!==origin){errors.push('unexpected network request');return route.abort()}
       if(host && url===base){
         const response=await route.fetch();
         const body=(await response.text()).replace('<main', '<body><script>window.withBoot=true;'+boot+'</script><main');
-        return route.fulfill({response,body});
+        return route.fulfill({response,body:disabled ? body.replace(/<script type="module">[\s\S]*?<\/script>/,'') : body});
       }
       if(moduleGate && url===base+'.js')await moduleGate.promise;
       if(fail && url===base+'/'+second)return route.abort();
@@ -102,6 +102,9 @@ try {
     try {
       await Promise.all([page.waitForRequest(base+'/'+first),page.goto(base,{waitUntil:'domcontentloaded'})]);
       assert.deepEqual(await frames(),['empty'],'native artwork escaped during startup');
+      // A delayed matched card cannot hold back a ready sibling or a gap.
+      await page.locator('#wide .item-icon['+marker+'="lucky"]').waitFor({state:'attached'});
+      assert.equal(await page.locator('#unmatched .item-icon').evaluate(i=>getComputedStyle(i).opacity),'1');
       delay.get(base+'/'+first).resolve();
       await until(state(first));
       await button('选择图标主题').click();
@@ -137,6 +140,11 @@ try {
         assert.deepEqual(await frames(),expired?['empty','native',state(second)]:['empty',state(second)]);
         assert.equal(await page.locator('#sunny-icon-start').count(),0);
       }
+      disabled=true;
+      await page.reload();
+      await until('native');
+      assert.deepEqual(await frames(),['empty','native']);
+      assert.ok(await page.evaluate(()=>window.intact()));
       assert.deepEqual(errors,[]);
       console.log('PASS',dock?'dock':'standard','startup, single-layer switch, failed image fallback and native DOM');
     } finally {

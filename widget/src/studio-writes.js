@@ -210,7 +210,7 @@ export async function readCatalog(cache,pair,params,signal,node){
   if(!cancelled())return reply;
 }
 
-export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys,node) {
+export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys,node,activate) {
   if(!cache)return;
   let disposed=false,away=false,inFlight,registration;
   function register(){
@@ -228,7 +228,7 @@ export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys,n
   });
   async function check(returning=false){
     const previous=current(),follow=previous?.saved?.follow;
-    if(disposed || !idle() || (!returning && (!follow || inFlight)))return;
+    if(disposed || !idle() || (!returning && (inFlight || (!activate && !follow))))return;
     // A foreground change supersedes an old poll. Only one check may
     // publish artwork or reload a dashboard for a new server-side write.
     inFlight?.abort();
@@ -249,15 +249,38 @@ export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys,n
         if(!Number.isSafeInteger(write) || write<=status.write)return false;
         if(await valid()){
           await cache.set(statusKey,{...status,write});
+          if(compatible() && write===latestWrite()){
+            status.write=write;
+            return false;
+          }
           if(compatible() && write>latestWrite())location.reload();
         }
         return true;
       }
       if(!compatible())return;
-      if(returning){
-        const live=[...panels][0]?.frame;
-        const result=await frameRequest(studio,profile,'picker-check',live,signal);
-        if(!result || await newer(result.write))return;
+      if(returning || activate){
+        const read=()=>frameRequest(studio,profile,'picker-check',null,signal);
+        const result=await read();
+        if(!result)return;
+        const command=result.activation;
+        // Periodic delivery polling must never reload unrelated dashboards.
+        // Preserve the legacy foreground check for older Studio installations.
+        if(!command && !returning && !follow)return;
+        if(await newer(result.write))return;
+        if(activate && command && command.write===result.write && result.write===latestWrite() &&
+          Number.isSafeInteger(command.theme) && command.theme>0 && /^[a-f0-9]{64}$/.test(command.revision)){
+          const consumed=await cache.get('studio-applied-write-v1');
+          if(consumed?.studio!==studio || consumed.profile!==profile || consumed.write<command.write){
+            const latest=async()=>{
+              if(!await valid())return false;
+              const next=(await read())?.activation;
+              return next?.write===command.write && next.theme===command.theme &&
+                next.revision===command.revision && latestWrite()===command.write && await valid();
+            };
+            await activate(command,status,signal,latest);
+            return;
+          }
+        }
       }
       if(!follow || !matches(previous.source,status) || !compatible())return;
       const request={type:'picker-sync',id:follow.id,revision:previous.revision};
@@ -274,8 +297,8 @@ export function watchStudioWrites(cache,latestWrite,current,update,defaultKeys,n
     if(away && idle()){away=false;void check(true)}
   };
   const visibility=()=>document.hidden?leave():focus();
-  const refresh=()=>{if(current()?.saved?.follow)void check()};
-  const reconnect=()=>{register();if(current()?.saved?.follow)void check(true)};
+  const refresh=()=>{if(activate || current()?.saved?.follow)void check()};
+  const reconnect=()=>{register();if(activate || current()?.saved?.follow)void check(true)};
   const timer=setInterval(refresh,5000);
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('blur',leave);

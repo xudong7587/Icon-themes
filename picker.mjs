@@ -71,6 +71,15 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
     CREATE TABLE IF NOT EXISTS picker_catalog_grants (
       session TEXT PRIMARY KEY REFERENCES picker_sessions(id) ON DELETE CASCADE,
       context TEXT NOT NULL, grant_hash TEXT UNIQUE)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS picker_delivery(
+    browser TEXT PRIMARY KEY, session TEXT UNIQUE, context TEXT NOT NULL, command TEXT)`);
+  // Only the same authenticated Studio browser that approved the pairing
+  // can address it. The user node and shared readers cannot receive writes.
+  function deliver(browser,command){
+    if(!browser || command.write!==sun.lastWrite())return false;
+    return !!db.prepare(`UPDATE picker_delivery SET command=? WHERE browser=? AND session IN
+      (SELECT id FROM picker_sessions WHERE expires>? AND revision=?)`).run(JSON.stringify(command),browser,Date.now(),scope()).changes;
+  }
   // A previous pairing did not grant catalog installs. Require a fresh approval.
   const scope = () => 'market-v1:' + sessionRevision();
   const context = data => identifier(data.profile) && allowedOrigins.includes(data.origin)
@@ -160,6 +169,7 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
     if (route === 'approve') {
       if (!auth || !valid) throw Error('请登录工作室并从小组件重新连接');
       item.approved = true;
+      item.browser=auth.browser;
       return {};
     }
     if (route === 'exchange') {
@@ -172,6 +182,7 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
       const session=hash(token);
       db.prepare('INSERT INTO picker_sessions VALUES(?,?,?)').run(session, now + lifetime()*86400000, scope());
       if(binding)db.prepare('INSERT INTO picker_catalog_grants(session,context) VALUES(?,?)').run(session,binding);
+      if(binding && item.browser)db.prepare('INSERT OR REPLACE INTO picker_delivery VALUES(?,?,?,NULL)').run(item.browser,session,binding);
       return {token};
     }
     const session=bearer && hash(bearer);
@@ -194,7 +205,12 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
       return {};
     }
     if (route === 'market' || route === 'install' || route === 'coverage') return sun.action(route, data);
-    if (route === 'status') return {write:sun.lastWrite()};
+    if (route === 'status'){
+      const write=sun.lastWrite(),binding=context(data);
+      const row=binding && db.prepare('SELECT command FROM picker_delivery WHERE session=? AND context=?').get(session,binding);
+      const activation=row?.command && JSON.parse(row.command);
+      return activation?.write===write?{write,activation}:{write};
+    }
     if (route === 'list') return {themes: data?.withBase===true ? sun.pickerThemes(true) : await sun.action('pickerThemes', {}),write:sun.lastWrite()};
     if (route === 'apply') {
       if (busy) throw Error('主题正在应用，请稍后重试');
@@ -281,5 +297,5 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
     return {...(sync?{write,theme:{id:saved.id,name:saved.name,revision}}:{}),
       ...(local?{revision}:{}),...(withKeys?{keys:batch.map(i=>i.key??null)}:{}),total:rows.length,icons};
   }
-  return Object.assign(picker,{canReadCatalog});
+  return Object.assign(picker,{canReadCatalog,deliver});
 }
