@@ -115,7 +115,20 @@ export async function preview(t,network,cache){
 // author's page costs no downloads. The separate Apply action obtains art.
 export function observePreviews(panel) {
   panel.observerCards?.disconnect();
-  if(!enabled || !panel.market || panel.detail || !panel.community?.length)return;
+  if(!enabled || panel.detail)return;
+  if(!panel.market){
+    const cards=panel.root.querySelectorAll('[data-installed-preview]');
+    if(!cards.length)return;
+    panel.observerCards=new IntersectionObserver((entries,observer)=>{
+      if(panel.destroyed || panel.market || panel.observerCards!==observer)return;
+      for(const {target,isIntersecting} of entries){
+        if(isIntersecting && target.isConnected)panel.downloads.preview(target.dataset.installedPreview);
+      }
+    },{root:panel.root.querySelector('.books'),rootMargin:'100px 0px'});
+    for(const card of cards)panel.observerCards.observe(card);
+    return;
+  }
+  if(!panel.community?.length)return;
   panel.observerCards=new IntersectionObserver(entries=>{
     for(const item of entries){
       if(!item.isIntersecting)continue;
@@ -256,7 +269,26 @@ export function communityShelf(cache,node,builtins,draw){
     queue=queue.then(()=>save(theme)).catch(()=>false);
     return queue;
   }
-  async function load(row){
+  // A shelf record is metadata only. Resolve visible rows from this user's
+  // validated cache or private node, never from the public download API.
+  const pending=new Map(),failed=new Set();
+  function load(row){
+    if(!pending.has(row.sha)){
+      failed.delete(row.sha);
+      const job=readPack(row).catch(error=>{
+        failed.add(row.sha);
+        throw error;
+      }).finally(()=>pending.delete(row.sha));
+      pending.set(row.sha,job);
+    }
+    return pending.get(row.sha);
+  }
+  function preview(sha){
+    const row=list.find(r=>r.sha===sha);
+    if(!row || pending.has(sha) || failed.has(sha) || ready.has(sha))return;
+    void load(row).then(draw,draw);
+  }
+  async function readPack(row){
     if(ready.has(row.sha))return ready.get(row.sha);
     let saved;
     try{
@@ -301,7 +333,7 @@ export function communityShelf(cache,node,builtins,draw){
       }catch{}
     }
   }
-  return {start,remember,migrate,load,
+  return {start,remember,migrate,load,preview,
     async find(t){
       await started;
       const match=()=>list.find(r=>r.id===t.id && t.version===r.version);
@@ -310,5 +342,8 @@ export function communityShelf(cache,node,builtins,draw){
       }
       return match();
     },
-    entries:()=>list.map(r=>ready.get(r.sha)||{...r,installedRow:r,items:[]})};
+    entries:active=>list.map(r=>{
+      if(active?.saved?.data && active.id===r.id && active.version===r.version && active.items?.length)return active;
+      return ready.get(r.sha)||{...r,installedRow:r,failed:failed.has(r.sha),items:[]};
+    })};
 }

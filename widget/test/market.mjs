@@ -244,9 +244,28 @@ try{
         }else{
           await installed.waitFor();
           assert.equal(await installed.getAttribute('aria-pressed'),'false');
+          // A second browser only knows the shared index. No click or
+          // public download should be necessary for the grid to appear.
+          const sample=device.getByRole('button',{name:'预览 晴屿',exact:true});
+          async function checkSample(){
+            await sample.scrollIntoViewIfNeeded();
+            await sample.locator('img').nth(11).waitFor({state:'attached'});
+            assert.equal(await sample.count(),1);
+            assert.equal(await sample.locator('img').evaluateAll(async images=>{
+              await Promise.all(images.slice(0,12).map(i=>i.decode()));
+              return images.slice(0,12).filter(i=>i.naturalWidth===256).length;
+            }),12);
+            assert.equal(downloads(),3);
+          }
+          await checkSample();
+          assert.equal(await installed.getAttribute('aria-pressed'),'false');
           await installed.click();
           await device.locator('['+marker+']').first().waitFor({state:'attached'});
           assert.equal(local.get('community-v1:'+entry.id).icons.length,48);
+          await device.reload();
+          await device.getByRole('button',{name:'选择图标主题',exact:true}).click();
+          await checkSample();
+          await device.locator('.use[aria-label="应用 晴屿"][aria-pressed=true]').waitFor();
           assert.equal(downloads(),3);
         }
       }finally{await fresh.close()}
