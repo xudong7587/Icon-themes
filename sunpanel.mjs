@@ -20,6 +20,18 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
  CREATE TABLE IF NOT EXISTS images(id TEXT PRIMARY KEY,mime TEXT,bytes BLOB);
  CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY,title TEXT,ref TEXT UNIQUE,image TEXT);
  CREATE TABLE IF NOT EXISTS themes(id INTEGER PRIMARY KEY,name TEXT,icons TEXT);`);
+ // Keep the random identity independent of titles, content revisions and
+ // reusable SQLite row IDs. Every insert (including Save As) starts fresh.
+ db.exec(`CREATE TABLE IF NOT EXISTS theme_identity(
+   theme INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, market TEXT);
+   CREATE TRIGGER IF NOT EXISTS theme_identity_create AFTER INSERT ON themes BEGIN
+    INSERT OR REPLACE INTO theme_identity(theme,code) VALUES(new.id,'sun-'||lower(hex(randomblob(12))));
+   END;
+   CREATE TRIGGER IF NOT EXISTS theme_identity_remove AFTER DELETE ON themes BEGIN
+    DELETE FROM theme_identity WHERE theme=old.id;
+   END;
+   INSERT INTO theme_identity(theme,code) SELECT id,'sun-'||lower(hex(randomblob(12))) FROM themes
+     WHERE NOT EXISTS(SELECT 1 FROM theme_identity WHERE theme=themes.id);`);
  // A deleted theme's integer ID can be reused. Revoke its grants in the
  // same transaction, including when the theme is deleted outside the picker.
  if(!nas)db.exec(`CREATE TABLE IF NOT EXISTS picker_follows(
@@ -713,9 +725,19 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
   const slug=pickerBase(theme);
   return packaged.find(t=>t.id===slug)?.icons;
  }
+ function themeCode(id){
+  const row=db.prepare('SELECT code,market FROM theme_identity WHERE theme=?').get(id);
+  if(!row)throw Error('主题已删除');
+  return row.market||row.code;
+ }
+ function linkMarket(id,expected,market){
+  if(!/^sun-[a-f0-9]{24}$/.test(market)||market===expected)return;
+  db.prepare('UPDATE theme_identity SET market=? WHERE theme=? AND coalesce(market,code)=?').run(market,id,expected);
+ }
  function pickerThemes(withBase=false){
-  const rows=orderThemes(db.prepare('SELECT id,name,icons FROM themes ORDER BY id DESC').all());
-  return rows.map(({id,name,icons})=>({id,name,revision:createHash('sha256').update(icons).digest('hex'),
+  const rows=orderThemes(db.prepare(`SELECT t.id,t.name,t.icons,coalesce(i.market,i.code) AS themeCode
+    FROM themes t JOIN theme_identity i ON i.theme=t.id ORDER BY t.id DESC`).all());
+  return rows.map(({id,name,icons,themeCode})=>({id,name,themeCode,revision:createHash('sha256').update(icons).digest('hex'),
    ...(withBase?{base:pickerBase(id)}:{})}));
  }
  // Resolve the same thumbnail order as smallFor in a single read. Saves
@@ -760,5 +782,5 @@ export function sunPanel(dir,generate,local,bridge,credentials,sheets,cloud){
    WHERE f.session=? AND f.context=? AND f.grant_hash=? AND f.expires>?`).get(session,context,grant,Date.now());
   if(row)return {id:row.id,name:row.name,icons:JSON.parse(row.icons)};
  }
- return {writtenProject,action,picture,draftImage,smallFor,pickerBase,libraryVariants:shared?.variants,libraryVariant:shared?.variant,pickerDefaults,pickerThemes,pickerItems,lastWrite,forgetPicker,followPicker,followingPicker,close:()=>{if(styles!==db)styles.close();db.close()}};
+ return {themeCode,linkMarket,writtenProject,action,picture,draftImage,smallFor,pickerBase,libraryVariants:shared?.variants,libraryVariant:shared?.variant,pickerDefaults,pickerThemes,pickerItems,lastWrite,forgetPicker,followPicker,followingPicker,close:()=>{if(styles!==db)styles.close();db.close()}};
 }

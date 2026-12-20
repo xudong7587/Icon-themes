@@ -50,6 +50,8 @@ export function openStore(dataDir,ownerHash,now){
       id TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id),
       revision INTEGER NOT NULL, published INTEGER, downloads INTEGER NOT NULL DEFAULT 0
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS issued_ids(id TEXT PRIMARY KEY) STRICT;
+    INSERT OR IGNORE INTO issued_ids SELECT id FROM themes;
     CREATE INDEX IF NOT EXISTS by_owner ON themes(owner);
     CREATE TABLE IF NOT EXISTS versions(
       id TEXT NOT NULL REFERENCES themes(id) ON DELETE CASCADE, version INTEGER NOT NULL,
@@ -195,7 +197,7 @@ export function openStore(dataDir,ownerHash,now){
       return {user:userView(authenticated(hash))};
     });
   }
-  function submit(hash,ip,{name,description,replaceId,boards},icons,image){
+  function submit(hash,ip,{name,description,replaceId,boards,themeCode},icons,image){
     const body=JSON.stringify(icons);
     const preview=JSON.stringify(icons.slice(0,4).map(({key,preview})=>({key,preview})));
     const size=Buffer.byteLength(body)+Buffer.byteLength(preview)+(boards?boards.cover.length+boards.sheet.length:0);
@@ -203,13 +205,15 @@ export function openStore(dataDir,ownerHash,now){
       const user=authenticated(hash);
       eligible(user,ip,replaceId,!!image);
       saveAvatar(user.id,image);
-      const id=replaceId || 'sun-'+randomBytes(12).toString('hex');
+      const id=replaceId || themeCode || 'sun-'+randomBytes(12).toString('hex');
       if(replaceId){
         // In-flight replacements may supersede only the unpublished draft.
         run("DELETE FROM versions WHERE id=? AND status!='approved'",id);
         run('UPDATE themes SET revision=revision+1 WHERE id=?',id);
       }else{
         check(get('SELECT count(*) AS n FROM themes').n<2000,'主题容量已满',503,'CAPACITY');
+        check(run('INSERT OR IGNORE INTO issued_ids VALUES(?)',id).changes===1,
+          '主题编号已使用，请更新原投稿或另存为新主题',409,'THEME_EXISTS');
         run('INSERT INTO themes(id,owner,revision) VALUES(?,?,1)',id,user.id);
       }
       check(get('SELECT coalesce(sum(bytes),0) AS n FROM packages').n+size<=1024**3,

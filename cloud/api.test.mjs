@@ -364,7 +364,7 @@ test('challenge is authenticated, short-lived and tied to account and address, i
   const attempt=(id,answer='11',actor=a,ip=ip1)=>raw('submit',actor,theme,ip,
     {'x-icon-challenge':id,'x-icon-answer':answer});
   const first=await issue();
-  assert.deepEqual(Object.keys(first).sort(),['boards','expiresAt','id','image']);
+  assert.deepEqual(Object.keys(first).sort(),['boards','expiresAt','id','image','themeCode']);
   assert.equal(first.expiresAt,'2026-12-20T16:02:58.000Z');
   assert.match(first.id,/^[a-f0-9]{32}$/);
   const image=Buffer.from(first.image,'base64');

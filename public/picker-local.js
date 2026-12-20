@@ -55,8 +55,8 @@ export async function editorCatalog(request,context,token,active,call) {
   if(request.theme===undefined){
     const {themes,stamp}=await read({since:request.since});
     const safe=[];
-    for(const {id,name,revision,base} of themes){
-      try {safe.push({id,name:localName(name,80,token),revision,base})}
+    for(const {id,name,revision,base,themeCode} of themes){
+      try {safe.push({id,name:localName(name,80,token),revision,base,...(/^sun-[a-f0-9]{24}$/.test(themeCode)?{themeCode}:{})})}
       catch {} // An invalid label must not hide unrelated themes.
     }
     return {themes:safe,stamp};

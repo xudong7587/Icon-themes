@@ -109,7 +109,9 @@ test('容器身份和稿件从登记到审核、预览、下载、删除完整�
   const post=calls.find(c=>c.path==='/submit'),body=post.body;
   assert.equal(post.challenge,task.id);assert.equal(post.answer,'11');
   assert.ok(calls.filter(c=>c.path!=='/submit').every(c=>!c.challenge&&!c.answer));
-  assert.deepEqual(Object.keys(body).sort(),['avatar','boards','description','icons','name']);
+  assert.deepEqual(Object.keys(body).sort(),['avatar','boards','description','icons','name','themeCode']);
+  assert.equal(body.themeCode,sun.themeCode(theme));
+  assert.equal(entry.id,body.themeCode);
   checkedWebp(body.boards.cover,768,192);
   checkedWebp(body.boards.sheet,576,432);
   assert.equal((await fetch(endpoint+'/sheet/'+entry.id)).status,404);
@@ -126,6 +128,7 @@ test('容器身份和稿件从登记到审核、预览、下载、删除完整�
   assert.equal(detail.entries[0].kind,'sheet');assert.ok(samples.every(i=>i.src.startsWith('data:image/webp;base64,')));
   assert.equal(calls.some(c=>c.path.startsWith('/download/')),false);
   const [first,second]=await Promise.all([sun.action('install',{slug:cloud.slug}),sun.action('install',{slug:cloud.slug})]);
+  assert.equal(sun.themeCode(first.id),entry.id);
   assert.equal(first.id,second.id);assert.notEqual(first.id,theme);
   assert.equal(calls.filter(c=>c.path.startsWith('/download/')).length,1);
   assert.equal(Object.keys((await sun.action('openTheme',{theme:first.id})).icons).length,162);

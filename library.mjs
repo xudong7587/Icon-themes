@@ -127,6 +127,11 @@ export function library({db,nas,storeFile,picture,items,cloud,bundles=catalog(),
   // Match receipts, never names or insertion order. Leave personal themes
   // newest first, and preserve the NAS shelf's existing order.
   const receipts=db.prepare('SELECT slug,theme FROM catalog_installs WHERE theme IS NOT NULL');
+  if(!nas && db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='theme_identity'").get()){
+    db.exec(`UPDATE theme_identity SET market=(SELECT substr(slug,7) FROM catalog_installs
+      WHERE catalog_installs.theme=theme_identity.theme AND slug LIKE 'cloud:sun-%')
+      WHERE market IS NULL AND theme IN (SELECT theme FROM catalog_installs WHERE slug LIKE 'cloud:sun-%')`);
+  }
   function orderThemes(rows){
     if(nas)return rows;
     const ranks=new Map(receipts.all().map(r=>[r.theme,sunThemeOrder.indexOf(r.slug)]));
@@ -206,6 +211,8 @@ export function library({db,nas,storeFile,picture,items,cloud,bundles=catalog(),
       const id=legacy?.id??Number(db.prepare('INSERT INTO themes(name,icons,editor) VALUES(?,?,?)')
         .run(name,JSON.stringify(icons),JSON.stringify({style:t.style,setLayout:1,details})).lastInsertRowid);
       db.prepare('INSERT OR REPLACE INTO catalog_installs VALUES(?,?,?)').run(t.id,t.version,id);
+      if(t.cloud && /^cloud:sun-[a-f0-9]{24}$/.test(t.id))
+        db.prepare('UPDATE theme_identity SET market=? WHERE theme=?').run(t.id.slice(6),id);
       additions?.installed(t,id);
       if(reviewed){
         // Record the upstream artwork, never infer previous keys from a user's

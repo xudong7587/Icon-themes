@@ -158,7 +158,7 @@ export function createMarket({dataDir,ownerToken,ownerHash,trustProxy=false,now=
     if(action==='challenge'){
       const user=store.authenticated(hash);
       store.eligible(user,ip,undefined,true);
-      return {...captcha.issue(user,ip),boards:1};
+      return {...captcha.issue(user,ip),boards:1,themeCode:1};
     }
     if(action==='available'){
       const params=new URLSearchParams(query);

@@ -8,6 +8,7 @@ import {guard} from 'lit/directives/guard.js';
 import {themes,appliedTheme,changeTheme,unmatchedCards,projectAliases} from './local-theme.js';
 import {matchView,toggleMatches} from './chooser.js';
 import {enabled,download,example,registry} from './community.js';
+import {distinctThemes} from './studio-catalog.js';
 import {rankIcons} from './recommend.js';
 
 const fold = t => t.normalize('NFKC').toLowerCase().trim().replace(/[\s._·‐‑–—-]/gu,'');
@@ -124,15 +125,15 @@ export function gallery(panel) {
   const inventory=panel.inventory?.shelf() || [];
   const local=panel.market?themes:panel.order.list(themes);
   const creator=panel.market && panel.author?.creator;
-  const entries=creator?panel.community.filter(t=>t.creator.id===creator.id):panel.market?[...themes.filter(t=>t.items.some(i=>!i.thumb)),...(panel.community||[])]:[
+  const entries=creator?panel.community.filter(t=>t.creator.id===creator.id):panel.market?[...themes.filter(t=>t.items.some(i=>!i.thumb)),...(panel.community||[])]:distinctThemes([
     ...local.map(t=>{
-      const version=inventory.find(r=>r.base===t.id && r.ready);
-      return version?{...t,items:version.items}:t;
+      const version=inventory.find(r=>r.base===t.id);
+      return version?{...t,themeCode:version.themeCode,items:version.ready?version.items:t.items}:t;
     }),
     ...panel.downloads.entries(),
     ...inventory.filter(t=>!t.base).map(t=>!t.ready && selected?.id===t.id && selected.revision===t.revision && selected.items.length
       ? {...t,ready:true,items:selected.items} : t)
-  ].filter(t=>t.installedRow || t.remote || t.items.some(i=>!i.thumb));
+  ].filter(t=>t.installedRow || t.remote || t.items.some(i=>!i.thumb)),selected?.base||selected?.id,panel.detail?.id,t=>panel.inventory?.failed(t));
   const query=fold(panel.query || '');
   const update=(name,value)=>{
     panel[name]=value;panel.draw();

@@ -329,7 +329,9 @@ test('配对选图目录包含新保存的测试电台和另存的主题，按�
   const {id}=await sun.action('copyTheme',{theme,name:'新主题',version:saved.version,style:'私有风格',
     rows:{[item]:{image:saved.icons[item],description:'私有说明'}}});
   const added=(await catalog()).themes.find(t=>t.id===id);
-  assert.deepEqual(added,{id,name:'新主题',revision:added.revision,base:''});
+  assert.match(added.themeCode,/^sun-[a-f0-9]{24}$/);
+  assert.notEqual(added.themeCode,sun.themeCode(theme));
+  assert.deepEqual(added,{id,name:'新主题',revision:added.revision,base:'',themeCode:sun.themeCode(id)});
   const selected={theme:id,revision:added.revision};
   assert.deepEqual(await catalog(selected),{items:[items.at(-1)]});
   assert.deepEqual(await catalog({...selected,indices:[0]}),{icons:[icons[0]]});

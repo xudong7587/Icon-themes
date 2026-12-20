@@ -56,7 +56,7 @@ export function studioCloud({dir,config,saveConfig,env=process.env,transport=fet
   if(root!==marketAPI&&!/^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}\/api\/v1$/.test(root))
     throw Error('市场服务地址无效');
   const token=credential(dir,env.STUDIO_MARKET_TOKEN_FILE);
-  let supportsBoards=false;
+  let supportsBoards=false,supportsCode=false;
   let user,registering,conflict=false,issue='',uploading=false,editing=false;
   async function call(route,payload,authorized=true,proof){
     const headers={Accept:'application/json'};
@@ -168,8 +168,9 @@ export function studioCloud({dir,config,saveConfig,env=process.env,transport=fet
     if(op==='draft')return submissionDraft(sun,data.theme);
     if(!user)throw Error('请先登记用户名');
     if(op==='challenge'){
-      const {id,image,expiresAt,boards}=await call('/challenge');
+      const {id,image,expiresAt,boards,themeCode}=await call('/challenge');
       supportsBoards=boards===1;
+      supportsCode=themeCode===1;
       if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id)||typeof image!=='string'||image.length>65536||
         !/^[a-zA-Z0-9+/]+={0,2}$/.test(image)||!Number.isFinite(Date.parse(expiresAt)))throw Error('验证码无效，请换一张');
       const png=Buffer.from(image,'base64');
@@ -191,8 +192,15 @@ export function studioCloud({dir,config,saveConfig,env=process.env,transport=fet
         if(typeof data.challengeId!=='string'||!/^[a-f0-9]{32}$/.test(data.challengeId)||
           typeof data.answer!=='string'||!/^\d{1,2}$/.test(data.answer))throw Error('请输入算式结果');
         const proof={id:data.challengeId,answer:String(Number(data.answer))};
+        const identity=sun.themeCode(data.theme);
         const icons=await submissionImages(sun,data.theme,data.version);
-        return await call('/submit',{name,description,icons,boards:supportsBoards?await marketBoards(icons):undefined,avatar:author.avatar,replaceId},true,proof);
+        if(sun.themeCode(data.theme)!==identity)throw Error('主题已变化，请重新选择');
+        const response=await call('/submit',{name,description,icons,themeCode:supportsCode?identity:undefined,
+          boards:supportsBoards?await marketBoards(icons):undefined,avatar:author.avatar,replaceId},true,proof);
+        // Legacy servers assign their own IDs. An explicit replacement also
+        // retains its original listing ID and download history.
+        if(response.entry?.id)sun.linkMarket(data.theme,identity,response.entry.id);
+        return response;
       }finally{uploading=false}
     }
     throw Error('未知的市场操作');

@@ -115,7 +115,7 @@ export async function validateBoards(boards){
 }
 
 export function submission(data){
-  fields(data,['name','description','icons'],['replaceId','avatar','boards']);
+  fields(data,['name','description','icons'],['replaceId','avatar','boards','themeCode']);
   const name=plain(data.name,40),description=plain(data.description,200);
   if(Object.hasOwn(data,'replaceId'))themeId(data.replaceId);
   check(Array.isArray(data.icons) && data.icons.length>=required.length && data.icons.length<=200,
@@ -128,7 +128,7 @@ export function submission(data){
     return {key:icon.key,image:staticImage(icon.image,256),preview:staticImage(icon.preview,64)};
   });
   check(required.every(key=>seen.has(key)),'主题缺少必备项目');
-  return {name,description,replaceId:data.replaceId,icons};
+  return {name,description,replaceId:data.replaceId,themeCode:data.themeCode===undefined?undefined:themeId(data.themeCode),icons};
 }
 
 export async function sanitize(input,active){

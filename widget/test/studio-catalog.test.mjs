@@ -188,3 +188,16 @@ test('内置、已改和新增项目混排时保留原始序号，仅下载缺�
   assert.equal(data.items[1].revised,true);
   assert.equal(data.items[2].revised,undefined);
 });
+
+test('同编号才合并，保留正在使用的来源、离线副本和同名不同作品',async()=>{
+  const {distinctThemes}=await import('../src/studio-catalog.js');
+  const id='sun-'+'a'.repeat(24);
+  const a={id,name:'柔光',entry:{},saved:{}},b={id:'local',remote:11,name:'改名',themeCode:id};
+  const c={...b,id:'copy',themeCode:'sun-'+'b'.repeat(24),name:a.name};
+  assert.deepEqual(distinctThemes([a,b,c]),[b,c]);
+  assert.deepEqual(distinctThemes([a,b,c],id),[a,c]);
+  assert.deepEqual(distinctThemes([a,b,c],b.id),[b,c]);
+  assert.deepEqual(distinctThemes([a,b],null,null,()=>true),[a]);
+  assert.deepEqual(distinctThemes([a,{...b,themeCode:undefined}]).length,2);
+  assert.deepEqual(distinctThemes([a]),[a]);
+});

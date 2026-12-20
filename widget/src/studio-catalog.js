@@ -2,6 +2,20 @@ import {onLibraryChange} from './default-library.js';
 import {catalogAccess,onStudioChange,readCatalog,studioSettings} from './studio-writes.js';
 import {editorItems,studioIdentifier,withAlternatives} from './private-theme.js';
 
+// Merge only presentation. Keep the two source records and the user's
+// explicit selection intact if Studio disconnects or the market updates.
+export function distinctThemes(rows,active,detail,failed=()=>false){
+  const groups=new Map();
+  const score=t=>t.id===detail?6:t.id===active?5:t.remote&&!failed(t)?4:t.saved?3:t.installedRow?2:t.remote?1:4;
+  for(const row of rows){
+    const code=row.themeCode || ((row.entry || row.installedRow) && row.id);
+    const key=/^sun-[a-f0-9]{24}$/.test(code)?code:row.id;
+    const old=groups.get(key);
+    if(!old || score(row)>score(old))groups.set(key,row);
+  }
+  return [...groups.values()];
+}
+
 // A Studio installation of a bundled theme occupies that theme's slot.
 // A copy or a custom theme with the same display name has its own identity.
 export function editorChoices(bundled,current,catalog) {
@@ -11,9 +25,9 @@ export function editorChoices(bundled,current,catalog) {
   for(const theme of bundled)if(!covered.has(theme.id) && available(theme))options.push(theme);
   if(current && available(current)){
     const active=options.find(t=>t.id===current.id) || options.find(t=>t.base===current.id);
-    return [active||current,...options.filter(t=>t!==active && t.id!==current.base)];
+    return distinctThemes([active||current,...options.filter(t=>t!==active && t.id!==current.base)],current.id);
   }
-  return options;
+  return distinctThemes(options);
 }
 
 export function findChoice(choices,id){
@@ -23,12 +37,13 @@ export function findChoice(choices,id){
 
 function inventory(themes,pair,bundled) {
   const seen=new Set();
-  return themes.map(({id,name,revision,base})=>{
+  return themes.map(({id,name,revision,base,themeCode})=>{
     if(!Number.isSafeInteger(id) || id<1 || seen.has(id) || typeof name!=='string' ||
       !name.trim() || name.length>80 || typeof revision!=='string' || !/^[a-f0-9]{64}$/.test(revision))throw Error();
     seen.add(id);
     const local=bundled.find(t=>t.id===base);
     return {id:studioIdentifier(pair.studio,pair.profile,id),remote:id,name,revision,
+      themeCode:/^sun-[a-f0-9]{24}$/.test(themeCode)?themeCode:undefined,
       base:local?.id,items:local?.items||[]};
   });
 }
@@ -133,7 +148,7 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node,s
         // Keep unrelated completed and in-flight themes. A superseded revision
         // cannot publish into a newer snapshot or overwrite a manual choice.
         list=updated.map(t=>{
-          const old=list.find(r=>r.id===t.id && r.base===t.base);
+          const old=list.find(r=>r.id===t.id && r.base===t.base && r.themeCode===t.themeCode);
           if(!old)return t;
           if(old.revision===t.revision && old.name===t.name)return old;
           // Only reuse validated bytes by hash, never the old key mapping.
@@ -142,7 +157,7 @@ export function watchCatalog(cache,bundled,registry,publish,report=()=>{},node,s
         signature=next;
         if(shelf && cache){
           const {studio,profile}=pair;
-          const themes=updated.map(({remote:id,name,revision,base})=>({id,name,revision,base}));
+          const themes=updated.map(({remote:id,name,revision,base,themeCode})=>({id,name,revision,base,themeCode}));
           void Promise.resolve().then(()=>cache.set(cacheKey,{studio,profile,shared:!!pair.grant,themes})).catch(()=>{});
         }
         for(const [theme,request] of loading)if(!list.includes(theme))request.abort();
