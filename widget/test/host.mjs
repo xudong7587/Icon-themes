@@ -14,6 +14,10 @@ export async function mockUserCache(page,origin,account) {
     if(op==='get')return data.get(key);
     if(op==='set'){data.set(key,value);return}
     // Only this user node is shared between the two independent dashboards.
+    if(account?.art && key==='iconCatalog' && value!=='reader'){
+      if(op==='readNode')return account.art.get(value)||'';
+      if(op==='writeNode'){account.art.set(value,entry);return}
+    }
     if(account && key==='iconCatalog' && value==='reader'){
       if(op==='readNode'){account.reads++;return account.writes.at(-1) || ''}
       if(op==='writeNode' && typeof entry==='string'){account.writes.push(entry);return}
@@ -41,7 +45,8 @@ export function createHost(packages='packages') {
     const bytes=readFileSync(join(packages,filename));
     return [dock,{filename,bytes,zip:new AdmZip(bytes)}];
   }));
-  const mock=createServer((req,res)=>{
+  const uploads=new Map();
+  const mock=createServer(async(req,res)=>{
     const dock=req.url.startsWith('/dock');
     const base=dock?'/dock':'/standard';
     const {zip}=archives.get(dock);
@@ -49,6 +54,14 @@ export function createHost(packages='packages') {
       res.writeHead(data?200:404,{'Content-Type':type});
       res.end(data);
     };
+    if(req.method==='POST' && req.url==='/test-upload'){
+      const chunks=[];
+      for await(const part of req)chunks.push(part);
+      const path='/uploads/card/'+(uploads.size+1)+'.png';
+      uploads.set(path,Buffer.concat(chunks));
+      return send('text/plain',path);
+    }
+    if(uploads.has(req.url))return send('image/png',uploads.get(req.url));
     if(req.url===base) return send('text/html; charset=utf-8',hostPage(dock));
     if(req.url===base+'.js') return send('text/javascript',zip.readFile('main.js'));
     if(req.url===base+'/icon.png') return send('image/png',zip.readFile('icon.png'));
@@ -79,6 +92,16 @@ function hostPage(dock) {
   customElements.define('test-studio',widgets['themes-card'].component);
   customElements.define('test-window',pages['themes-picker'].component);
   const cache={get:k=>JSON.parse(localStorage.getItem('mock-'+k)),set:(k,v)=>localStorage.setItem('mock-'+k,JSON.stringify(v))};
+  // Simulate the native uploader independently of the editor plugin.
+  document.addEventListener('change',async e=>{
+    if(!e.target.matches('.n-upload input[type=file]'))return;
+    const field=e.target.closest('form').querySelector('.n-input input');
+    const file=e.target.files[0];
+    if(file.type!=='image/png')throw Error('Expected static PNG');
+    const response=await fetch('/test-upload',{method:'POST',body:file});
+    field.value=await response.text();
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+  });
   const api={
     network:window.testNetwork,
     dataNode:window.testDataNode,

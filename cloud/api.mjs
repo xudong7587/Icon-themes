@@ -2,7 +2,7 @@ import {createHmac} from 'node:crypto';
 import {isIP} from 'node:net';
 import {challenges} from './challenge.mjs';
 import {openStore} from './store.mjs';
-import {Fault,avatar,check,digest,fields,maxBytes,sanitize,submission,themeId} from './validation.mjs';
+import {validateBoards,Fault,avatar,check,digest,fields,maxBytes,sanitize,submission,themeId} from './validation.mjs';
 
 const writes=new Set(['register','profile','submit','delete','admin/review','admin/block','admin/role']);
 const token=/^[a-f0-9]{64}$/;
@@ -112,7 +112,7 @@ export function createMarket({dataDir,ownerToken,ownerHash,trustProxy=false,now=
       store.eligible(user,ip,undefined,true);
     }else if(action!=='register')store.authenticated(hash);
     const transform=upload || action==='profile';
-    const data=await readBody(req,upload?maxBytes:transform?69632:4096);
+    const data=await readBody(req,upload?maxBytes+1024*1024:transform?69632:4096);
     if(action==='register')return store.register(hash,ip,data);
     if(action==='delete')return store.remove(hash,data);
     if(action==='admin/review')return store.review(hash,data);
@@ -133,6 +133,7 @@ export function createMarket({dataDir,ownerToken,ownerHash,trustProxy=false,now=
       const theme=submission(data);
       if(theme.replaceId)store.eligible(user,ip,theme.replaceId,data.avatar!==undefined);
       const image=data.avatar===undefined?undefined:await avatar(data.avatar);
+      theme.boards=await validateBoards(data.boards);
       const icons=await sanitize(theme.icons,active);
       check(active(),'提交已超时',408,'TIMEOUT');
       return store.submit(hash,ip,theme,icons,image);
@@ -157,7 +158,7 @@ export function createMarket({dataDir,ownerToken,ownerHash,trustProxy=false,now=
     if(action==='challenge'){
       const user=store.authenticated(hash);
       store.eligible(user,ip,undefined,true);
-      return captcha.issue(user,ip);
+      return {...captcha.issue(user,ip),boards:1};
     }
     if(action==='available'){
       const params=new URLSearchParams(query);
@@ -167,7 +168,7 @@ export function createMarket({dataDir,ownerToken,ownerHash,trustProxy=false,now=
     if(action==='market')return store.publicCatalog();
     if(action==='admin')return store.dashboard(hash,new URLSearchParams(query));
     if(action==='me')return store.me(hash,ip);
-    const match=/^(preview|download|admin\/preview)\/([^/]+)$/.exec(action);
+    const match=/^(preview|sheet|download|admin\/preview)\/([^/]+)$/.exec(action);
     if(match)return store.pack(themeId(match[2]),match[1],hash,ip);
     notFound();
   }

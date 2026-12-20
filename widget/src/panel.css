@@ -171,3 +171,12 @@ output {display:block;margin-top:8px}
   .library[data-author] h2{font-size:18px}
   .creator-info{padding-bottom:8px}
 }
+
+.library .market-board{display:block;width:100%;height:auto;max-width:576px;margin:0 auto}
+
+.icon-grid{border-bottom:1px solid #ffffff29;margin-bottom:16px;padding:0 4px 10px}
+.icon-grid summary{font-weight:600;font-size:15px;cursor:pointer;padding:6px 0}
+.icon-grid label{display:block;padding-top:8px}
+.icon-grid span{float:right;font-variant-numeric:tabular-nums;color:#dceaff}
+.icon-grid input[type=range]{accent-color:#94c6ff;margin:0;padding:0;height:36px;cursor:pointer;background:none}
+.icon-grid button{font-size:13px;background:#ffffff12}

@@ -15,7 +15,7 @@ function check(ok,message='内置备选图校验失败'){
 
 // Check the complete static WebP container synchronously, including the
 // dimensions of the underlying bitstream. No metadata or animation chunks.
-export function checkedWebp(base64,edge){
+export function checkedWebp(base64,edge,height=edge){
   check(typeof base64==='string' && base64.length<=(edge===64?32768:393216),'WebP 超过大小限制');
   const b=Buffer.from(base64,'base64');
   const fail='仅接受无元数据的 '+edge+' 像素静态 WebP';
@@ -28,11 +28,11 @@ export function checkedWebp(base64,edge){
     i+=8;
     check(i+len+(len&1)<=b.length,fail);
     if(type==='VP8X')check(len===10 && b.readUInt32LE(i)===16 &&
-      b.readUIntLE(i+4,3)+1===edge && b.readUIntLE(i+7,3)+1===edge,fail);
+      b.readUIntLE(i+4,3)+1===edge && b.readUIntLE(i+7,3)+1===height,fail);
     else if(type==='VP8 ')check(len>=10 && b.readUIntLE(i+3,3)===0x2a019d &&
-      b.readUInt16LE(i+6)===edge && b.readUInt16LE(i+8)===edge,fail);
+      b.readUInt16LE(i+6)===edge && b.readUInt16LE(i+8)===height,fail);
     else if(type==='VP8L')check(len>=5 && b[i]===0x2f &&
-      (b.readUInt32LE(i+1)&0xfffffff)===(edge-1)*(1+16384),fail);
+      (b.readUInt32LE(i+1)&0xfffffff)===(edge-1)+(height-1)*16384,fail);
     else check(type==='ALPH' && len>0,fail);
     chunks+=type;
     i+=len+(len&1);

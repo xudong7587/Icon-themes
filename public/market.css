@@ -70,3 +70,5 @@
 .market-view .market-by{max-width:100%;text-align:left;line-height:1.4;justify-content:flex-start}
 .market-view :is(.market-by,.market-repos a):hover{text-decoration:underline}
 @media(pointer:coarse){.market-view .market-by,.market-view .market-repos a{min-height:44px}}
+
+.market-view img.market-board{grid-column:1/-1;display:block;width:100%;height:auto;aspect-ratio:auto;max-width:576px;justify-self:center}

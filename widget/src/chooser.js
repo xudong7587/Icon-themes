@@ -291,7 +291,7 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
   const pick=async (item,alternate)=>{
     if(state.busy)return;
     const start=sourceVersion;
-    state.busy=true;state.message='正在填入图标…';draw();
+    state.busy=true;state.message='正在上传到 Sun-Panel…';draw();
     try{
       if(item.thumb){
         await requestProject(item.key);
@@ -322,7 +322,7 @@ export function openEditorPicker({name,anchor,onSelect,binding},asset,cache,node
         }}>${available.map(t=>html`<option .selected=${state.theme.id===t.id}>${t.name}${t.remote?' · 工作室':''}${current && (t.id===current.id || t.base===current.id)?' · 使用中':''}</option>`)}</select>
         ${name?html`<span title=${name}>${name}</span>`:nothing}
       </div>
-      <p class="pick-note">选图后在原窗口保存。切换主题时沿用所选项目，缺图时保留原图。</p>
+      <p class="pick-note">选图后上传到当前 Sun-Panel，点原窗口的「保存」后生效。</p>
       ${results(state,asset,()=>{draw();resetScroll()},pick,true,connection,sync.all(state.theme,state.query))}
     </div>`,modal);
   }

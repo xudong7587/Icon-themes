@@ -40,7 +40,7 @@ function indexEntries(index){
   check(entries.length && entries.length<=2048 && entries.every(([k,h])=>projectKey(k)&&hex(h)));
   return entries;
 }
-export async function checkWebP(value,edge) {
+export async function checkWebP(value,edge,height=edge) {
   check(typeof value==='string' && value.length>=32 && value.length<=(edge===64?32768:393216) &&
     value.length%4===0 && /^[a-zA-Z0-9+/]+=*$/.test(value));
   const raw=atob(value);
@@ -52,22 +52,22 @@ export async function checkWebP(value,edge) {
   const frame=raw.slice(12,16);
   if(frame==='VP8X'){
     check(!(bytes[20]&2) && view.getUint32(24,true)%16777216===edge-1 &&
-      view.getUint16(27,true)===edge-1 && bytes[29]===0);
+      view.getUint16(27,true)===height-1 && bytes[29]===0);
   }else if(frame==='VP8 '){
-    check(view.getUint16(26,true)===edge && view.getUint16(28,true)===edge);
+    check(view.getUint16(26,true)===edge && view.getUint16(28,true)===height);
   }else{
     check(frame==='VP8L' && bytes[20]===47);
     const size=view.getUint32(21,true);
-    check((size&16383)===edge-1 && ((size>>>14)&16383)===edge-1);
+    check((size&16383)===edge-1 && ((size>>>14)&16383)===height-1);
   }
   if(typeof createImageBitmap==='function'){
     const bitmap=await createImageBitmap(new Blob([bytes],{type:'image/webp'}));
-    try{check(bitmap.width===edge && bitmap.height===edge)}finally{bitmap.close()}
+    try{check(bitmap.width===edge && bitmap.height===height)}finally{bitmap.close()}
   }else{
     const img=new Image();
     img.src=prefix+value;
     await img.decode();
-    check(img.naturalWidth===edge && img.naturalHeight===edge);
+    check(img.naturalWidth===edge && img.naturalHeight===height);
   }
   return bytes;
 }

@@ -13,6 +13,11 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
     n.type='button';n.onclick=click;return n;
   };
   function image(entry){
+    if(entry.kind==='cover'||entry.kind==='sheet'){
+      const img=node('img','market-board');
+      img.src=entry.src;img.alt=entry.name;
+      return img;
+    }
     const img=node('img');
     img.alt='';img.loading='lazy';img.decoding='async';img.src=entry.src;
     return img;
@@ -183,6 +188,7 @@ window.mountMarket=async function mountMarket(root,{request,onInstalled,onOpen,a
     header.append(back,command(t));
     const icons=node('div','market-icons');
     for(const entry of entries){
+      if(entry.kind==='sheet'){icons.append(image(entry));continue}
       const figure=node('figure');figure.append(image(entry),node('figcaption','',entry.name));icons.append(figure);
     }
     detail.append(header,node('h2','',t.name),node('p','market-count',meta(t)));

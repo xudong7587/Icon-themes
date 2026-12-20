@@ -136,7 +136,9 @@ try{
  const card=a.locator('.market-item').filter({hasText:'青瓷玻璃'});
  await card.locator('.market-preview').click();
  await a.locator('.market-description').getByText('清澈玻璃与白色釉面').waitFor();
- assert.equal(await a.locator('.market-icons img').count(),4);
+ const overviewImage=a.locator('.market-icons img');
+ assert.equal(await overviewImage.count(),1);
+ assert.deepEqual(await overviewImage.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[576,432]);
  await a.getByText('每个 IP 每天可下载 10 次，预览不计入',{exact:true}).waitFor();
  assert.equal(routes.filter(x=>x.includes('/download/')).length,0);
  await shot(a,'preview',390);

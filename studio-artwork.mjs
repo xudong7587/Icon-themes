@@ -87,6 +87,28 @@ export async function submissionImages(sun,theme,version){
   return icons;
 }
 
+// Render once in Studio. No private drawings or original filenames enter the sheets.
+export async function marketBoards(icons){
+  const byKey=new Map(icons.map(icon=>[icon.key,icon]));
+  const required=[...registry.values()].filter(row=>row.required).slice(0,48).map(row=>byKey.get(row.key));
+  if(required.length!==48 || required.some(row=>!row))throw Error('缺少必备图标');
+  async function board(rows,columns,cell,edge,quality){
+    const layers=[];
+    for(const [i,row] of rows.entries()){
+      const bytes=checkedWebp(row.image,256);
+      const input=await sharp(bytes).resize(edge,edge,{kernel:'lanczos3'}).png().toBuffer();
+      layers.push({input,left:i%columns*cell+(cell-edge)/2,top:Math.floor(i/columns)*cell+(cell-edge)/2});
+    }
+    const width=columns*cell,height=rows.length/columns*cell;
+    const bytes=await sharp({create:{width,height,channels:4,background:'#00000000'}})
+      .composite(layers).webp({quality,alphaQuality:100,effort:4}).toBuffer();
+    const data=bytes.toString('base64');
+    checkedWebp(data,width,height);
+    return data;
+  }
+  return {cover:await board(icons.slice(0,4),4,192,176,93),sheet:await board(required,8,72,64,84)};
+}
+
 export function describeArtwork(key){
   const app=registry.get(key);
   if(!app)throw Error('市场作品包含未登记的项目');

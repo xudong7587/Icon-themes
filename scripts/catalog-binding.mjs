@@ -23,7 +23,9 @@ export function readIconBinding(src) {
     if (key) return {key};
     return;
   }
-  if (!/^data:image\/(?:webp|png);base64,/.test(src)) return;
+  // Legacy cards use inline images. Newer Sun-Panel versions require a file.
+  if (!/^data:image\/(?:webp|png);base64,/.test(src) &&
+      !/^\/uploads\/[a-zA-Z0-9_/-]+\.(?:png|webp|jpe?g)#icon-themes=/i.test(src)) return;
   const index=src.indexOf('#');
   if (index<0 || src.length-index>224 || !src.startsWith('#icon-themes=',index)) return;
   const fields=new URLSearchParams(src.slice(index+1));

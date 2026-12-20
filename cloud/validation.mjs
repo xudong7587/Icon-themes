@@ -97,8 +97,25 @@ export async function avatar(data){
   return result.toString('base64');
 }
 
+// Uploaded artwork is untrusted. Only accept bounded, static raster images.
+export async function validateBoards(boards){
+  if(boards===undefined)return;
+  fields(boards,['cover','sheet']);
+  const result={};
+  for(const [key,w,h] of [['cover',768,192],['sheet',576,432]]){
+    try{
+      const bytes=checkedWebp(boards[key],w,h);
+      const source=sharp(bytes,{limitInputPixels:w*h,failOn:'warning'});
+      const clean=await source.webp({quality:key==='cover'?94:86,alphaQuality:100}).toBuffer();
+      result[key]=clean.toString('base64');
+      checkedWebp(result[key],w,h);
+    }catch{throw new Fault(400,'INVALID_IMAGE','预览图格式或尺寸错误')}
+  }
+  return result;
+}
+
 export function submission(data){
-  fields(data,['name','description','icons'],['replaceId','avatar']);
+  fields(data,['name','description','icons'],['replaceId','avatar','boards']);
   const name=plain(data.name,40),description=plain(data.description,200);
   if(Object.hasOwn(data,'replaceId'))themeId(data.replaceId);
   check(Array.isArray(data.icons) && data.icons.length>=required.length && data.icons.length<=200,

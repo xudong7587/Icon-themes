@@ -105,7 +105,7 @@
     }
     async function inspect(item){
       const stamp=++epoch;
-      const {icons,version,id,avatar}=await request('/admin/preview/'+item.id);
+      const {icons,version,id,avatar,cover,sheet}=await request('/admin/preview/'+item.id);
       if(stamp!==epoch || page.parentNode!==root)return;
       if(version!==item.version || id!==item.id || icons.length!==item.count)throw Error('版本已变化，请刷新');
       const back=button('‹ 返回列表',draw);
@@ -136,7 +136,15 @@
         grid.append(btn);
       }
       nav.hidden=filter.hidden=true;
-      list.replaceChildren(head,node('p',item.description),grid,full);
+      const boards=[];
+      for(const data of [cover,sheet])if(data){
+        const img=node('img');
+        img.src='data:image/webp;base64,'+data;
+        img.alt=data===cover?'市场封面':'48 枚必备图标总览';
+        img.style.maxWidth='100%';
+        boards.push(img);
+      }
+      list.replaceChildren(head,node('p',item.description),...boards,grid,full);
       if(item.authorId===info.user.id && info.user.role!=='owner'){
         list.append(node('p','自己的投稿由其他管理员审批'));
         return;

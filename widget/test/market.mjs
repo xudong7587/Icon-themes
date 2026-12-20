@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {join} from 'node:path';
 import sharp from 'sharp';
+import {marketBoards} from '../../studio-artwork.mjs';
 import {onlinePackages} from './cloud-fixture.mjs';
 import {marketOrigin,libraryRoot} from '../../scripts/catalog-official.mjs';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
@@ -63,6 +64,7 @@ try{
     key,image:(await sharp(bytes).webp().toBuffer()).toString('base64'),
     preview:(await sharp(bytes).resize(64).webp().toBuffer()).toString('base64')
   })));
+  const {cover,sheet}=await marketBoards(rows);
   const avatar=(await sharp(icons[0].bytes).resize(100).webp().toBuffer()).toString('base64');
   const authors=[{id:'00002',username:'拾光',avatar},{id:'00003',username:'春风',avatar:''}];
   const themes=index.themes.map(({id,name,keys,version},i)=>({id,name,version,keys,count:keys.length,
@@ -93,7 +95,8 @@ try{
       confirms.push(d.message());
       if(proceed)await d.accept();else await d.dismiss();
     });
-    await mockUserCache(page,origin);
+    const account={art:new Map(),writes:[],reads:0};
+    await mockUserCache(page,origin,account);
     await page.exposeFunction('requestMarket',async options=>{
       const target=options.request.targetUrl;
       assert.deepEqual(options,{request:{targetUrl:target,method:'GET'}});
@@ -107,7 +110,8 @@ try{
       const t=themes.find(t=>t.id===id);
       if(!t)throw Error();
       const version=t.version;
-      if(op==='preview')return {id,version,icons:rows.slice(0,4).map(({key,preview})=>({key,preview}))};
+      if(op==='sheet')return {id,version,sheet};
+      if(op==='preview')return {id,version,...(id===entry.id?{cover}:{}),icons:rows.slice(0,4).map(({key,preview})=>({key,preview}))};
       assert.equal(op,'download');
       if(failure==='limit')return {status:429,code:'DOWNLOAD_LIMIT'};
       if(failure==='corrupt')return {id,version,icons:[rows[0],...rows.slice(0,-1)]};
@@ -130,9 +134,10 @@ try{
     await button('主题市场').click();
     const card=page.locator('article[data-preview="sun-demo"]');
     await card.scrollIntoViewIfNeeded();
-    await card.locator('img').nth(3).waitFor();
+    await card.locator('img').first().waitFor();
     assert.equal(await page.locator('.library article').count(),builtinCount+index.themes.length);
-    assert.deepEqual(await card.locator('img').evaluateAll(all=>Promise.all(all.map(async i=>{await i.decode();return i.naturalWidth;}))),[64,64,64,64]);
+    assert.deepEqual(await card.locator('img').evaluateAll(all=>Promise.all(all.map(async i=>{await i.decode();return i.naturalWidth;}))),[768]);
+    assert.ok(!calls.includes('sheet/sun-demo'));
     assert.ok(calls.includes('preview/sun-demo'));
     const downloadsOf=slug=>page.locator('article[data-theme="'+slug+'"] .download-count');
     assert.equal(await downloadsOf(entry.id).innerText(),'1234');
@@ -156,7 +161,7 @@ try{
     await profile.getByText('ID 00002').waitFor();
     assert.deepEqual(await profile.locator('.download-count').allTextContents(),['1234','0']);
     assert.equal(await profile.locator('.creator-info img').evaluate(async img=>{await img.decode();return img.naturalWidth}),100);
-    await profile.locator('article img').nth(7).waitFor();
+    await profile.locator('article img').nth(4).waitFor();
     for(const width of [1440,390,320,390]){
       await page.setViewportSize({width,height:width===1440?940:844});
       assert.ok(await profile.evaluate(root=>[root,...root.querySelectorAll('.books,.lead,.creator-info,article')]
@@ -196,10 +201,10 @@ try{
     await profile.waitFor();
     await search.fill('晴屿');
     await button('预览 晴屿').click();
-    const preview=page.locator('.library .pieces img');
-    await preview.nth(3).waitFor();
-    assert.equal(await preview.count(),4);
-    assert.equal(await preview.first().evaluate(async img=>{await img.decode();return img.naturalWidth}),64);
+    const preview=page.locator('.library .books img[alt="48 枚必备图标总览"]');
+    await preview.waitFor();
+    assert.deepEqual(await preview.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[576,432]);
+    assert.equal(calls.filter(op=>op==='sheet/sun-demo').length,1);
     assert.equal(await page.locator('a[download]').count(),0);
     await page.getByText(bio,{exact:true}).waitFor();
     const downloads=()=>calls.filter(target=>target.startsWith('download/')).length;
@@ -220,6 +225,32 @@ try{
     const applied=()=>skin.first().evaluate(i=>getComputedStyle(i).backgroundImage.startsWith('url("data:image/webp;base64,'));
     await page.waitForFunction(marker=>getComputedStyle(document.querySelector('['+marker+']')).backgroundImage.startsWith('url("data:image/webp;base64,'),marker);
     assert.ok(await applied());assert.equal(downloads(),3);
+    assert.ok(account.art.has('communityShelfV1'));
+    assert.equal(account.writes.length,0);
+    for(const otherAccount of [false,true]){
+      const fresh=await browser.newContext({viewport:{width:390,height:800}});
+      try{
+        const device=await fresh.newPage();
+        device.setDefaultTimeout(10000);
+        const empty={art:new Map(),writes:[],reads:0};
+        const local=await mockUserCache(device,origin,otherAccount?empty:account);
+        await device.goto(origin+'/'+mode);
+        await device.getByRole('button',{name:'选择图标主题',exact:true}).click();
+        await device.locator('.library article').first().waitFor();
+        const installed=device.getByRole('button',{name:'应用 晴屿',exact:true});
+        if(otherAccount){
+          assert.equal(await installed.count(),0);
+          assert.equal(await device.locator('.library article').count(),builtinCount);
+        }else{
+          await installed.waitFor();
+          assert.equal(await installed.getAttribute('aria-pressed'),'false');
+          await installed.click();
+          await device.locator('['+marker+']').first().waitFor({state:'attached'});
+          assert.equal(local.get('community-v1:'+entry.id).icons.length,48);
+          assert.equal(downloads(),3);
+        }
+      }finally{await fresh.close()}
+    }
     await back.click();
     await profile.waitFor();
     assert.equal(await search.inputValue(),'晴屿');
@@ -227,6 +258,33 @@ try{
     const assist=page.getByRole('region',{name:'匹配替代图标'});
     assert.equal(await assist.count(),0);
     await button('连接设置').click();
+    await page.evaluate(()=>{
+      const group=document.createElement('div');
+      group.className='item-card-group-box';
+      group.innerHTML='<div class="item-card-container item-card-no-drag" style="display:grid;--grid-unit-size:76px;gap:var(--grid-gap-x,30px)"></div>';
+      document.querySelector('.sun-main').append(group);
+    });
+    const tune=page.locator('.icon-grid');
+    await tune.locator('summary').click();
+    const size=tune.getByLabel('图标大小'),gap=tune.getByLabel('网格间距');
+    const set=async (field,n)=>field.evaluate((el,n)=>{el.value=n;el.dispatchEvent(new Event('input'))},n);
+    const changeWidth=async width=>{
+      await page.setViewportSize({width,height:820});
+      await tune.getByText(width<=960?'图标微调 · 窄屏':'图标微调 · 桌面').waitFor();
+    };
+    await set(size,80);
+    await changeWidth(390);
+    assert.equal(await size.inputValue(),'68');
+    await set(size,56);await set(gap,14);
+    await changeWidth(960);
+    assert.equal(await gap.inputValue(),'14');
+    await changeWidth(961);
+    assert.equal(await size.inputValue(),'80');
+    await changeWidth(320);
+    assert.equal(await size.inputValue(),'56');
+    assert.ok(await page.locator('.item-card-container').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await changeWidth(1440);
+    await tune.locator('summary').click();
     await button('调整匹配').click();
     await assist.getByLabel('按功能或名称推荐图标').fill('音乐播放器');
     const replacement=page.locator('#unmatched .item-icon['+marker+'="navidrome"]');
@@ -247,6 +305,15 @@ try{
     assert.ok(await applied());assert.equal(calls.length,0);
     await button('选择图标主题').click();
     await button('连接设置').click();
+    await tune.locator('summary').click();
+    assert.equal(await size.inputValue(),'80');
+    await changeWidth(390);
+    assert.equal(await size.inputValue(),'56');
+    await chosen();
+    await button('恢复当前布局默认值').click();
+    await changeWidth(1440);
+    assert.equal(await size.inputValue(),'80');
+    await tune.locator('summary').click();
     await button('调整匹配').click();
     await assist.getByLabel('撤销此项匹配').waitFor();
     await button('完成').click();
@@ -280,7 +347,7 @@ try{
     assert.ok(await page.locator('iframe').isHidden());
     await button('重试连接').waitFor();
     assert.equal(await page.locator('iframe').count(),0);
-    assert.equal(await page.locator('.library article').count(),builtinCount);
+    assert.equal(await page.locator('.library article').count(),builtinCount+1);
     assert.equal(attempts,1);
     await page.reload();await button('选择图标主题').click();
     await page.locator('iframe').waitFor({state:'attached'});
@@ -309,7 +376,7 @@ try{
     await button('自己的工作室').click();
     assert.equal(await address.inputValue(),'https://studio.invalid');
     await context.close();assert.deepEqual(errors,[]);
-    console.log(mode,'market passed',icons.length,'icons, 64px preview, author, quota, offline restore');
+    console.log(mode,'market passed',icons.length,'icons, cover, sheet, account sharing, author, quota, offline restore');
   }
 }finally{
   if(browser)await browser.close();

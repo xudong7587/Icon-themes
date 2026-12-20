@@ -1,5 +1,6 @@
 // Only a visual skin for ordinary link icons. No API tokens, link URLs, other
 // micro-app contents or page data leave the page. Keep the native nodes intact.
+import {bindLayout} from './grid.js';
 import {lookupService} from './recommend.js';
 import {libraryImage,maintainLibrary,requestProject,requestPreview,requestHistory} from './default-library.js';
 import baseline from '../library-index.json';
@@ -54,7 +55,7 @@ function beginRestore(){
 // Sun-Panel rounds both the square card and its icon wrapper. On wide
 // cards the icon itself is rounded, and the outer card also contains text.
 // Keep the rule for native pictures even before a theme is selected.
-let iconStyle;
+let iconStyle,stopLayout;
 function showFullIcons() {
   const square = '.sun-main .item-card-box:is(.item-card-size-1x1,.item-card-size-2x2) > .item-card-content';
   const link = '.sun-main .item-card-box > .item-card-content > .app-icon';
@@ -518,6 +519,7 @@ export function attachCard(card) {
   clients.add(card);
   if (clients.size !== 1) return;
   showFullIcons();
+  stopLayout=bindLayout(card.spCtx?.api?.localCache?.user);
   beginRestore();
   stopLibrary=maintainLibrary(card.spCtx?.api,Boolean(__MARKET_REPO__),baseline,themes,registry,()=>{
     artworkKey=artworkLookup(themes);
@@ -582,6 +584,7 @@ export function detachCard(card) {
     stopSelection?.();stopSelection=undefined;
     iconStyle?.remove(); iconStyle = undefined;
     install();
+    stopLayout?.();stopLayout=undefined;
     stopLibrary?.();stopLibrary=undefined;
   }
 }

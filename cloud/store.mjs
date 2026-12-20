@@ -68,6 +68,10 @@ export function openStore(dataDir,ownerHash,now){
       preview TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(id,version),
       FOREIGN KEY(id,version) REFERENCES versions(id,version) ON DELETE CASCADE
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS market_boards(
+      id TEXT NOT NULL,version INTEGER NOT NULL,cover TEXT NOT NULL,sheet TEXT NOT NULL,
+      PRIMARY KEY(id,version),FOREIGN KEY(id,version) REFERENCES packages(id,version) ON DELETE CASCADE
+    ) STRICT;
     CREATE INDEX IF NOT EXISTS package_sizes ON packages(bytes);
     CREATE TABLE IF NOT EXISTS limits(
       kind TEXT NOT NULL, subject TEXT NOT NULL, expires INTEGER NOT NULL,
@@ -191,10 +195,10 @@ export function openStore(dataDir,ownerHash,now){
       return {user:userView(authenticated(hash))};
     });
   }
-  function submit(hash,ip,{name,description,replaceId},icons,image){
+  function submit(hash,ip,{name,description,replaceId,boards},icons,image){
     const body=JSON.stringify(icons);
     const preview=JSON.stringify(icons.slice(0,4).map(({key,preview})=>({key,preview})));
-    const size=Buffer.byteLength(body)+Buffer.byteLength(preview);
+    const size=Buffer.byteLength(body)+Buffer.byteLength(preview)+(boards?boards.cover.length+boards.sheet.length:0);
     return commit(()=>{
       const user=authenticated(hash);
       eligible(user,ip,replaceId,!!image);
@@ -215,6 +219,7 @@ export function openStore(dataDir,ownerHash,now){
         VALUES(?,?,?,?,?,?,'pending',?,?,?)`,id,revision,name,description,JSON.stringify(icons.map(i=>i.key)),
         iso(now()),user.username,user.folded,image??user.avatar);
       run('INSERT INTO packages(id,version,body,preview,bytes) VALUES(?,?,?,?,?)',id,revision,body,preview,size);
+      if(boards)run('INSERT INTO market_boards VALUES(?,?,?,?)',id,revision,boards.cover,boards.sheet);
       bump('submit',ip,expiry(true));
       if(user.id!==1)bump('account',code(user.id),expiry(true));
       return {entry:list(latest+' AND t.id=?',id)[0]};
@@ -275,7 +280,7 @@ export function openStore(dataDir,ownerHash,now){
       if(download && user?.role!=='owner')check(used('download',ip)<10,
         '今日下载额度已用完',429,'DOWNLOAD_LIMIT');
       const version=review?'t.revision':'t.published';
-      const {icons,revision,avatar}=found(get(`SELECT p.${mode==='preview'?'preview':'body'} AS icons,p.version AS revision${review?',v.avatar':''}
+      const {icons,revision,avatar}=found(get(`SELECT p.${download||review?'body':'preview'} AS icons,p.version AS revision${review?',v.avatar':''}
         FROM themes t JOIN packages p ON t.id=p.id AND p.version=${version}
         JOIN versions v ON v.id=p.id AND v.version=p.version
         WHERE t.id=? AND v.status=?`,id,review?'pending':'approved'));
@@ -284,7 +289,12 @@ export function openStore(dataDir,ownerHash,now){
         run('UPDATE themes SET downloads=downloads+1 WHERE id=?',id);
         cachedCatalog=undefined;
       }
-      return {id,version:revision,icons:JSON.parse(icons),...(review?{avatar}:{})};
+      if(mode==='sheet'){
+        const {sheet}=found(get('SELECT sheet FROM market_boards WHERE id=? AND version=?',id,revision));
+        return {id,version:revision,sheet};
+      }
+      const boards=download?undefined:get('SELECT '+(review?'cover,sheet':'cover')+' FROM market_boards WHERE id=? AND version=?',id,revision);
+      return {id,version:revision,icons:JSON.parse(icons),...boards,...(review?{avatar}:{})};
     }
     return download?commit(read):read();
   }

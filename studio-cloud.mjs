@@ -4,7 +4,7 @@ import {randomBytes} from 'node:crypto';
 import {checkedWebp} from './scripts/catalog-variants.mjs';
 import {validTheme} from './scripts/catalog-binding.mjs';
 import {marketOrigin} from './scripts/catalog-official.mjs';
-import {approvedKeys,cropAvatar,describeArtwork,importArtwork,submissionDraft,submissionImages} from './studio-artwork.mjs';
+import {marketBoards,approvedKeys,cropAvatar,describeArtwork,importArtwork,submissionDraft,submissionImages} from './studio-artwork.mjs';
 
 const marketAPI=marketOrigin+'/api/v1';
 function validName(value){
@@ -56,6 +56,7 @@ export function studioCloud({dir,config,saveConfig,env=process.env,transport=fet
   if(root!==marketAPI&&!/^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}\/api\/v1$/.test(root))
     throw Error('市场服务地址无效');
   const token=credential(dir,env.STUDIO_MARKET_TOKEN_FILE);
+  let supportsBoards=false;
   let user,registering,conflict=false,issue='',uploading=false,editing=false;
   async function call(route,payload,authorized=true,proof){
     const headers={Accept:'application/json'};
@@ -66,7 +67,7 @@ export function studioCloud({dir,config,saveConfig,env=process.env,transport=fet
     }
     const body=payload===undefined?undefined:JSON.stringify(payload);
     if(body!==undefined){
-      if(Buffer.byteLength(body)>maxBytes)throw Error('主题图包超过 4 MB');
+      if(Buffer.byteLength(body)>maxBytes+(route==='/submit'?1024*1024:0))throw Error('主题图包超过 4 MB');
       headers['Content-Type']='application/json';
     }
     let result,response;
@@ -167,7 +168,8 @@ export function studioCloud({dir,config,saveConfig,env=process.env,transport=fet
     if(op==='draft')return submissionDraft(sun,data.theme);
     if(!user)throw Error('请先登记用户名');
     if(op==='challenge'){
-      const {id,image,expiresAt}=await call('/challenge');
+      const {id,image,expiresAt,boards}=await call('/challenge');
+      supportsBoards=boards===1;
       if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id)||typeof image!=='string'||image.length>65536||
         !/^[a-zA-Z0-9+/]+={0,2}$/.test(image)||!Number.isFinite(Date.parse(expiresAt)))throw Error('验证码无效，请换一张');
       const png=Buffer.from(image,'base64');
@@ -190,7 +192,7 @@ export function studioCloud({dir,config,saveConfig,env=process.env,transport=fet
           typeof data.answer!=='string'||!/^\d{1,2}$/.test(data.answer))throw Error('请输入算式结果');
         const proof={id:data.challengeId,answer:String(Number(data.answer))};
         const icons=await submissionImages(sun,data.theme,data.version);
-        return await call('/submit',{name,description,icons,avatar:author.avatar,replaceId},true,proof);
+        return await call('/submit',{name,description,icons,boards:supportsBoards?await marketBoards(icons):undefined,avatar:author.avatar,replaceId},true,proof);
       }finally{uploading=false}
     }
     throw Error('未知的市场操作');
@@ -224,11 +226,22 @@ export function studioCloud({dir,config,saveConfig,env=process.env,transport=fet
     if(!row)throw Error('主题已下架，请刷新市场');
     return row;
   }
-  async function artwork(row,preview){
+  async function artwork(row,preview,detail=false){
     const id=row.id.slice(6);
     const response=await call((preview?'/preview/':'/download/')+id,undefined,!preview&&!!user);
     if(response.id!==id||response.version!==row.version)throw Error('作品已更新，请刷新市场');
     if(!preview)return importArtwork(response.icons,row.keys);
+    if(response.cover){
+      let data=response.cover,kind='cover';
+      checkedWebp(data,768,192);
+      if(detail){
+        const result=await call('/sheet/'+id,undefined,false);
+        if(result.id!==id||result.version!==row.version)throw Error('作品已更新，请刷新市场');
+        checkedWebp(result.sheet,576,432);
+        data=result.sheet;kind='sheet';
+      }
+      return [{kind,name:detail?'48 枚必备图标':'主题预览',src:'data:image/webp;base64,'+data}];
+    }
     if(!Array.isArray(response.icons)||response.icons.length>4)throw Error('预览图数量异常');
     return response.icons.map(({key,preview})=>{
       if(!row.keys.includes(key))throw Error('预览项目未登记');

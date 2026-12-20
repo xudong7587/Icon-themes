@@ -96,7 +96,14 @@ async function rows(entry,data,preview){
 
 export async function preview(t,network,cache){
   if(!t.samples){
-    t.pending??=read(network,'preview/'+t.id,cache).then(data=>rows(t.entry,data,true))
+    t.pending??=read(network,'preview/'+t.id,cache).then(async data=>{
+      const items=await rows(t.entry,data,true);
+      if(data.cover){
+        await checkWebP(data.cover,768,192);
+        t.cover=src(data.cover);
+      }
+      return items;
+    })
       .then(items=>{t.samples=items;t.failed=false})
       .finally(()=>{t.pending=undefined});
     await t.pending;
@@ -154,4 +161,154 @@ export async function restore(saved,builtins){
   const images=await readParts(entry,manifest,(_,n)=>saved.parts[n],hash);
   const items=entry.keys.map((key,i)=>({...service(key),src:'data:image/png;base64,'+images[i]}));
   return {...entry,entry,items,saved};
+}
+
+export async function example(t,network,cache){
+  const sample=await preview(t,network,cache);
+  if(!t.cover)return sample;
+  if(!t.sheet){
+    const data=await read(network,'sheet/'+t.id,cache);
+    check(data.id===t.id && data.version===t.version);
+    await checkWebP(data.sheet,576,432);
+    t.sheet=src(data.sheet);
+  }
+  return {...sample,sheet:t.sheet};
+}
+
+// The private SDK node is scoped to this micro-app and signed-in Sun-Panel user.
+// Publish an index entry only after all chunks have been written. Never share
+// the selected theme, Studio pairing, or a private Studio snapshot.
+const nodeName='iconCatalog', shelfKey='communityShelfV1', partSize=48000;
+const chunk=(digest,i)=>'art'+digest.slice(0,32)+'x'+i;
+const metadata=({id,name,version,count,sha,parts})=>({id,name,version,count,sha,parts});
+function index(value){
+  if(!value)return [];
+  const list=typeof value==='string'?JSON.parse(value):value;
+  check(Array.isArray(list) && list.length<=1000);
+  return list.filter(r=>validTheme(r?.id) && text(r.name,40) && Number.isSafeInteger(r.version) &&
+    r.version>0 && Number.isInteger(r.count) && r.count>=48 && r.count<=200 &&
+    /^[a-f0-9]{64}$/.test(r.sha) && Number.isInteger(r.parts) && r.parts>=1 && r.parts<=90).map(metadata);
+}
+async function manifest(node){
+  return index(await node?.getByKey(nodeName,shelfKey));
+}
+function merge(...lists){
+  const byId=new Map();
+  for(const r of lists.flat())if(!(byId.get(r.id)?.version>=r.version))byId.set(r.id,r);
+  return [...byId.values()];
+}
+async function transfer(node,row,body){
+  const parts=[];
+  for(let offset=0;offset<row.parts;offset+=4){
+    const keys=Array.from({length:Math.min(4,row.parts-offset)},(_,n)=>chunk(row.sha,n+offset));
+    if(body){
+      const batch=Object.fromEntries(keys.map((key,n)=>[key,body.slice((offset+n)*partSize,(offset+n+1)*partSize)]));
+      if(node.setByKeys)await node.setByKeys(nodeName,batch);
+      else for(const key of keys)await node.setByKey(nodeName,key,batch[key]);
+    }else{
+      const batch=node.getByKeys?await node.getByKeys(nodeName,keys):null;
+      for(const key of keys){
+        const part=batch?batch[key]:await node.getByKey(nodeName,key);
+        check(typeof part==='string' && part.length<=partSize);
+        parts.push(part);
+      }
+    }
+  }
+  if(!body){
+    const value=parts.join('');
+    check(await hash(value)===row.sha);
+    return JSON.parse(value);
+  }
+}
+export function communityShelf(cache,node,builtins,draw){
+  const reserved=new Set(builtins.map(t=>t.id));
+  const ready=new Map();
+  let list=[],queue=Promise.resolve(),started;
+  function publish(rows){
+    list=merge(rows,list).filter(r=>!reserved.has(r.id));
+    draw();
+  }
+  async function save(theme){
+    if(!theme?.saved?.data || !theme.entry || theme.private)return;
+    const {id,version,name,count,author,authorId,description,keys,status}=theme.entry;
+    const entry={id,version,name,count,author,authorId,description,keys,status};
+    const data={id,version,icons:theme.saved.data.icons.map(({key,image,preview})=>({key,image,preview}))};
+    const body=JSON.stringify({entry,data});
+    check(body.length<=limit+65536);
+    const row={id,name,count,version,sha:await hash(body),parts:Math.ceil(body.length/partSize)};
+    ready.set(row.sha,theme);
+    publish([row]);
+    try{
+      await cache.set('community-v1:'+id,data);
+      await cache.set(shelfKey,merge([row],index(await cache.get(shelfKey))));
+      await cache.set('communityEntry:'+id,entry);
+    }catch{}
+    if(!node)return false;
+    const prior=(await manifest(node)).find(r=>r.id===id);
+    if(prior?.version>version || prior?.sha===row.sha)return true;
+    await transfer(node,row,body);
+    const current=await manifest(node);
+    if(current.some(r=>r.id===id && (r.version>version || r.sha===row.sha)))return true;
+    await node.setByKey(nodeName,shelfKey,JSON.stringify(merge([row],current)));
+    return true;
+  }
+  function remember(theme){
+    queue=queue.then(()=>save(theme)).catch(()=>false);
+    return queue;
+  }
+  async function load(row){
+    if(ready.has(row.sha))return ready.get(row.sha);
+    let saved;
+    try{
+      const data=await cache.get('community-v1:'+row.id),entry=await cache.get('communityEntry:'+row.id);
+      if(data && entry && await hash(JSON.stringify({entry,data}))===row.sha)saved={entry,data};
+    }catch{}
+    if(!saved)saved=await transfer(node,row);
+    check(saved.entry?.id===row.id && saved.entry.version===row.version && saved.entry.name===row.name);
+    const theme=await restore(saved,builtins);
+    check(theme?.saved?.data);
+    ready.set(row.sha,theme);
+    try{
+      await cache.set('community-v1:'+row.id,saved.data);
+      await cache.set('communityEntry:'+row.id,saved.entry);
+      await cache.set(shelfKey,merge([row],index(await cache.get(shelfKey))));
+    }catch{}
+    return theme;
+  }
+  async function initialize(active){
+    if(!enabled)return;
+    try{publish(index(await cache?.get(shelfKey)))}catch{}
+    let shared=[];
+    try{shared=await manifest(node);publish(shared)}catch{}
+    // A 1.8.7 selection has no index. Migrate only a verified community pack.
+    if(active?.saved?.data && !shared.some(r=>r.id===active.id && r.version>=active.version))await remember(active);
+    for(const row of list){
+      if(!node || active?.id===row.id || shared.some(r=>r.id===row.id && r.version>=row.version))continue;
+      try{await remember(await load(row))}catch{}
+    }
+  }
+  function start(active){
+    started=initialize(active);
+    return started;
+  }
+  async function migrate(catalog){
+    await started;
+    for(const theme of catalog){
+      if(list.some(r=>r.id===theme.id))continue;
+      try{
+        const data=await cache?.get('community-v1:'+theme.id);
+        if(data?.version===theme.version)await remember(await materialize(theme,data));
+      }catch{}
+    }
+  }
+  return {start,remember,migrate,load,
+    async find(t){
+      await started;
+      const match=()=>list.find(r=>r.id===t.id && t.version===r.version);
+      if(!match() && node){
+        try{publish(await manifest(node))}catch{}
+      }
+      return match();
+    },
+    entries:()=>list.map(r=>ready.get(r.sha)||{...r,installedRow:r,items:[]})};
 }

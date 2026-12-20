@@ -109,7 +109,10 @@ test('容器身份和稿件从登记到审核、预览、下载、删除完整�
   const post=calls.find(c=>c.path==='/submit'),body=post.body;
   assert.equal(post.challenge,task.id);assert.equal(post.answer,'11');
   assert.ok(calls.filter(c=>c.path!=='/submit').every(c=>!c.challenge&&!c.answer));
-  assert.deepEqual(Object.keys(body).sort(),['avatar','description','icons','name']);
+  assert.deepEqual(Object.keys(body).sort(),['avatar','boards','description','icons','name']);
+  checkedWebp(body.boards.cover,768,192);
+  checkedWebp(body.boards.sheet,576,432);
+  assert.equal((await fetch(endpoint+'/sheet/'+entry.id)).status,404);
   assert.ok(body.icons.every(i=>Object.keys(i).sort().join()==='image,key,preview'));
   assert.doesNotMatch(JSON.stringify(calls),/PRIVATE-MARKER|PRIVATE-PROMPT|local-only|not-shared|example\.invalid/);
   assert.equal((await studio.index()).length,0);
@@ -118,7 +121,9 @@ test('容器身份和稿件从登记到审核、预览、下载、删除完整�
   const {themes}=await sun.action('market',{});
   const cloud=themes.find(t=>t.cloud);assert.equal(cloud.creator.id,'00002');
   const {samples}=await sun.action('market',{slug:cloud.slug,preview:true});
-  assert.equal(samples.length,4);assert.ok(samples.every(i=>i.src.startsWith('data:image/webp;base64,')));
+  assert.equal(samples.length,1);assert.equal(samples[0].kind,'cover');
+  const detail=await sun.action('market',{slug:cloud.slug});
+  assert.equal(detail.entries[0].kind,'sheet');assert.ok(samples.every(i=>i.src.startsWith('data:image/webp;base64,')));
   assert.equal(calls.some(c=>c.path.startsWith('/download/')),false);
   const [first,second]=await Promise.all([sun.action('install',{slug:cloud.slug}),sun.action('install',{slug:cloud.slug})]);
   assert.equal(first.id,second.id);assert.notEqual(first.id,theme);

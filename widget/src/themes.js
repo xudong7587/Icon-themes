@@ -1,9 +1,10 @@
 import {gallery,releaseIcons,themeControls} from './gallery.js';
 import {makeOrder} from './order.js';
+import {layoutControls,watchLayout} from './grid.js';
 import {desktop} from './desktop.js';
 import {subscribe,changeTheme,selectedTheme,themes,appliedTheme,studioSelection,needsReapply} from './local-theme.js';
 import {watchCatalog} from './studio-catalog.js';
-import {enabled,catalog,observePreviews,registry} from './community.js';
+import {communityShelf,enabled,catalog,observePreviews,registry} from './community.js';
 import {rememberPair,observePanel,selectStudio,studioChanged} from './studio-writes.js';
 import {SunPanelPageElement} from '@sun-panel/micro-app';
 import {html, render, css, nothing} from 'lit';
@@ -80,6 +81,9 @@ export class StudioPanel {
     this.cache = context?.spCtx?.api?.localCache?.user;
     this.reader=context?.spCtx?.api?.dataNode?.user;
     this.order=makeOrder(this);
+    this.downloads=communityShelf(this.cache,this.reader,themes,()=>{
+      if(!this.destroyed && !this.market)this.draw();
+    });
     this.network=context?.spCtx?.api?.network;
     this.asset = file=>context.getAssetPath(file);
     this.unsubscribe=subscribe(()=>{
@@ -112,6 +116,7 @@ export class StudioPanel {
     }
     window.addEventListener('message', this.onMessage);
     window.addEventListener('resize', this.position);
+    this.releaseLayout=watchLayout(()=>{if(this.settings && this.panel)this.draw()});
     this.releasePanel=observePanel(this);
     this.start();
   }
@@ -136,9 +141,11 @@ export class StudioPanel {
     this.local = this.preferLocal;
     if(!this.local)this.waitForStudio();
     this.draw();
+    void this.downloads.start(appliedTheme());
   }
   destroy() {
     this.destroyed = true;
+    this.releaseLayout();
     this.releasePanel();
     this.inventory?.close();
     this.order.destroy();
@@ -223,6 +230,7 @@ export class StudioPanel {
     if (theme) {
       this.listOffset=this.root.querySelector('.books')?.scrollTop || 0;
       this.listQuery=this.market?this.query:'';
+      if(theme.sheet)this.query="";
     } else this.query=this.listQuery || '';
     this.detail=theme;
     this.draw();
@@ -543,6 +551,7 @@ export class StudioPanel {
     this.draw();
     try{
       this.community=await catalog(this.network,themes,this.cache);
+      void this.downloads.migrate(this.community);
     }catch{
       if(this.market)this.localError='社区目录暂不可用，仍可使用内置主题';
     }finally{
@@ -609,6 +618,7 @@ export class StudioPanel {
               <p>关闭后只保留右上角入口，不占桌面位置。删除小部件会停用主题。</p>
             </div>`:nothing}
           ${this.libraryPanel || this.review?themeControls(this):nothing}
+          ${layoutControls()}
           <h2>主题来源</h2>
           <div class="sources" role="group" aria-label="选择主题来源">
             <button type="button" aria-pressed=${String(this.source==='library')} @click=${()=>{this.source='library';this.draw();this.root.querySelector('output').textContent=''}}>${enabled?'官方主题库':'内置主题'}</button>

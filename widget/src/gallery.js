@@ -7,12 +7,13 @@ import {quota,slowDown} from './transfer-guard.js';
 import {guard} from 'lit/directives/guard.js';
 import {themes,appliedTheme,changeTheme,unmatchedCards,projectAliases} from './local-theme.js';
 import {matchView,toggleMatches} from './chooser.js';
-import {enabled,download,preview,registry} from './community.js';
+import {enabled,download,example,registry} from './community.js';
 import {rankIcons} from './recommend.js';
 
 const fold = t => t.normalize('NFKC').toLowerCase().trim().replace(/[\s._·‐‑–—-]/gu,'');
 const previewLimit=24;
 let previewRoot;
+const board=(src,alt)=>html`<img class="market-board" src=${src} alt=${alt} decoding="async">`;
 const previews=new Map(),recent=new Map(),thumbs=new WeakMap();
 // Generate small WebP samples from the local primary once, without adding
 // a second copy to the ZIP or needing a server when the dashboard opens.
@@ -128,9 +129,10 @@ export function gallery(panel) {
       const version=inventory.find(r=>r.base===t.id && r.ready);
       return version?{...t,items:version.items}:t;
     }),
+    ...panel.downloads.entries(),
     ...inventory.filter(t=>!t.base).map(t=>!t.ready && selected?.id===t.id && selected.revision===t.revision && selected.items.length
       ? {...t,ready:true,items:selected.items} : t)
-  ].filter(t=>t.remote || t.items.some(i=>!i.thumb));
+  ].filter(t=>t.installedRow || t.remote || t.items.some(i=>!i.thumb));
   const query=fold(panel.query || '');
   const update=(name,value)=>{
     panel[name]=value;panel.draw();
@@ -160,13 +162,28 @@ export function gallery(panel) {
         return;
       }
     }
+    if(t.installedRow){
+      const job=panel.busy={id:t.id};
+      panel.draw();
+      try{t=await panel.downloads.load(t.installedRow)}
+      catch{panel.localError='未能读取已下载的图包，请重试';t=undefined}
+      if(panel.destroyed || panel.busy!==job)return;
+      panel.busy=undefined;
+      if(!t || panel.market){panel.draw();return}
+    }
     if(t.entry && !t.saved){
       const job={id:t.id};
       panel.busy=job;
       panel.draw();
       try{
-        t=apply ? isSelected(t)?selected:await download(t,panel.network,panel.cache)
-          :await preview(t,panel.network,panel.cache);
+        const installed=apply && await panel.downloads.find(t);
+        if(!apply)t=await example(t,panel.network,panel.cache);
+        else if(installed)t=await panel.downloads.load(installed);
+        else{
+          t=isSelected(t)?selected:await download(t,panel.network,panel.cache);
+          panel.syncWarning='';
+          if(t && !await panel.downloads.remember(t))panel.syncWarning='图包已在本机保存，暂未同步到 Sun-Panel';
+        }
       }catch(error){
         if(!panel.destroyed && panel.busy===job){
           panel.localError=[quota,slowDown].includes(error.message)?error.message:'主题暂不可用，原图标已保留';
@@ -222,9 +239,9 @@ export function gallery(panel) {
     if(!detail && panel.category && panel.category!==t.category)continue;
     const matches=!query || [t.name,t.author,t.category,t.creator?.repo].some(s=>s && fold(s).includes(query))
       ? t.items : rankIcons(t.items,panel.query,registry,panel.projects,{suggest:false}).map(hit=>hit.item);
-    if(matches.length || t===detail || t.remote && !t.ready && (!query || fold(t.name).includes(query)))visible.push({t,matches});
+    if(matches.length || t===detail || t.installedRow || t.remote && !t.ready && (!query || fold(t.name).includes(query)))visible.push({t,matches});
   }
-  const status=panel.localError || (panel.busy?'正在下载并校验主题':'');
+  const status=panel.localError || (panel.busy?'正在下载并校验主题':panel.syncWarning);
   const profile=creator && !detail;
   return html`<div class="library" ?data-market=${panel.market && !detail} ?data-author=${profile}
     aria-label=${detail?.name || creator?.name || (panel.market?'主题市场':'内置主题')}>
@@ -242,8 +259,8 @@ export function gallery(panel) {
         ${detail || profile?nothing:html`<div role="group" aria-label="分类">
           ${['',...new Set(entries.map(t=>t.category))].map(c=>html`<button aria-pressed=${String(c===(panel.category||''))} @click=${()=>update('category',c)}>${c||'全部'}</button>`)}
         </div>`}
-        <input type="search" aria-label="搜索主题或应用" placeholder="搜索主题、项目名或功能" .value=${panel.query||''}
-          @input=${e=>update('query',e.currentTarget.value)}>
+        ${detail?.sheet?nothing:html`<input type="search" aria-label="搜索主题或应用" placeholder="搜索主题、项目名或功能" .value=${panel.query||''}
+          @input=${e=>update('query',e.currentTarget.value)}>`}
       </div>
     </div>`:nothing}
     ${status?html`<aside role="status">${status}</aside>`:nothing}
@@ -254,19 +271,22 @@ export function gallery(panel) {
       </div>`:nothing}
       ${detail?.entry?.description?html`<p class="creator-info">${detail.entry.description}</p>`:nothing}
       ${matchView(panel)}
-      ${cache(detail ? html`${guard([detail.items,query,panel.names],()=>pieces(detail,visible[0].matches))}` :
+      ${cache(detail ? html`${detail.sheet && !query ? board(detail.sheet,'48 枚必备图标总览') : guard([detail.items,query,panel.names],()=>pieces(detail,visible[0].matches))}` :
         html`<div class="shelves">${repeat(visible,({t})=>t.id,({t,matches})=>html`
           <article data-theme=${t.id} ?data-selected=${isSelected(t)} data-preview=${t.entry?t.id:nothing}
             @click=${e=>{if(!e.target.closest('button'))open(t)}}>
             <div class="book-title"><button class="title" @click=${()=>open(t)}><span>${t.name}</span>
-              ${panel.market || t.remote && !t.ready?nothing:html`<small title=${t.items.length+' 个图标'}>${t.items.length}</small>`}</button>
+              ${panel.market || t.remote && !t.ready?nothing:html`<small title=${(t.count||t.items.length)+' 个图标'}>${t.count||t.items.length}</small>`}</button>
               ${panel.market && !creator && t.creator?html`
                 <button class="creator-link" data-theme=${t.id} title=${t.creator.name+' · @'+t.creator.id}
                   ?disabled=${!!panel.busy || panel.refreshing} @click=${()=>panel.visitAuthor(t)}><span>${t.creator.name}</span></button>`:nothing}
               ${panel.market?downloadCount(t.entry):nothing}
-              ${panel.market || t.remote?nothing:tools(t)}${action(t)}</div>
+              ${panel.market || t.remote || t.entry || t.installedRow?nothing:tools(t)}${action(t)}</div>
             <button class="sample" data-theme=${t.id} aria-label=${'预览 '+t.name} @click=${()=>open(t)}>
               ${t.remote && !t.ready ? html`<span>${panel.inventory.failed(t)?'图标读取失败，点击重试':'点击预览工作室图标'}</span>`
+                : t.installedRow ? html`<span>已下载 · 点击查看图标</span>`
+                : !panel.market && t.saved ? pieces(t,matches.slice(0,previewLimit),true)
+                : t.cover ? board(t.cover,t.name+' 预览')
                 : t.entry ? (t.samples ? pieces(t,t.samples,true) : html`<span>${t.failed?'预览不可用':'载入预览…'}</span>`)
                 : pieces(t,matches.slice(0,panel.market ? 4 : previewLimit),true)}
             </button>

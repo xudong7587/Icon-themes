@@ -408,7 +408,7 @@ export function library({db,nas,storeFile,picture,items,cloud,bundles=catalog(),
     const entry=await cloud.find(data.slug);
     if(op==='market'){
       if(data.profile===true)return {profile:entry.creator};
-      const samples=await cloud.artwork(entry,true);
+      const samples=await cloud.artwork(entry,true,data.preview!==true);
       return data.preview===true?{samples}:{entries:samples};
     }
     const {installed,update}=describe(entry);

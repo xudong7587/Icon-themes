@@ -76,6 +76,7 @@ try {
     page.on('pageerror',error=>errors.push(error.message));
     await page.route('**/*',route=>{
       const req=route.request();
+      if (req.method()==='POST' && req.url()===origin+'/test-upload')return route.continue();
       if (req.method()==='GET' && new URL(req.url()).origin===origin) return route.continue();
       errors.push(req.method()+' '+req.url());
       return route.abort();
@@ -216,7 +217,7 @@ try {
     await picker.getByRole('button',{name:'选用 Navidrome',exact:true}).click();
     await picker.waitFor({state:'detached'});
     const value=await address.inputValue();
-    assert.match(value,/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*#icon-themes=sun-ios4&key=navidrome$/);
+    assert.match(value,/^\/uploads\/card\/\d+\.png#icon-themes=sun-ios4&key=navidrome$/);
     assert.deepEqual(await address.evaluate(async input=>{
       const image=new Image();
       image.src=input.value;

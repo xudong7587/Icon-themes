@@ -10,6 +10,7 @@ import {DatabaseSync} from 'node:sqlite';
 import sharp from 'sharp';
 import {keywords} from '../scripts/catalog.mjs';
 import {createMarket} from './api.mjs';
+import {backfill} from '../studio-backfill.mjs';
 
 const secret=()=>randomBytes(32).toString('hex');
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -152,6 +153,7 @@ test('closed package schema, required artwork, dimensions, real WebP decode and 
     {code:'other'},{author:'Sunny'},{authorId:'00001'},{status:'approved'},
     {name:'<script>'},{description:'function test() { }'},{description:'https://invalid.example'},
     {description:'不可见\u2066文字'},{description:'192.0.2.1'},{description:'信息'.repeat(101)},
+    {boards:{cover:icons[0].image,sheet:icons[1].preview}},
     {avatar:icons[0].preview},{avatar:''},{icons:icons.slice(1)},
     {icons:altered({key:wrongKey})},{icons:altered({key:icons[1].key})},
     {icons:altered({image:icons[1].image})},{icons:altered({script:'injected'})},
@@ -192,6 +194,7 @@ test('review and versioned replacement keep a published copy until approval, del
   await fails(403,'admin/review',a,review(1));
   await fails(403,'submit',c,updated);
   await fails(404,'delete',c,{id});
+  await fails(404,'sheet/'+id);
   const pending=await ok('admin/preview/'+id,b);
   assert.equal(pending.icons.length,48);
   assert.notEqual(pending.icons[0].image,icons[0].image);
@@ -229,6 +232,26 @@ test('review and versioned replacement keep a published copy until approval, del
   await fails(404,'download/'+id);
   await fails(404,'admin/preview/'+id,owner);
   assert.equal((await ok('me',a)).quota.used,1);
+});
+
+test('已上架旧投稿可独立补齐两张预览，重复执行、下载量和版本不受影响',async t=>{
+  const {ok,register,dataDir,fails}=await fixture(t);
+  await register(a,'原创者');
+  const {entry:{id}}=await ok('submit',a,theme);
+  const db=join(dataDir,'market.db');
+  assert.equal(await backfill(db),0);
+  await ok('admin/review',owner,{id,version:1,decision:'approve'});
+  await fails(404,'sheet/'+id);
+  assert.equal(await backfill(db),1);
+  assert.equal(await backfill(db),0);
+  for(const [op,key,width,height] of [['preview','cover',768,192],['sheet','sheet',576,432]]){
+    const result=await ok(op+'/'+id);
+    assert.equal(result.version,1);
+    const info=await sharp(Buffer.from(result[key],'base64')).metadata();
+    assert.deepEqual([info.width,info.height],[width,height]);
+    if(op==='sheet')assert.deepEqual(Object.keys(result).sort(),['id','sheet','version']);
+  }
+  assert.equal((await ok('market')).themes[0].downloads,0);
 });
 
 test('preview is free, only the owner bypasses per-IP daily downloads; proxy is explicit and canonicalized',async t=>{
@@ -341,7 +364,7 @@ test('challenge is authenticated, short-lived and tied to account and address, i
   const attempt=(id,answer='11',actor=a,ip=ip1)=>raw('submit',actor,theme,ip,
     {'x-icon-challenge':id,'x-icon-answer':answer});
   const first=await issue();
-  assert.deepEqual(Object.keys(first).sort(),['expiresAt','id','image']);
+  assert.deepEqual(Object.keys(first).sort(),['boards','expiresAt','id','image']);
   assert.equal(first.expiresAt,'2026-12-20T16:02:58.000Z');
   assert.match(first.id,/^[a-f0-9]{32}$/);
   const image=Buffer.from(first.image,'base64');

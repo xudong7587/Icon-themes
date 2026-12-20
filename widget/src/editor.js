@@ -3,7 +3,7 @@ import {readIconBinding,validKey,validTheme} from '../../scripts/catalog-binding
 
 // Sun-Panel 2.0.2 renders its add/edit dialog outside .sun-main. Limit the
 // integration to the image-address row of the native link form. Leave the
-// upload control, the Save button and all unrelated dialogs to Sun-Panel.
+// upload request, Save button and unrelated dialogs to Sun-Panel.
 const formSelector='.edit-template-container form';
 const uploadSelector=formSelector+' .n-upload input[type=file]';
 const rowClass='sunny-icon-sources';
@@ -26,9 +26,8 @@ const style=`
  .${rowClass} > .sunny-icon-choose,.${rowClass} .n-button {font-size:12px;padding-inline:5px}
 }`;
 
-// Use a self-contained value rather than a temporary blob URL or a path into
-// the plugin installation. Sun-Panel only persists it on explicit form Save.
-async function iconAddress({src,themeId,key,alternate}) {
+// Prepare a static file for the host's authenticated native uploader.
+async function iconFile({src,themeId,key,alternate}) {
   if (typeof src!=='string' || !validTheme(themeId) || !validKey(key))
     throw Error('图标来源不正确，请重新选择');
   const binding=new URLSearchParams({'icon-themes':themeId,key});
@@ -48,9 +47,30 @@ async function iconAddress({src,themeId,key,alternate}) {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=256;
   canvas.getContext('2d').drawImage(image,0,0);
-  const data=canvas.toDataURL('image/webp',0.94);
-  if (!/^data:image\/(webp|png);base64,/.test(data)) throw Error('浏览器无法转换该图标');
-  return data+'#'+binding;
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)throw Error('浏览器无法转换该图标');
+  return {file:new File([blob],'icon.png',{type:'image/png'}),binding};
+}
+
+async function uploadIcon(upload,field,file,before,valid){
+  if(upload.disabled || typeof DataTransfer!=='function')throw Error('请使用本地上传');
+  const transfer=new DataTransfer();
+  transfer.items.add(file);
+  upload.files=transfer.files;
+  upload.dispatchEvent(new Event('change',{bubbles:true}));
+  // Sun-Panel owns the upload, authentication and resulting path. Wait for
+  // Vue to commit it before adding the binding. Never submit the form here.
+  const deadline=Date.now()+20000;
+  while(Date.now()<deadline){
+    await new Promise(resolve=>setTimeout(resolve,75));
+    if(!valid())return;
+    if(field.value===before || !field.value)continue;
+    const path=field.value;
+    if(!/^\/uploads\/[a-zA-Z0-9_/-]+\.(?:png|webp|jpe?g)$/i.test(path))
+      throw Error('请核对本地上传返回的图片地址');
+    return path;
+  }
+  throw Error('未收到 Sun-Panel 的上传结果，请检查上传权限或稍后重试');
 }
 
 function mount(upload,openPicker) {
@@ -77,11 +97,14 @@ function mount(upload,openPicker) {
     cancel=openPicker({
       name:title?.value.trim()||'',anchor,binding:readIconBinding(before),
       async onSelect(icon) {
-        const value=await iconAddress(icon);
+        const {file,binding}=await iconFile(icon);
         if (icon.isOpen && !icon.isOpen()) return;
         if (!valid() || !imageMode.checked || field.readOnly || field.disabled || field.value!==before)
           throw Error('图标表单已改变，请重新打开选择器');
-        field.value=value;
+        const path=await uploadIcon(upload,field,file,before,()=>valid() && imageMode.checked &&
+          !field.disabled && !field.readOnly && (!icon.isOpen || icon.isOpen()));
+        if(!path || field.value!==path)return;
+        field.value=path+'#'+binding;
         field.dispatchEvent(new Event('input',{bubbles:true}));
       }
     });
