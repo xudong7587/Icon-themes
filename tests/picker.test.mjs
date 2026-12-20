@@ -550,4 +550,13 @@ test('Docker 写入仅发送到同一审批浏览器、面板和配对，乱序�
   assert.deepEqual((await status(first)).activation,b);
   await picker('unpair',{},null,first);
   assert.equal(picker.deliver('first',b),false);
+  const browsers=()=>db.prepare('SELECT browser FROM picker_delivery ORDER BY browser').all().map(r=>r.browser);
+  assert.deepEqual(browsers(),['other']);
+  db.exec('UPDATE picker_sessions SET expires=0');
+  await pair('third',profile);
+  assert.deepEqual(browsers(),['third']);
+  // Upgrading a 1.4.5 database also removes previously orphaned commands.
+  db.exec("INSERT INTO picker_delivery VALUES('old','gone','ctx','{}')");
+  createPicker({lastWrite:()=>write},db,()=>1,()=>10,[origin]);
+  assert.deepEqual(browsers(),['third']);
 });

@@ -6,7 +6,7 @@
 
 [工作室 1.4.5](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.5) · [微应用 1.8.7 标准版](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-themes-1.8.7.zip) · [微应用安装说明](docs/plugin.md) · [从源码安装工作室](#从源码安装) · [参与图标开发](#参与-sunpanel-图标开发) · [提示词体系](docs/prompts.md)
 
-微应用标准包约 1.91 MB（1,906,369 字节）。安装后添加小部件，七套主题各有 48 枚图标可离线使用。其余官方图标在后台下载。制作了自己的主题，可以直接从[工作室投稿](docs/authors.md)，无需 GitHub 账号。
+微应用标准包约 1.91 MB（1,908,044 字节）。安装后添加小部件，七套主题各有 48 枚图标可离线使用。其余官方图标在后台下载。制作了自己的主题，可以直接从[工作室投稿](docs/authors.md)，无需 GitHub 账号。
 
 ![SunPanel 主题市场，支持分类、搜索和预览](docs/preview/market.png)
 

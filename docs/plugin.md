@@ -18,8 +18,8 @@
 
 | 选择一个安装包 | 大小（字节） | 使用方式 |
 | --- | ---: | --- |
-| [sunny-icon-themes-1.8.7.zip](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-themes-1.8.7.zip) | 1,906,369 | 标准版，添加小部件后从右上角的调色板打开。商店应用 ID 为 `sunny-icon-themes`。 |
-| [sunny-icon-themes-dock-1.8.7.zip](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-themes-dock-1.8.7.zip) | 1,905,927 | 悬浮版，仅供本地安装。添加小部件后点右下角调色板按钮。 |
+| [sunny-icon-themes-1.8.7.zip](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-themes-1.8.7.zip) | 1,908,044 | 标准版，添加小部件后从右上角的调色板打开。商店应用 ID 为 `sunny-icon-themes`。 |
+| [sunny-icon-themes-dock-1.8.7.zip](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-themes-dock-1.8.7.zip) | 1,907,631 | 悬浮版，仅供本地安装。添加小部件后点右下角调色板按钮。 |
 
 <details>
 <summary>核对 1.8.7 安装包的 SHA-256</summary>

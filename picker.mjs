@@ -72,7 +72,13 @@ export function createPicker(sun, db, sessionRevision, lifetime, allowedOrigins=
       session TEXT PRIMARY KEY REFERENCES picker_sessions(id) ON DELETE CASCADE,
       context TEXT NOT NULL, grant_hash TEXT UNIQUE)`);
   db.exec(`CREATE TABLE IF NOT EXISTS picker_delivery(
-    browser TEXT PRIMARY KEY, session TEXT UNIQUE, context TEXT NOT NULL, command TEXT)`);
+    browser TEXT PRIMARY KEY, session TEXT UNIQUE, context TEXT NOT NULL, command TEXT);
+    CREATE TRIGGER IF NOT EXISTS picker_delivery_cleanup AFTER DELETE ON picker_sessions
+    BEGIN
+      DELETE FROM picker_delivery WHERE session=OLD.id;
+    END;
+    DELETE FROM picker_delivery WHERE NOT EXISTS
+      (SELECT 1 FROM picker_sessions WHERE id=picker_delivery.session)`);
   // Only the same authenticated Studio browser that approved the pairing
   // can address it. The user node and shared readers cannot receive writes.
   function deliver(browser,command){
