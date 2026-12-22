@@ -89,10 +89,15 @@ try {
         const icon=page.locator('#'+id+' .item-icon');
         assert.equal(await icon.evaluate(el=>getComputedStyle(el).backgroundImage),'url("'+origin+base+'/'+file+'")');
       }
+      if(theme.id==='sun-original'){
+        const scale=id=>page.locator('#'+id+' .item-icon').evaluate(el=>parseFloat(getComputedStyle(el).backgroundSize));
+        assert.ok(await scale('wide')<await scale('valid'));
+        assert.ok(await scale('wide')>=90 && await scale('valid')<=100);
+      }
       for (const id of ['unmatched','foreign']) {
         assert.equal(await page.locator('#'+id+' .item-icon').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
       }
-      for(const id of ['valid','wide'])assert.equal(await radius('#'+id+' .item-icon'),'0px');
+      for(const id of ['valid','wide'])assert.equal(await radius('#'+id+' .item-icon'),'12px');
       assert.equal(await radius('#unmatched .item-icon'),'12px');
       assert.equal(await radius('#foreign .item-icon'),'12px');
     };
@@ -260,6 +265,18 @@ try {
       assert.equal(await replacement.textContent(),'?');
     };
     await button('连接设置').click();
+    const maskSwitch=page.getByRole('switch',{name:'图标遮罩'});
+    assert.equal(await maskSwitch.getAttribute('aria-checked'),'true');
+    await maskSwitch.click();
+    assert.equal(await radius('#wide .item-icon'),'0px');
+    await page.reload();
+    await skin.nth(1).waitFor({state:'attached'});
+    await button('选择图标主题').click();
+    await button('连接设置').click();
+    assert.equal(await maskSwitch.getAttribute('aria-checked'),'false');
+    assert.equal(await radius('#wide .item-icon'),'0px');
+    await maskSwitch.click();
+    assert.equal(await radius('#wide .item-icon'),'12px');
     await button('恢复原图').click();
     await skin.first().waitFor({state:'detached'});
     await button('应用 '+theme.name).click();
@@ -371,7 +388,7 @@ try {
     assert.equal(await skin.count(),0);
     assert.equal(await page.locator('#valid img').evaluate(i=>getComputedStyle(i).visibility),'visible');
     assert.equal(page.frames().length,1);
-    // Native picture links must also keep their corners with no active skin.
+    // Native picture links must retain native rounding with no active skin.
     // Insert after load to catch stale scopes when Sun-Panel rebuilds a group.
     await page.evaluate(()=>{
       const main=document.querySelector('.sun-main');
@@ -386,8 +403,8 @@ try {
     for(const size of ['1x1','2x2','1x2']){
       const base='.item-card-size-'+size+' ';
       for(const part of ['.item-card-content','.overflow-hidden'])
-        assert.equal(await radius(base+part),size==='1x2'?'16px':'0px');
-      for(const part of ['.item-icon','.n-image','img'])assert.equal(await radius(base+part),'0px');
+        assert.equal(await radius(base+part),'16px');
+      for(const part of ['.item-icon','.n-image','img'])assert.equal(await radius(base+part),'12px');
     }
     await page.locator('test-studio').evaluate(el=>el.remove());
     assert.equal(await radius('.item-card-size-1x1 .item-card-content'),'16px');

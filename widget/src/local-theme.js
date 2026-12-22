@@ -55,12 +55,24 @@ function beginRestore(){
 // Sun-Panel rounds both the square card and its icon wrapper. On wide
 // cards the icon itself is rounded, and the outer card also contains text.
 // Keep the rule for native pictures even before a theme is selected.
-let iconStyle,stopLayout;
-function showFullIcons() {
+let iconStyle, stopLayout, maskCache, maskEdited;
+const maskKey='icon-mask-v1';
+export let iconMask=true;
+export async function toggleIconMask(){
+  maskEdited=true;
+  iconMask=!iconMask;
+  updateIconStyle();
+  notify();
+  try{
+    if(!maskCache)throw Error();
+    await maskCache.set(maskKey,iconMask);
+  }catch{throw Error('图标遮罩已切换，但浏览器未能保存设置')}
+}
+function updateIconStyle() {
   const square = '.sun-main .item-card-box:is(.item-card-size-1x1,.item-card-size-2x2) > .item-card-content';
   const link = '.sun-main .item-card-box > .item-card-content > .app-icon';
   const art = `.item-icon:is([${marker}],:has(img))`;
-  iconStyle = document.createElement('style');
+
   iconStyle.textContent = `
     ${nativeIcon}[${waiting}] {opacity:0!important;transition:none!important}
     ${nativeIcon}[${marker}] {transition:none!important}
@@ -70,6 +82,15 @@ function showFullIcons() {
       transition:none!important;
       animation:none!important;
     }
+    ${link} .item-icon .n-image:has(img),
+    ${link} .item-icon img {
+      display:block!important;
+      width:100%!important;
+      height:100%!important;
+      object-fit:contain!important;
+      object-position:center!important;
+    }
+    ${iconMask?'':`
     ${square}:has(> .app-icon .item-icon[${marker}], > .app-icon .item-icon img),
     ${link} .overflow-hidden:has(> .item-icon[${marker}], > .item-icon img),
     ${link} ${art},
@@ -80,8 +101,8 @@ function showFullIcons() {
       clip-path:none!important;
       -webkit-mask:none!important;
       mask:none!important;
-    }`;
-  document.head.append(iconStyle);
+    }`}
+  `;
 }
 let current = '', version = 0;
 let afterWrite=0,stopChecking,stopSelection,studioVersion=0,legacyProfile;
@@ -262,6 +283,21 @@ function loadImage(asset){
   asset.load??=prepare(asset.row,asset.alternate).then(image=>{asset.image=image});
   return asset.load;
 }
+// Original marks share a 240/256 frame. Balance solid plates and open
+// shapes once per published image, keeping the full frame inside the slot.
+function originalSize(image){
+  try{
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=32;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(image,0,0,32,32);
+    const pixels=ctx.getImageData(0,0,32,32).data;
+    let alpha=0;
+    for(let i=3;i<pixels.length;i+=4)alpha+=pixels[i];
+    const coverage=alpha/(255*32*32);
+    return Math.max(90,Math.min(100,Math.round(110-24*coverage)))+'% auto';
+  }catch{return 'contain'}
+}
 function repaint() {
   if (!current) return;
   const serial=++generation, next=new Map(), gaps=new Map(), loads=new Set();
@@ -342,7 +378,8 @@ function repaint() {
         const src=asset.image.src.replace(/["\\\n\r]/g,encodeURIComponent);
         const selector=nativeIcon+'['+marker+'="'+key+'"]';
         try{
-          sheet.sheet.insertRule(selector+'{background:transparent url("'+src+'") center / contain no-repeat!important}');
+          const size=current==='sun-original' && !asset.alternate ? originalSize(asset.image) : 'contain';
+          sheet.sheet.insertRule(selector+'{background:transparent url("'+src+'") center / '+size+' no-repeat!important}');
           asset.published=true;
         }catch{ /* Keep the native image. */ }
       }
@@ -518,7 +555,18 @@ export function attachCard(card) {
   if (clients.has(card)) return;
   clients.add(card);
   if (clients.size !== 1) return;
-  showFullIcons();
+  maskEdited=false;
+  maskCache=card.spCtx?.api?.localCache?.user;
+  iconMask=true;
+  const initialStyle=iconStyle=document.createElement('style');
+  updateIconStyle();
+  document.head.append(iconStyle);
+  maskCache?.get(maskKey).then(saved=>{
+    if(initialStyle!==iconStyle || saved!==false || maskEdited)return;
+    iconMask=false;
+    updateIconStyle();
+    notify();
+  }).catch(()=>{});
   stopLayout=bindLayout(card.spCtx?.api?.localCache?.user);
   beginRestore();
   stopLibrary=maintainLibrary(card.spCtx?.api,Boolean(__MARKET_REPO__),baseline,themes,registry,()=>{
@@ -582,6 +630,7 @@ export function detachCard(card) {
   if (!clients.size) {
     stopChecking?.();stopChecking=undefined;
     stopSelection?.();stopSelection=undefined;
+    maskCache=undefined;
     iconStyle?.remove(); iconStyle = undefined;
     install();
     stopLayout?.();stopLayout=undefined;

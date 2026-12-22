@@ -1,6 +1,6 @@
 # Icon-themes · Sun-Panel 插件
 
-**开发版 1.8.11** · [下载发行包](https://github.com/xudong7587/Icon-themes/releases/tag/v1.4.5) · [投稿指南](authors.md) · [官方图库](library.md)
+**1.8.12** · [下载发行包](https://github.com/xudong7587/Icon-themes/releases/tag/widget-v1.8.12) · [投稿指南](authors.md) · [官方图库](library.md)
 
 标准版和悬浮版均内置 **7 套主题，每套 48 枚必备正选，共 336 枚**。首次添加小部件即可离线预览、搜索和应用 Macos、光感玻璃、iOS4、拟物、磨砂玻璃、新拟态和「项目原标」。首次联网时会在后台补齐 X、SunnyTV、MediaIndex 等其他官方项目和备选图。官方图库无需 Docker、Token、图片 API Key 或工作室账号。绿联主题在工作室中使用。
 
@@ -16,19 +16,19 @@
 
 两版均支持默认图标库自动更新及[同账号跨设备选图](#同账号跨设备选图)。升级时保留原来使用的入口类型。
 
-以下下载链接和校验值对应已发布的 1.8.7。
+以下下载链接和校验值对应已发布的 1.8.12。
 
 | 选择一个安装包 | 大小（字节） | 使用方式 |
 | --- | ---: | --- |
-| [sunny-icon-themes-1.8.7.zip](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-themes-1.8.7.zip) | 1,908,044 | 标准版，添加小部件后从右上角的调色板打开。商店应用 ID 为 `sunny-icon-themes`。 |
-| [sunny-icon-themes-dock-1.8.7.zip](https://github.com/xudong7587/Icon-themes/releases/download/v1.4.5/sunny-icon-themes-dock-1.8.7.zip) | 1,907,631 | 悬浮版，仅供本地安装。添加小部件后点右下角调色板按钮。 |
+| [sunny-icon-themes-1.8.12.zip](https://github.com/xudong7587/Icon-themes/releases/download/widget-v1.8.12/sunny-icon-themes-1.8.12.zip) | 1,908,453 | 标准版，添加小部件后从右上角的调色板打开。商店应用 ID 为 `sunny-icon-themes`。 |
+| [sunny-icon-themes-dock-1.8.12.zip](https://github.com/xudong7587/Icon-themes/releases/download/widget-v1.8.12/sunny-icon-themes-dock-1.8.12.zip) | 1,908,090 | 悬浮版，仅供本地安装。添加小部件后点右下角调色板按钮。 |
 
 <details>
-<summary>核对 1.8.7 安装包的 SHA-256</summary>
+<summary>核对 1.8.12 安装包的 SHA-256</summary>
 
 ```text
-0c565828e98f9b1918e627f4b8d25baf8bf355d58a6f69731af19394f98814df  sunny-icon-themes-1.8.7.zip
-da81bcc67f186d5d8e58b8a78874e2be64317932945845c32cf2063d966c0e0f  sunny-icon-themes-dock-1.8.7.zip
+87c5e8304c41dd0dd9c0459636c354cabb5e45d6f06bb2df9040dfd0d189ecad  sunny-icon-themes-1.8.12.zip
+123318993e70ccca66fef62e81afc214d9b1959bcdff463298724adb1e795d55  sunny-icon-themes-dock-1.8.12.zip
 ```
 
 </details>
@@ -41,7 +41,7 @@ da81bcc67f186d5d8e58b8a78874e2be64317932945845c32cf2063d966c0e0f  sunny-icon-the
 4. **预览和切换**。点主题卡片、标题或任一预览图标，全屏浏览并搜索这套主题的图标。点「返回」或按 Esc 回到原来的位置。面板未全屏时，拖动左边缘可调宽度，点击面板外侧可关闭。右上角小店按钮进入主题市场，支持按风格、作者、应用或别名查找。社区主题先展示封面，点进详情查看必备图标总览，确认下载并应用后才获取全套图标。
 5. **恢复原图**。在「设置」中点「恢复原图」。已应用工作室主题时，从顶部「查看与匹配」图标进入。恢复后仍会记住在插件内补选的项目，可再次应用主题后在「调整匹配」中逐项撤销。每台设备或浏览器都能独立选择主题。
 
-从 1.5.2 起，小部件加载后默认关闭普通链接图片上的圆角蒙版，原图和主题图都能显示完整四角，横卡外框、纯文字图标和其他微应用保持原样。换主题或恢复原图后仍然生效。移除最后一个小部件即恢复 Sun-Panel 原有显示方式，不改动服务器上的图标和全局设置。
+**设置 → 图标遮罩** 默认开启，普通链接的原图和主题图都沿用 SunPanel 的圆角矩形裁切。异形图标的边角被切掉时可关闭，方形图片的直角也会露出。选择保存在当前浏览器的账号下，换主题、恢复原图或刷新后仍有效。「项目原标」会根据图形的不透明面积调整显示大小，保持原图比例，不改写服务器图片。
 
 ![独立模式的主题市场](preview/standard-market.png)
 

@@ -2,7 +2,7 @@ import {gallery,releaseIcons,themeControls} from './gallery.js';
 import {makeOrder} from './order.js';
 import {layoutControls,watchLayout} from './grid.js';
 import {desktop} from './desktop.js';
-import {subscribe,changeTheme,selectedTheme,themes,appliedTheme,studioSelection,needsReapply} from './local-theme.js';
+import {iconMask,toggleIconMask,subscribe,changeTheme,selectedTheme,themes,appliedTheme,studioSelection,needsReapply} from './local-theme.js';
 import {watchCatalog} from './studio-catalog.js';
 import {communityShelf,enabled,catalog,observePreviews,registry} from './community.js';
 import {rememberPair,observePanel,selectStudio,studioChanged} from './studio-writes.js';
@@ -605,6 +605,16 @@ export class StudioPanel {
             @click=${this.dismiss}>${icons.close}</button>` : nothing}
         </header>
         ${this.settings ? html`<form @submit=${this.save}>
+          <div class="desktop-setting">
+            <button type="button" role="switch" aria-checked=${String(iconMask)} aria-describedby="mask-help"
+              @click=${async()=>{
+                try{await toggleIconMask()}catch(error){
+                  const output=this.root.querySelector('output');
+                  if(output)output.textContent=error.message;
+                }
+              }}>图标遮罩<i></i></button>
+            <p id="mask-help">默认使用 SunPanel 的圆角矩形遮罩，防止图片超出圆角。关闭后可完整显示异形图标的边角。</p>
+          </div>
           ${!__DOCK__ && desktop ? html`
             <div class="desktop-setting">
               <button type="button" role="switch" aria-checked=${String(desktop.show)}
