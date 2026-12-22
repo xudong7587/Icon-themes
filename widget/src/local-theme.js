@@ -90,7 +90,12 @@ function updateIconStyle() {
       object-fit:contain!important;
       object-position:center!important;
     }
-    ${iconMask?'':`
+    ${iconMask?`
+    /* Other layout styles can remove all native clipping. Round the
+       picture layer itself without clipping the card label or badges. */
+    ${link} ${art} {
+      clip-path:inset(var(--sunny-art-inset,0%) round 21%)!important;
+    }`:`
     ${square}:has(> .app-icon .item-icon[${marker}], > .app-icon .item-icon img),
     ${link} .overflow-hidden:has(> .item-icon[${marker}], > .item-icon img),
     ${link} ${art},
@@ -285,7 +290,7 @@ function loadImage(asset){
 }
 // Original marks share a 240/256 frame. Balance solid plates and open
 // shapes once per published image, keeping the full frame inside the slot.
-function originalSize(image){
+function originalFrame(image){
   try{
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=32;
@@ -295,8 +300,11 @@ function originalSize(image){
     let alpha=0;
     for(let i=3;i<pixels.length;i+=4)alpha+=pixels[i];
     const coverage=alpha/(255*32*32);
-    return Math.max(90,Math.min(100,Math.round(110-24*coverage)))+'% auto';
-  }catch{return 'contain'}
+    const scale=Math.max(90,Math.min(100,Math.round(110-24*coverage)));
+    // A solid square sits inside the 240/256 artwork frame and CSS padding.
+    const square=[33,62,961,990].every(i=>pixels[4*i+3]>150);
+    return {size:scale+'% auto',inset:square?(100-scale*240/256)/2:0};
+  }catch{return {}}
 }
 function repaint() {
   if (!current) return;
@@ -378,8 +386,8 @@ function repaint() {
         const src=asset.image.src.replace(/["\\\n\r]/g,encodeURIComponent);
         const selector=nativeIcon+'['+marker+'="'+key+'"]';
         try{
-          const size=current==='sun-original' && !asset.alternate ? originalSize(asset.image) : 'contain';
-          sheet.sheet.insertRule(selector+'{background:transparent url("'+src+'") center / '+size+' no-repeat!important}');
+          const {size='contain',inset=0}=current==='sun-original' && !asset.alternate ? originalFrame(asset.image) : {};
+          sheet.sheet.insertRule(selector+'{--sunny-art-inset:'+inset+'%;background:transparent url("'+src+'") center / '+size+' no-repeat!important}');
           asset.published=true;
         }catch{ /* Keep the native image. */ }
       }

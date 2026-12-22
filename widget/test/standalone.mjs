@@ -265,10 +265,13 @@ try {
       assert.equal(await replacement.textContent(),'?');
     };
     await button('连接设置').click();
+    const clip=()=>page.locator('#wide .item-icon').evaluate(el=>getComputedStyle(el).clipPath);
+    assert.match(await clip(),/round 21%/);
     const maskSwitch=page.getByRole('switch',{name:'图标遮罩'});
     assert.equal(await maskSwitch.getAttribute('aria-checked'),'true');
     await maskSwitch.click();
     assert.equal(await radius('#wide .item-icon'),'0px');
+    assert.equal(await clip(),'none');
     await page.reload();
     await skin.nth(1).waitFor({state:'attached'});
     await button('选择图标主题').click();

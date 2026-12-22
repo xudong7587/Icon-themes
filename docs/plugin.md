@@ -1,6 +1,6 @@
 # Icon-themes · Sun-Panel 插件
 
-**1.8.12** · [下载发行包](https://github.com/xudong7587/Icon-themes/releases/tag/widget-v1.8.12) · [投稿指南](authors.md) · [官方图库](library.md)
+**1.8.13** · [下载发行包](https://github.com/xudong7587/Icon-themes/releases/tag/widget-v1.8.13) · [投稿指南](authors.md) · [官方图库](library.md)
 
 标准版和悬浮版均内置 **7 套主题，每套 48 枚必备正选，共 336 枚**。首次添加小部件即可离线预览、搜索和应用 Macos、光感玻璃、iOS4、拟物、磨砂玻璃、新拟态和「项目原标」。首次联网时会在后台补齐 X、SunnyTV、MediaIndex 等其他官方项目和备选图。官方图库无需 Docker、Token、图片 API Key 或工作室账号。绿联主题在工作室中使用。
 
@@ -16,19 +16,19 @@
 
 两版均支持默认图标库自动更新及[同账号跨设备选图](#同账号跨设备选图)。升级时保留原来使用的入口类型。
 
-以下下载链接和校验值对应已发布的 1.8.12。
+以下下载链接和校验值对应已发布的 1.8.13。
 
 | 选择一个安装包 | 大小（字节） | 使用方式 |
 | --- | ---: | --- |
-| [sunny-icon-themes-1.8.12.zip](https://github.com/xudong7587/Icon-themes/releases/download/widget-v1.8.12/sunny-icon-themes-1.8.12.zip) | 1,908,453 | 标准版，添加小部件后从右上角的调色板打开。商店应用 ID 为 `sunny-icon-themes`。 |
-| [sunny-icon-themes-dock-1.8.12.zip](https://github.com/xudong7587/Icon-themes/releases/download/widget-v1.8.12/sunny-icon-themes-dock-1.8.12.zip) | 1,908,090 | 悬浮版，仅供本地安装。添加小部件后点右下角调色板按钮。 |
+| [sunny-icon-themes-1.8.13.zip](https://github.com/xudong7587/Icon-themes/releases/download/widget-v1.8.13/sunny-icon-themes-1.8.13.zip) | 1,908,650 | 标准版，添加小部件后从右上角的调色板打开。商店应用 ID 为 `sunny-icon-themes`。 |
+| [sunny-icon-themes-dock-1.8.13.zip](https://github.com/xudong7587/Icon-themes/releases/download/widget-v1.8.13/sunny-icon-themes-dock-1.8.13.zip) | 1,908,289 | 悬浮版，仅供本地安装。添加小部件后点右下角调色板按钮。 |
 
 <details>
-<summary>核对 1.8.12 安装包的 SHA-256</summary>
+<summary>核对 1.8.13 安装包的 SHA-256</summary>
 
 ```text
-87c5e8304c41dd0dd9c0459636c354cabb5e45d6f06bb2df9040dfd0d189ecad  sunny-icon-themes-1.8.12.zip
-123318993e70ccca66fef62e81afc214d9b1959bcdff463298724adb1e795d55  sunny-icon-themes-dock-1.8.12.zip
+ad322083439f9d5df0398d281dc365db58f2be7749a2e3af1ea0a902f5330562  sunny-icon-themes-1.8.13.zip
+1b6d8b073b8dfc579b78eebdc2a73dbe1282e5df356bb4d51dd478b6ddfd2399  sunny-icon-themes-dock-1.8.13.zip
 ```
 
 </details>
